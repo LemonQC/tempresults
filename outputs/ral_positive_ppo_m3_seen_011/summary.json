@@ -1,0 +1,40 @@
+{
+  "protocol": "positive_set_recovery_v1",
+  "runs": [
+    {
+      "mode": "random",
+      "transitions": 102400,
+      "episodes": 1040,
+      "proxy_recovered": 2,
+      "touched": 116,
+      "invalid": 83,
+      "final_curriculum_level": null,
+      "eval": {
+        "episodes": 11,
+        "proxy_recovered": 0,
+        "touched": 0,
+        "invalid": 0,
+        "mean_initial_distance": 2.9147500558332964,
+        "mean_final_distance": 2.9120339805429634
+      }
+    },
+    {
+      "mode": "reverse",
+      "transitions": 102400,
+      "episodes": 1036,
+      "proxy_recovered": 3,
+      "touched": 100,
+      "invalid": 65,
+      "final_curriculum_level": 0,
+      "eval": {
+        "episodes": 11,
+        "proxy_recovered": 0,
+        "touched": 0,
+        "invalid": 0,
+        "mean_initial_distance": 2.9147500558332964,
+        "mean_final_distance": 2.913401560349898
+      }
+    }
+  ],
+  "physical_verified": false
+}
