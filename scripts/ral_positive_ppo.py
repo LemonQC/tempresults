@@ -15,6 +15,7 @@ import argparse
 from collections import deque
 import hashlib
 import json
+import time
 from pathlib import Path
 from types import SimpleNamespace
 import numpy as np
@@ -27,6 +28,11 @@ from ral_upstream_env_v4 import quatmat
 from ral_sr5_v9_grasp_audit import dump, serial
 
 PROTOCOL="positive_set_recovery_v1"
+
+def duration(seconds):
+    if seconds is None:return "--:--:--"
+    n=max(0,int(round(seconds)))
+    return f"{n//3600:02d}:{(n%3600)//60:02d}:{n%60:02d}"
 def read(p):
     return json.loads(Path(p).read_text())
 
@@ -384,10 +390,14 @@ def train(task,mode,out):
     opt=torch.optim.Adam(net.parameters(),lr=a.lr,eps=1e-5)
     recent=deque(maxlen=100);history=[]
     running=torch.zeros(task.n,device=e.device)
+    started=time.monotonic();recent_time=deque(maxlen=10)
+    total_steps=task.n*a.steps*a.updates
+    print(f"RAL_TRAIN_START {mode} envs={task.n} updates={a.updates} steps/update={a.steps} transitions={total_steps:,} ETA=warming_up",flush=True)
     for update in range(a.updates):
+        tick=time.monotonic()
         X=[];Z=[];L=[];V=[];R=[];D=[]
         n_done=n_success=n_invalid=n_touch=n_reverse=n_reverse_success=0
-        for _ in range(a.steps):
+        for rollout_step in range(a.steps):
             with torch.no_grad():
                 x=task.obs();z0,u,lp,val=net.sample(x)
                 rew,done,succ,bad,_=task.step(u,task.all)
@@ -399,6 +409,8 @@ def train(task,mode,out):
                 X.append(x);Z.append(z0);L.append(lp);V.append(val);R.append(rew);D.append(done)
                 task.update_curriculum(done,succ,rev)
                 task.restart(done)
+            if update==0 and ((rollout_step+1)%8==0 or rollout_step+1==a.steps):
+                print(f"RAL_WARMUP {mode} rollout={rollout_step+1}/{a.steps} elapsed={duration(time.monotonic()-started)} ETA=after_first_update",flush=True)
         with torch.no_grad():
             last=net.value(task.obs());adv=torch.zeros_like(last);A=[]
             for t in reversed(range(a.steps)):
@@ -424,10 +436,27 @@ def train(task,mode,out):
             reverse_episodes=n_reverse,reverse_proxy_recovered=n_reverse_success,
             curriculum_level=task.level if mode=="reverse" else None,
             mean_episode_reward=float(np.mean(recent)) if recent else None,mean_loss=float(np.mean(losses)))
-        history.append(row);dump(out/"training_history.json",history)
-        print("RAL_RECOVERY_PPO",json.dumps(row),flush=True)
         if (update+1)%20==0 or update+1==a.updates:
             torch.save(dict(model=net.state_dict(),obs_dim=x.shape[1],update=update),out/"policy.pt")
+        seconds=time.monotonic()-tick;recent_time.append(seconds)
+        elapsed=time.monotonic()-started;mean_s=float(np.mean(recent_time));remain=mean_s*(a.updates-update-1)
+        # In the first mode, the second run is estimated at the current measured rate.
+        overall_remain=remain+(mean_s*a.updates if mode=="random" else 0.)
+        overall_done=(update+1)+(a.updates if mode=="reverse" else 0)
+        row.update(elapsed_s=elapsed,update_s=seconds,steps_per_second=row["transitions"]/max(elapsed,1e-6),
+            rolling_steps_per_second=task.n*a.steps/max(mean_s,1e-6),eta_mode_s=remain,
+            eta_both_training_s=overall_remain,overall_training_progress=overall_done/(2*a.updates),
+            cuda_peak_allocated_gib=torch.cuda.max_memory_allocated(e.device)/2**30)
+        history.append(row);dump(out/"training_history.json",history)
+        print("RAL_RECOVERY_PPO",json.dumps(row),flush=True)
+        pct=100*row["overall_training_progress"];filled=int(pct/5)
+        bar="#"*filled+"-"*(20-filled)
+        print(f"RAL_PROGRESS [{bar}] {pct:5.1f}% | {mode} {update+1}/{a.updates} | "
+              f"{row['transitions']:,}/{total_steps:,} steps | {row['rolling_steps_per_second']:.0f} steps/s | "
+              f"elapsed {duration(elapsed)} | ETA mode {duration(remain)} | ETA both training {duration(overall_remain)} | "
+              f"VRAM peak(torch) {row['cuda_peak_allocated_gib']:.2f} GiB | level={row['curriculum_level']} | recovered={n_success}/{n_done} | "
+              f"touch={n_touch}/{n_done}",flush=True)
+    print(f"RAL_TRAIN_DONE {mode} elapsed={duration(time.monotonic()-started)}; starting held-out rollout evaluation (not in training ETA)",flush=True)
     rep=evaluate(task,net,out)
     return dict(mode=mode,transitions=task.n*a.steps*a.updates,
             episodes=sum(r["episodes"] for r in history),proxy_recovered=sum(r["proxy_recovered"] for r in history),
@@ -566,7 +595,26 @@ def main():
     if a.stage in ("train","verify"):
         if not config.exists() or not (a.out/"frozen_pool.npz").exists():raise RuntimeError("Run prepare first")
         old=read(config)
-        if old!=manifest:raise RuntimeError("Use identical arguments and dataset for each stage")
+        # Prepared pools depend on physical/sampling settings, but not on the
+        # number of training worlds or optimizer update budget. Keep original
+        # prepare manifest immutable. Record actual train settings separately.
+        runtime_keys={"envs","updates","steps","minibatch"}
+        def pool_identity(m):
+            return {**m,"settings":{k:v for k,v in m["settings"].items() if k not in runtime_keys}}
+        if pool_identity(old)!=pool_identity(manifest):raise RuntimeError("Frozen pool settings or dataset changed; prepare a new pool")
+        train_manifest={**manifest,"frozen_pool_sha256":hashlib.sha256((a.out/"frozen_pool.npz").read_bytes()).hexdigest(),
+                        "prepare_settings":old["settings"]}
+        train_config=a.out/"train_config.json"
+        if a.stage=="verify":
+            if not train_config.exists() or read(train_config)!=train_manifest:
+                raise RuntimeError("Verification requires the same actual training arguments and frozen pool")
+        else:
+            if any((a.out/m).exists() for m in ("random","reverse")):raise RuntimeError("Existing run; preserve previous evidence")
+            if train_config.exists() and read(train_config)!=train_manifest:raise RuntimeError("Existing training manifest differs; preserve evidence or use a new run")
+            dump(train_config,train_manifest)
+            print("RAL_TRAIN_CONFIG",json.dumps(dict(prepare_envs=old["settings"]["envs"],train_envs=a.envs,
+                   updates=a.updates,steps=a.steps,transitions_per_mode=a.envs*a.updates*a.steps,
+                   frozen_pool_sha256=train_manifest["frozen_pool_sha256"])),flush=True)
     else:
         if config.exists():raise RuntimeError("Use fresh output directory (or --stage train/verify)")
         dump(config,manifest)
@@ -583,6 +631,8 @@ def main():
         if read(a.out/"pool_report.json")["status"]!="READY":raise RuntimeError("pool not ready")
         task.install(pool)
     if a.stage=="prepare":return 0
+    if a.stage=="all":
+        dump(a.out/"train_config.json",{**manifest,"frozen_pool_sha256":hashlib.sha256((a.out/"frozen_pool.npz").read_bytes()).hexdigest(),"prepare_settings":manifest["settings"]})
     if any((a.out/m).exists() for m in ("random","reverse")):raise RuntimeError("Existing run; preserve previous evidence")
     rows=[]
     for mode in ("random","reverse"):
