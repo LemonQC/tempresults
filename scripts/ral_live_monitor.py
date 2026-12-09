@@ -94,6 +94,7 @@ def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument("--run",type=Path,required=True)
     p.add_argument("--port",type=int,default=8765)
+    p.add_argument("--host",default="127.0.0.1",help="Use 0.0.0.0 only on trusted networks; monitor has no authentication")
     a=p.parse_args()
     run=a.run.resolve()
     if not run.is_dir():p.error("run directory does not exist: "+str(run))
@@ -143,8 +144,10 @@ def main():
             try:self.wfile.write(body)
             except (BrokenPipeError,ConnectionResetError):pass
         def log_message(self,*args):pass
-    with ThreadingHTTPServer(("127.0.0.1",a.port),Handler) as server:
-        print(f"RAL_MONITOR http://127.0.0.1:{a.port} | {run}",flush=True)
+    with ThreadingHTTPServer((a.host,a.port),Handler) as server:
+        print(f"RAL_MONITOR http://{a.host}:{a.port} | {run}",flush=True)
+        if a.host=="0.0.0.0":
+            print("Listening on all IPv4 interfaces. Open http://SERVER_IP:"+str(a.port)+" from your browser. Trusted LAN only; no authentication.",flush=True)
         print("Read-only, no GPU allocation. Ctrl-C stops the monitor only.",flush=True)
         try:server.serve_forever()
         except KeyboardInterrupt:pass
