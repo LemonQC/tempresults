@@ -1,0 +1,48 @@
+REVERSE_DIRECT_AUDIT {"episodes": 10, "successes": 10, "failed": []}
+Warp 1.11.1 initialized:
+   CUDA Toolkit 12.9, Driver 12.8
+   Devices:
+     "cpu"      : "x86_64"
+     "cuda:0"   : "NVIDIA GeForce RTX 4090" (24 GiB, sm_89, mempool enabled)
+   Kernel cache:
+     /home/soft/.cache/warp/1.11.1
+SR5_SERVO_PROFILE scenes/m3_seen_011.xml {'profile': 'retuned', 'before': {'damping': [120.0, 120.0, 120.0, 120.0, 120.0, 120.0], 'frictionloss': [4.0, 4.0, 4.0, 4.0, 4.0, 4.0], 'kp': [4000.0, 4000.0, 4000.0, 4000.0, 4000.0, 4000.0], 'kv': [160.0, 160.0, 160.0, 160.0, 160.0, 160.0], 'force_range': [[-113.0, 113.0], [-113.0, 113.0], [-70.0, 70.0], [-25.0, 25.0], [-25.0, 25.0], [-19.0, 19.0]]}, 'after': {'damping': [2.0, 2.0, 2.0, 1.0, 1.0, 1.0], 'frictionloss': [4.0, 4.0, 4.0, 4.0, 4.0, 4.0], 'kp': [1000.0, 1000.0, 1000.0, 600.0, 600.0, 500.0], 'kv': [50.0, 50.0, 40.0, 16.0, 16.0, 12.0], 'force_range': [[-113.0, 113.0], [-113.0, 113.0], [-70.0, 70.0], [-25.0, 25.0], [-25.0, 25.0], [-19.0, 19.0]]}, 'simulation_only': True}
+PHYSICS_CAPACITY {'worlds': 32, 'contact_per_world': 128, 'naconmax': 4096, 'naccdmax': 4096, 'njmax': 512, 'ccd_iterations': 35}
+Module mujoco_warp._src.smooth 7146da5 load on device 'cuda:0' took 0.38 ms  (cached)
+Module mujoco_warp._src.collision_driver de6dc98 load on device 'cuda:0' took 0.14 ms  (cached)
+Module _nxn_broadphase__locals__kernel_1021a65a 1021a65 load on device 'cuda:0' took 0.14 ms  (cached)
+Module ccd_kernel_builder__locals__ccd_kernel_ca275c58 ca275c5 load on device 'cuda:0' took 0.28 ms  (cached)
+Module ccd_kernel_builder__locals__ccd_kernel_a3492776 a349277 load on device 'cuda:0' took 0.29 ms  (cached)
+Module ccd_kernel_builder__locals__ccd_kernel_1241e433 1241e43 load on device 'cuda:0' took 0.35 ms  (cached)
+Module _primitive_narrowphase__locals__primitive_narrowphase_d669f61d b1990c7 load on device 'cuda:0' took 0.24 ms  (cached)
+Module mujoco_warp._src.constraint 1ddad5e load on device 'cuda:0' took 0.42 ms  (cached)
+Module mujoco_warp._src.sensor f974f13 load on device 'cuda:0' took 0.46 ms  (cached)
+Module _actuator_velocity__locals__actuator_velocity_c065c8cd ab80f41 load on device 'cuda:0' took 0.16 ms  (cached)
+Module mujoco_warp._src.passive 0a145a0 load on device 'cuda:0' took 0.22 ms  (cached)
+Module mujoco_warp._src.forward 2357265 load on device 'cuda:0' took 0.27 ms  (cached)
+Module mujoco_warp._src.support b7a7a89 load on device 'cuda:0' took 0.14 ms  (cached)
+Module _tile_cholesky_factorize_solve__locals__cholesky_factorize_solve_53385f23 d022353 load on device 'cuda:0' took 13.93 ms  (cached)
+Module _tile_cholesky_factorize_solve__locals__cholesky_factorize_solve_5491fa2b b06234a load on device 'cuda:0' took 14.15 ms  (cached)
+Module mujoco_warp._src.solver 19f31cf load on device 'cuda:0' took 0.24 ms  (cached)
+Module solve_init_jaref__locals__kernel_fb6895dc fb6895d load on device 'cuda:0' took 0.14 ms  (cached)
+Module mul_m_dense__locals___mul_m_dense_72c0059c 72c0059 load on device 'cuda:0' took 0.14 ms  (cached)
+Module update_constraint_efc__locals__kernel_bfcfa0b7 bfcfa0b load on device 'cuda:0' took 0.16 ms  (cached)
+Module update_constraint_gauss_cost__locals__kernel_218216dd 218216d load on device 'cuda:0' took 0.14 ms  (cached)
+Module update_gradient_JTDAJ_dense_tiled__locals__kernel_1dc227c7 ca5ef07 load on device 'cuda:0' took 22.53 ms  (cached)
+Module update_gradient_cholesky__locals__kernel_3fbb92c5 1abbe1f load on device 'cuda:0' took 15.00 ms  (cached)
+Module linesearch_iterative__locals__kernel_192f3d0a 9d07f45 load on device 'cuda:0' took 0.20 ms  (cached)
+Module update_constraint_efc__locals__kernel_20699c11 20699c1 load on device 'cuda:0' took 0.16 ms  (cached)
+Module mujoco_warp._src.derivative b0ba27e load on device 'cuda:0' took 0.16 ms  (cached)
+Module _qderiv_actuator_passive_actuation_dense__locals__kernel_88d169a4 3a6d9c3 load on device 'cuda:0' took 25.83 ms  (cached)
+Module _qderiv_actuator_passive_actuation_dense__locals__kernel_952a2553 cbababb load on device 'cuda:0' took 26.14 ms  (cached)
+Module methods.mjwarp_batch.upstream_contact_audit_v3 a43197f load on device 'cuda:0' took 0.23 ms  (cached)
+Module reset_data__locals__reset_xfrc_applied_2dba1f48 2dba1f4 load on device 'cuda:0' took 0.19 ms  (cached)
+Module reset_data__locals__reset_qM_3146a92c 3146a92 load on device 'cuda:0' took 0.15 ms  (cached)
+Module reset_data__locals__reset_mocap_6d5dd06b 6d5dd06 load on device 'cuda:0' took 0.15 ms  (cached)
+Module reset_data__locals__reset_contact_8bedd89b 8bedd89 load on device 'cuda:0' took 0.15 ms  (cached)
+Module reset_data__locals__reset_nworld_c1640bef c1640be load on device 'cuda:0' took 0.16 ms  (cached)
+REVERSE_EVAL {"protocol": "held_out_goal_pose_evaluation_not_physical_grasp", "episodes": 1, "goal_reached": 0, "invalid": 0}
+V111_SETTLE {"folder": "outputs/ral_reverse_recheck/random/physical/episode_0000", "tag": "transfer", "status": "SETTLED_STRICT", "metrics": {"window_s": 2.0000000000000004, "position_span_m": 8.973504393529795e-05, "rotation_from_window_start_deg": 0.005683235838901116, "linear_max": 0.004838154983839691, "angular_max": 0.007940687856220196, "linear_rms": 0.00044800772972614414, "angular_rms": 0.003795486735462713, "support_fraction": 1.0, "geometry_all_ok": true, "home_max_error_rad": 1.9550415817127935e-16}, "last": {"time_s": 2.0100000000000002, "position_m": [0.5569499324786087, -0.02005243707508406, 0.025020121386002733], "quaternion_wxyz": [0.6580111807373296, -0.2757276534704577, 0.6513999394063226, -0.2582124436927495], "linear_speed_m_s": 0.00018095897705673283, "angular_speed_rad_s": 0.007015326365391943, "xy_table_margin_m": 0.35376543789939985, "bottom_minus_table_m": -4.256150198677505e-06, "table_supported": true, "min_table_contact_dist_m": -4.256150198677505e-06, "robot_target_or_table_contact": false, "home_tracking_rad": 1.9084707740253337e-19, "geometry_ok": true}}
+REVERSE_EVAL {"protocol": "held_out_goal_pose_evaluation_not_physical_grasp", "episodes": 1, "goal_reached": 0, "invalid": 0}
+V111_SETTLE {"folder": "outputs/ral_reverse_recheck/reverse/physical/episode_0000", "tag": "transfer", "status": "SETTLED_STRICT", "metrics": {"window_s": 2.0000000000000004, "position_span_m": 1.761678682633362e-05, "rotation_from_window_start_deg": 0.0183235616823461, "linear_max": 0.000698929899743261, "angular_max": 0.01568966987348887, "linear_rms": 0.00012689912221427663, "angular_rms": 0.004385185523758537, "support_fraction": 1.0, "geometry_all_ok": true, "home_max_error_rad": 1.9550415817127935e-16}, "last": {"time_s": 2.0100000000000002, "position_m": [0.5569490048603623, -0.02004312651494338, 0.025020337671752296], "quaternion_wxyz": [0.658009342430002, -0.27573014820420927, 0.6513993701288059, -0.25821590044363246], "linear_speed_m_s": 0.00014238998640967094, "angular_speed_rad_s": 0.005665047616822995, "xy_table_margin_m": 0.3537748348109159, "bottom_minus_table_m": -4.102233380261916e-06, "table_supported": true, "min_table_contact_dist_m": -4.102233380261916e-06, "robot_target_or_table_contact": false, "home_tracking_rad": 1.9084707740253337e-19, "geometry_ok": true}}
+REVERSE_RECHECK_SUMMARY {"status": "NO_DIRECT_FAILURES_IN_MATCHED_SET", "direct_episodes": 10, "direct_successes": 10, "runs": [{"mode": "random", "episodes": 1, "direct_successes": 1, "goal_reached": 0, "touched": 0, "invalid": 0, "terminal_grasp_successes": 1, "terminal_grasp_unknown": 0, "direct_failed_episodes": 0, "rescued": 0, "rescue_unknown": 0, "direct_first_successes": 1, "rescue_rate": null}, {"mode": "reverse", "episodes": 1, "direct_successes": 1, "goal_reached": 0, "touched": 0, "invalid": 0, "terminal_grasp_successes": 1, "terminal_grasp_unknown": 0, "direct_failed_episodes": 0, "rescued": 0, "rescue_unknown": 0, "direct_first_successes": 1, "rescue_rate": null}]}

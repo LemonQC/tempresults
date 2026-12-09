@@ -1,0 +1,144 @@
+Warp 1.11.1 initialized:
+   CUDA Toolkit 12.9, Driver 12.8
+   Devices:
+     "cpu"      : "x86_64"
+     "cuda:0"   : "NVIDIA GeForce RTX 4090" (24 GiB, sm_89, mempool enabled)
+   Kernel cache:
+     /home/soft/.cache/warp/1.11.1
+SR5_SERVO_PROFILE scenes/m3_seen_011.xml {'profile': 'retuned', 'before': {'damping': [120.0, 120.0, 120.0, 120.0, 120.0, 120.0], 'frictionloss': [4.0, 4.0, 4.0, 4.0, 4.0, 4.0], 'kp': [4000.0, 4000.0, 4000.0, 4000.0, 4000.0, 4000.0], 'kv': [160.0, 160.0, 160.0, 160.0, 160.0, 160.0], 'force_range': [[-113.0, 113.0], [-113.0, 113.0], [-70.0, 70.0], [-25.0, 25.0], [-25.0, 25.0], [-19.0, 19.0]]}, 'after': {'damping': [2.0, 2.0, 2.0, 1.0, 1.0, 1.0], 'frictionloss': [4.0, 4.0, 4.0, 4.0, 4.0, 4.0], 'kp': [1000.0, 1000.0, 1000.0, 600.0, 600.0, 500.0], 'kv': [50.0, 50.0, 40.0, 16.0, 16.0, 12.0], 'force_range': [[-113.0, 113.0], [-113.0, 113.0], [-70.0, 70.0], [-25.0, 25.0], [-25.0, 25.0], [-19.0, 19.0]]}, 'simulation_only': True}
+PHYSICS_CAPACITY {'worlds': 32, 'contact_per_world': 128, 'naconmax': 4096, 'naccdmax': 4096, 'njmax': 512, 'ccd_iterations': 35}
+Module mujoco_warp._src.smooth 7146da5 load on device 'cuda:0' took 0.43 ms  (cached)
+Module mujoco_warp._src.collision_driver de6dc98 load on device 'cuda:0' took 0.14 ms  (cached)
+Module _nxn_broadphase__locals__kernel_1021a65a 1021a65 load on device 'cuda:0' took 0.14 ms  (cached)
+Module ccd_kernel_builder__locals__ccd_kernel_ca275c58 ca275c5 load on device 'cuda:0' took 0.29 ms  (cached)
+Module ccd_kernel_builder__locals__ccd_kernel_a3492776 a349277 load on device 'cuda:0' took 0.30 ms  (cached)
+Module ccd_kernel_builder__locals__ccd_kernel_1241e433 1241e43 load on device 'cuda:0' took 0.31 ms  (cached)
+Module _primitive_narrowphase__locals__primitive_narrowphase_d669f61d b1990c7 load on device 'cuda:0' took 0.29 ms  (cached)
+Module mujoco_warp._src.constraint 1ddad5e load on device 'cuda:0' took 0.43 ms  (cached)
+Module mujoco_warp._src.sensor f974f13 load on device 'cuda:0' took 0.43 ms  (cached)
+Module _actuator_velocity__locals__actuator_velocity_c065c8cd ab80f41 load on device 'cuda:0' took 0.16 ms  (cached)
+Module mujoco_warp._src.passive 0a145a0 load on device 'cuda:0' took 0.21 ms  (cached)
+Module mujoco_warp._src.forward 2357265 load on device 'cuda:0' took 0.29 ms  (cached)
+Module mujoco_warp._src.support b7a7a89 load on device 'cuda:0' took 0.14 ms  (cached)
+Module _tile_cholesky_factorize_solve__locals__cholesky_factorize_solve_53385f23 d022353 load on device 'cuda:0' took 14.03 ms  (cached)
+Module _tile_cholesky_factorize_solve__locals__cholesky_factorize_solve_5491fa2b b06234a load on device 'cuda:0' took 14.19 ms  (cached)
+Module mujoco_warp._src.solver 19f31cf load on device 'cuda:0' took 0.23 ms  (cached)
+Module solve_init_jaref__locals__kernel_fb6895dc fb6895d load on device 'cuda:0' took 0.15 ms  (cached)
+Module mul_m_dense__locals___mul_m_dense_72c0059c 72c0059 load on device 'cuda:0' took 0.15 ms  (cached)
+Module update_constraint_efc__locals__kernel_bfcfa0b7 bfcfa0b load on device 'cuda:0' took 0.15 ms  (cached)
+Module update_constraint_gauss_cost__locals__kernel_218216dd 218216d load on device 'cuda:0' took 0.14 ms  (cached)
+Module update_gradient_JTDAJ_dense_tiled__locals__kernel_1dc227c7 ca5ef07 load on device 'cuda:0' took 22.86 ms  (cached)
+Module update_gradient_cholesky__locals__kernel_3fbb92c5 1abbe1f load on device 'cuda:0' took 15.12 ms  (cached)
+Module linesearch_iterative__locals__kernel_192f3d0a 9d07f45 load on device 'cuda:0' took 0.22 ms  (cached)
+Module update_constraint_efc__locals__kernel_20699c11 20699c1 load on device 'cuda:0' took 0.18 ms  (cached)
+Module mujoco_warp._src.derivative b0ba27e load on device 'cuda:0' took 0.17 ms  (cached)
+Module _qderiv_actuator_passive_actuation_dense__locals__kernel_88d169a4 3a6d9c3 load on device 'cuda:0' took 26.09 ms  (cached)
+Module _qderiv_actuator_passive_actuation_dense__locals__kernel_952a2553 cbababb load on device 'cuda:0' took 26.09 ms  (cached)
+Module methods.mjwarp_batch.upstream_contact_audit_v3 a43197f load on device 'cuda:0' took 0.17 ms  (cached)
+Module reset_data__locals__reset_xfrc_applied_2dba1f48 2dba1f4 load on device 'cuda:0' took 0.19 ms  (cached)
+Module reset_data__locals__reset_qM_3146a92c 3146a92 load on device 'cuda:0' took 0.14 ms  (cached)
+Module reset_data__locals__reset_mocap_6d5dd06b 6d5dd06 load on device 'cuda:0' took 0.17 ms  (cached)
+Module reset_data__locals__reset_contact_8bedd89b 8bedd89 load on device 'cuda:0' took 0.15 ms  (cached)
+Module reset_data__locals__reset_nworld_c1640bef c1640be load on device 'cuda:0' took 0.16 ms  (cached)
+REVERSE_GPU_GATE {"eligible_goal_ids": [0, 1, 3], "pool_accepted": {"goals": 3, "random_pool": 12, "reverse_pool": 14, "eval_pool": 7}, "evaluation_pairs": [[0, 3], [1, 1], [3, 3], [4, 1], [5, 3], [6, 1], [8, 3]], "status": "READY"}
+REVERSE_PPO {"update": 0, "transitions": 1024, "episodes": 0, "goal_reached": 0, "invalid": 0, "episodes_touched": 0, "mean_episode_reward": null, "mean_loss": -0.018288457940798253}
+REVERSE_PPO {"update": 1, "transitions": 2048, "episodes": 0, "goal_reached": 0, "invalid": 0, "episodes_touched": 0, "mean_episode_reward": null, "mean_loss": -0.01906559953931719}
+REVERSE_PPO {"update": 2, "transitions": 3072, "episodes": 0, "goal_reached": 0, "invalid": 0, "episodes_touched": 0, "mean_episode_reward": null, "mean_loss": -0.019050174683798105}
+REVERSE_PPO {"update": 3, "transitions": 4096, "episodes": 32, "goal_reached": 0, "invalid": 0, "episodes_touched": 1, "mean_episode_reward": -1.4340377449989319, "mean_loss": -0.013095632661134005}
+REVERSE_PPO {"update": 4, "transitions": 5120, "episodes": 0, "goal_reached": 0, "invalid": 0, "episodes_touched": 0, "mean_episode_reward": -1.4340377449989319, "mean_loss": 0.04430607927497476}
+REVERSE_PPO {"update": 5, "transitions": 6144, "episodes": 7, "goal_reached": 0, "invalid": 7, "episodes_touched": 6, "mean_episode_reward": -2.797040670345991, "mean_loss": 0.13772318942938}
+REVERSE_PPO {"update": 6, "transitions": 7168, "episodes": 25, "goal_reached": 0, "invalid": 4, "episodes_touched": 13, "mean_episode_reward": -2.8326934184879065, "mean_loss": 0.031891849474050105}
+REVERSE_PPO {"update": 7, "transitions": 8192, "episodes": 1, "goal_reached": 0, "invalid": 1, "episodes_touched": 1, "mean_episode_reward": -2.917623334664565, "mean_loss": 0.04588323622010648}
+REVERSE_PPO {"update": 8, "transitions": 9216, "episodes": 8, "goal_reached": 0, "invalid": 1, "episodes_touched": 4, "mean_episode_reward": -2.9078608816617155, "mean_loss": 0.03128014365211129}
+REVERSE_PPO {"update": 9, "transitions": 10240, "episodes": 23, "goal_reached": 0, "invalid": 3, "episodes_touched": 2, "mean_episode_reward": -2.7367812482019267, "mean_loss": 0.09744748694356531}
+REVERSE_PPO {"update": 10, "transitions": 11264, "episodes": 2, "goal_reached": 0, "invalid": 2, "episodes_touched": 2, "mean_episode_reward": -2.8704634381800282, "mean_loss": 0.027490454900544137}
+REVERSE_PPO {"update": 11, "transitions": 12288, "episodes": 7, "goal_reached": 0, "invalid": 1, "episodes_touched": 4, "mean_episode_reward": -2.9346615481376648, "mean_loss": 0.07835218968102708}
+REVERSE_PPO {"update": 12, "transitions": 13312, "episodes": 23, "goal_reached": 0, "invalid": 1, "episodes_touched": 8, "mean_episode_reward": -3.0900021117925642, "mean_loss": 0.03839948325185105}
+REVERSE_PPO {"update": 13, "transitions": 14336, "episodes": 2, "goal_reached": 0, "invalid": 0, "episodes_touched": 1, "mean_episode_reward": -3.0966792231798173, "mean_loss": 0.0039880426484160125}
+REVERSE_PPO {"update": 14, "transitions": 15360, "episodes": 9, "goal_reached": 0, "invalid": 4, "episodes_touched": 5, "mean_episode_reward": -2.819400596022606, "mean_loss": 0.14498311356874183}
+REVERSE_PPO {"update": 15, "transitions": 16384, "episodes": 22, "goal_reached": 0, "invalid": 4, "episodes_touched": 6, "mean_episode_reward": -2.7505464905500414, "mean_loss": 0.0363194189267233}
+REVERSE_PPO {"update": 16, "transitions": 17408, "episodes": 2, "goal_reached": 0, "invalid": 1, "episodes_touched": 1, "mean_episode_reward": -2.8136562472581863, "mean_loss": 0.00239216152112931}
+REVERSE_PPO {"update": 17, "transitions": 18432, "episodes": 7, "goal_reached": 0, "invalid": 0, "episodes_touched": 2, "mean_episode_reward": -2.6740206652879714, "mean_loss": -0.003771201940253377}
+REVERSE_PPO {"update": 18, "transitions": 19456, "episodes": 23, "goal_reached": 0, "invalid": 6, "episodes_touched": 3, "mean_episode_reward": -2.7627772027254105, "mean_loss": 0.11521912831813097}
+REVERSE_PPO {"update": 19, "transitions": 20480, "episodes": 4, "goal_reached": 0, "invalid": 2, "episodes_touched": 0, "mean_episode_reward": -2.7596418935060503, "mean_loss": 0.015862630330957472}
+REVERSE_PPO {"update": 20, "transitions": 21504, "episodes": 4, "goal_reached": 0, "invalid": 0, "episodes_touched": 0, "mean_episode_reward": -2.674914873242378, "mean_loss": -0.0170084502606187}
+REVERSE_PPO {"update": 21, "transitions": 22528, "episodes": 24, "goal_reached": 0, "invalid": 0, "episodes_touched": 0, "mean_episode_reward": -2.5259824800491333, "mean_loss": -0.002889939700253308}
+REVERSE_PPO {"update": 22, "transitions": 23552, "episodes": 2, "goal_reached": 0, "invalid": 0, "episodes_touched": 0, "mean_episode_reward": -2.538237508535385, "mean_loss": -0.01820608915295452}
+REVERSE_PPO {"update": 23, "transitions": 24576, "episodes": 6, "goal_reached": 0, "invalid": 0, "episodes_touched": 0, "mean_episode_reward": -2.4447225344181063, "mean_loss": -0.013028491288423538}
+REVERSE_PPO {"update": 24, "transitions": 25600, "episodes": 24, "goal_reached": 0, "invalid": 1, "episodes_touched": 0, "mean_episode_reward": -2.209089493751526, "mean_loss": 0.005576655734330416}
+REVERSE_PPO {"update": 25, "transitions": 26624, "episodes": 1, "goal_reached": 0, "invalid": 0, "episodes_touched": 0, "mean_episode_reward": -2.207907612323761, "mean_loss": -0.019210321072023362}
+REVERSE_PPO {"update": 26, "transitions": 27648, "episodes": 8, "goal_reached": 0, "invalid": 3, "episodes_touched": 0, "mean_episode_reward": -2.265363517999649, "mean_loss": 0.03342385409632698}
+REVERSE_PPO {"update": 27, "transitions": 28672, "episodes": 16, "goal_reached": 0, "invalid": 2, "episodes_touched": 0, "mean_episode_reward": -2.1534291803836823, "mean_loss": 0.024601582554169}
+REVERSE_PPO {"update": 28, "transitions": 29696, "episodes": 7, "goal_reached": 0, "invalid": 0, "episodes_touched": 0, "mean_episode_reward": -2.0665286421775817, "mean_loss": -0.018132027325918898}
+REVERSE_PPO {"update": 29, "transitions": 30720, "episodes": 8, "goal_reached": 0, "invalid": 0, "episodes_touched": 0, "mean_episode_reward": -1.9968508434295655, "mean_loss": -0.012441302940715104}
+REVERSE_PPO {"update": 30, "transitions": 31744, "episodes": 17, "goal_reached": 0, "invalid": 2, "episodes_touched": 0, "mean_episode_reward": -2.033511897325516, "mean_loss": 0.017179369868244976}
+REVERSE_PPO {"update": 31, "transitions": 32768, "episodes": 8, "goal_reached": 0, "invalid": 1, "episodes_touched": 0, "mean_episode_reward": -2.0633100402355193, "mean_loss": 0.0012426136527210474}
+REVERSE_PPO {"update": 32, "transitions": 33792, "episodes": 11, "goal_reached": 0, "invalid": 4, "episodes_touched": 0, "mean_episode_reward": -2.17042311668396, "mean_loss": 0.06776827055728063}
+REVERSE_PPO {"update": 33, "transitions": 34816, "episodes": 12, "goal_reached": 0, "invalid": 4, "episodes_touched": 0, "mean_episode_reward": -2.2373115599155424, "mean_loss": 0.022559603617992252}
+REVERSE_PPO {"update": 34, "transitions": 35840, "episodes": 8, "goal_reached": 0, "invalid": 1, "episodes_touched": 0, "mean_episode_reward": -2.2635677850246427, "mean_loss": 0.0015529751544818282}
+REVERSE_PPO {"update": 35, "transitions": 36864, "episodes": 11, "goal_reached": 0, "invalid": 2, "episodes_touched": 1, "mean_episode_reward": -2.2533509826660154, "mean_loss": 0.01694491843227297}
+REVERSE_PPO {"update": 36, "transitions": 37888, "episodes": 15, "goal_reached": 0, "invalid": 4, "episodes_touched": 2, "mean_episode_reward": -2.3048812913894654, "mean_loss": 0.025497354683466256}
+REVERSE_PPO {"update": 37, "transitions": 38912, "episodes": 6, "goal_reached": 0, "invalid": 1, "episodes_touched": 1, "mean_episode_reward": -2.367574692964554, "mean_loss": -0.007417986053042114}
+REVERSE_PPO {"update": 38, "transitions": 39936, "episodes": 8, "goal_reached": 0, "invalid": 0, "episodes_touched": 1, "mean_episode_reward": -2.3782080698013304, "mean_loss": -0.006856345164123923}
+REVERSE_PPO {"update": 39, "transitions": 40960, "episodes": 17, "goal_reached": 0, "invalid": 1, "episodes_touched": 0, "mean_episode_reward": -2.367629072666168, "mean_loss": 0.0008084387518465519}
+REVERSE_PPO {"update": 40, "transitions": 41984, "episodes": 9, "goal_reached": 0, "invalid": 2, "episodes_touched": 0, "mean_episode_reward": -2.43974494099617, "mean_loss": 0.028742384864017367}
+REVERSE_PPO {"update": 41, "transitions": 43008, "episodes": 10, "goal_reached": 0, "invalid": 5, "episodes_touched": 0, "mean_episode_reward": -2.482880953550339, "mean_loss": 0.07352381356758997}
+REVERSE_PPO {"update": 42, "transitions": 44032, "episodes": 12, "goal_reached": 0, "invalid": 1, "episodes_touched": 1, "mean_episode_reward": -2.36171241402626, "mean_loss": -0.007942806812934577}
+REVERSE_PPO {"update": 43, "transitions": 45056, "episodes": 10, "goal_reached": 0, "invalid": 0, "episodes_touched": 0, "mean_episode_reward": -2.3324325168132782, "mean_loss": -0.014860181079711765}
+REVERSE_PPO {"update": 44, "transitions": 46080, "episodes": 8, "goal_reached": 0, "invalid": 0, "episodes_touched": 0, "mean_episode_reward": -2.3079107749462127, "mean_loss": -0.015306328161386773}
+REVERSE_PPO {"update": 45, "transitions": 47104, "episodes": 12, "goal_reached": 0, "invalid": 1, "episodes_touched": 0, "mean_episode_reward": -2.2002671825885773, "mean_loss": 0.012467151740565896}
+REVERSE_PPO {"update": 46, "transitions": 48128, "episodes": 12, "goal_reached": 0, "invalid": 1, "episodes_touched": 0, "mean_episode_reward": -2.1931325364112855, "mean_loss": 0.006319320178590715}
+REVERSE_PPO {"update": 47, "transitions": 49152, "episodes": 6, "goal_reached": 0, "invalid": 0, "episodes_touched": 0, "mean_episode_reward": -2.190029946565628, "mean_loss": -0.014094401791226119}
+REVERSE_PPO {"update": 48, "transitions": 50176, "episodes": 13, "goal_reached": 0, "invalid": 0, "episodes_touched": 0, "mean_episode_reward": -2.20773636341095, "mean_loss": -0.010161877638893202}
+REVERSE_PPO {"update": 49, "transitions": 51200, "episodes": 11, "goal_reached": 0, "invalid": 0, "episodes_touched": 0, "mean_episode_reward": -2.200117436647415, "mean_loss": -0.01093038561521098}
+REVERSE_PPO {"update": 50, "transitions": 52224, "episodes": 6, "goal_reached": 0, "invalid": 0, "episodes_touched": 0, "mean_episode_reward": -2.1527271497249605, "mean_loss": -0.015290420968085527}
+REVERSE_PPO {"update": 51, "transitions": 53248, "episodes": 15, "goal_reached": 0, "invalid": 0, "episodes_touched": 0, "mean_episode_reward": -1.9795784735679627, "mean_loss": -0.011902241967618465}
+REVERSE_PPO {"update": 52, "transitions": 54272, "episodes": 10, "goal_reached": 0, "invalid": 0, "episodes_touched": 0, "mean_episode_reward": -1.991782819032669, "mean_loss": -0.012718780722934753}
+REVERSE_PPO {"update": 53, "transitions": 55296, "episodes": 8, "goal_reached": 0, "invalid": 1, "episodes_touched": 0, "mean_episode_reward": -2.037436252832413, "mean_loss": 0.009980607661418617}
+REVERSE_PPO {"update": 54, "transitions": 56320, "episodes": 13, "goal_reached": 0, "invalid": 0, "episodes_touched": 0, "mean_episode_reward": -2.0379217982292177, "mean_loss": -0.009740332083310932}
+REVERSE_PPO {"update": 55, "transitions": 57344, "episodes": 11, "goal_reached": 0, "invalid": 1, "episodes_touched": 0, "mean_episode_reward": -2.013044390678406, "mean_loss": -2.4126144126057625e-05}
+REVERSE_PPO {"update": 56, "transitions": 58368, "episodes": 7, "goal_reached": 0, "invalid": 0, "episodes_touched": 0, "mean_episode_reward": -1.9593684327602388, "mean_loss": -0.013828820112394169}
+REVERSE_PPO {"update": 57, "transitions": 59392, "episodes": 14, "goal_reached": 0, "invalid": 0, "episodes_touched": 0, "mean_episode_reward": -1.9271181201934815, "mean_loss": -0.012631238525500521}
+REVERSE_PPO {"update": 58, "transitions": 60416, "episodes": 11, "goal_reached": 0, "invalid": 1, "episodes_touched": 0, "mean_episode_reward": -1.9296592628955842, "mean_loss": -0.013854381279088557}
+REVERSE_PPO {"update": 59, "transitions": 61440, "episodes": 4, "goal_reached": 0, "invalid": 0, "episodes_touched": 0, "mean_episode_reward": -1.9168802535533904, "mean_loss": -0.02075604780111462}
+REVERSE_PPO {"update": 60, "transitions": 62464, "episodes": 13, "goal_reached": 0, "invalid": 1, "episodes_touched": 0, "mean_episode_reward": -1.9247436249256134, "mean_loss": 0.011183032998815179}
+REVERSE_PPO {"update": 61, "transitions": 63488, "episodes": 14, "goal_reached": 0, "invalid": 1, "episodes_touched": 0, "mean_episode_reward": -1.9420873379707337, "mean_loss": -0.006093841569963843}
+REVERSE_PPO {"update": 62, "transitions": 64512, "episodes": 5, "goal_reached": 0, "invalid": 0, "episodes_touched": 0, "mean_episode_reward": -1.9311647427082062, "mean_loss": -0.021132160094566643}
+REVERSE_PPO {"update": 63, "transitions": 65536, "episodes": 12, "goal_reached": 0, "invalid": 1, "episodes_touched": 0, "mean_episode_reward": -1.9253777301311492, "mean_loss": 0.005490248498972505}
+REVERSE_PPO {"update": 64, "transitions": 66560, "episodes": 13, "goal_reached": 0, "invalid": 1, "episodes_touched": 1, "mean_episode_reward": -1.9205808222293854, "mean_loss": 0.003024503472261131}
+REVERSE_PPO {"update": 65, "transitions": 67584, "episodes": 6, "goal_reached": 0, "invalid": 0, "episodes_touched": 0, "mean_episode_reward": -1.9140516459941863, "mean_loss": -0.017425869504222646}
+REVERSE_PPO {"update": 66, "transitions": 68608, "episodes": 11, "goal_reached": 0, "invalid": 0, "episodes_touched": 0, "mean_episode_reward": -1.9150103366374969, "mean_loss": -0.01395468699047342}
+REVERSE_PPO {"update": 67, "transitions": 69632, "episodes": 13, "goal_reached": 0, "invalid": 0, "episodes_touched": 1, "mean_episode_reward": -1.8771589851379396, "mean_loss": -0.013212019053753465}
+REVERSE_PPO {"update": 68, "transitions": 70656, "episodes": 9, "goal_reached": 0, "invalid": 1, "episodes_touched": 1, "mean_episode_reward": -1.904015179872513, "mean_loss": 0.003642720286734402}
+REVERSE_PPO {"update": 69, "transitions": 71680, "episodes": 7, "goal_reached": 0, "invalid": 0, "episodes_touched": 3, "mean_episode_reward": -1.9017814707756042, "mean_loss": -0.002182268537580967}
+REVERSE_PPO {"update": 70, "transitions": 72704, "episodes": 18, "goal_reached": 0, "invalid": 3, "episodes_touched": 1, "mean_episode_reward": -1.9493389546871185, "mean_loss": 0.029427299625240266}
+REVERSE_PPO {"update": 71, "transitions": 73728, "episodes": 6, "goal_reached": 0, "invalid": 0, "episodes_touched": 0, "mean_episode_reward": -1.9443082058429717, "mean_loss": -0.020735775266075507}
+REVERSE_PPO {"update": 72, "transitions": 74752, "episodes": 7, "goal_reached": 0, "invalid": 0, "episodes_touched": 1, "mean_episode_reward": -1.9388596320152283, "mean_loss": -0.01610874990001321}
+REVERSE_PPO {"update": 73, "transitions": 75776, "episodes": 18, "goal_reached": 0, "invalid": 0, "episodes_touched": 0, "mean_episode_reward": -1.8702428829669953, "mean_loss": -0.01933863596059382}
+REVERSE_PPO {"update": 74, "transitions": 76800, "episodes": 5, "goal_reached": 0, "invalid": 0, "episodes_touched": 0, "mean_episode_reward": -1.8698321402072906, "mean_loss": -0.011497029045131058}
+REVERSE_PPO {"update": 75, "transitions": 77824, "episodes": 8, "goal_reached": 0, "invalid": 0, "episodes_touched": 0, "mean_episode_reward": -1.896864551305771, "mean_loss": -0.016741027880925685}
+REVERSE_PPO {"update": 76, "transitions": 78848, "episodes": 19, "goal_reached": 0, "invalid": 0, "episodes_touched": 0, "mean_episode_reward": -1.9564747297763825, "mean_loss": -0.013996472873259336}
+REVERSE_PPO {"update": 77, "transitions": 79872, "episodes": 4, "goal_reached": 0, "invalid": 0, "episodes_touched": 0, "mean_episode_reward": -1.9695006477832795, "mean_loss": -0.01829469989752397}
+REVERSE_PPO {"update": 78, "transitions": 80896, "episodes": 9, "goal_reached": 0, "invalid": 0, "episodes_touched": 0, "mean_episode_reward": -1.9690290713310241, "mean_loss": -0.021804121031891555}
+REVERSE_PPO {"update": 79, "transitions": 81920, "episodes": 18, "goal_reached": 0, "invalid": 0, "episodes_touched": 0, "mean_episode_reward": -1.8805014526844024, "mean_loss": -0.01619521016255021}
+REVERSE_PPO {"update": 80, "transitions": 82944, "episodes": 5, "goal_reached": 0, "invalid": 0, "episodes_touched": 0, "mean_episode_reward": -1.891551423072815, "mean_loss": -0.017158791597466916}
+REVERSE_PPO {"update": 81, "transitions": 83968, "episodes": 8, "goal_reached": 0, "invalid": 0, "episodes_touched": 0, "mean_episode_reward": -1.9013312566280365, "mean_loss": -0.01505987870041281}
+REVERSE_PPO {"update": 82, "transitions": 84992, "episodes": 17, "goal_reached": 0, "invalid": 0, "episodes_touched": 0, "mean_episode_reward": -1.9036261916160584, "mean_loss": -0.013942564924946055}
+REVERSE_PPO {"update": 83, "transitions": 86016, "episodes": 7, "goal_reached": 0, "invalid": 0, "episodes_touched": 0, "mean_episode_reward": -1.89940535902977, "mean_loss": -0.016334863408701494}
+REVERSE_PPO {"update": 84, "transitions": 87040, "episodes": 5, "goal_reached": 0, "invalid": 0, "episodes_touched": 0, "mean_episode_reward": -1.89289959192276, "mean_loss": -0.017548880889080465}
+REVERSE_PPO {"update": 85, "transitions": 88064, "episodes": 14, "goal_reached": 0, "invalid": 0, "episodes_touched": 0, "mean_episode_reward": -1.8354893112182618, "mean_loss": -0.015430652245413512}
+REVERSE_PPO {"update": 86, "transitions": 89088, "episodes": 13, "goal_reached": 0, "invalid": 1, "episodes_touched": 3, "mean_episode_reward": -1.8351491177082062, "mean_loss": 0.05068546603433788}
+REVERSE_PPO {"update": 87, "transitions": 90112, "episodes": 6, "goal_reached": 0, "invalid": 1, "episodes_touched": 1, "mean_episode_reward": -1.8433553957939148, "mean_loss": -0.0013350138324312866}
+REVERSE_PPO {"update": 88, "transitions": 91136, "episodes": 11, "goal_reached": 0, "invalid": 1, "episodes_touched": 1, "mean_episode_reward": -1.8520621585845947, "mean_loss": 0.009679712646175176}
+REVERSE_PPO {"update": 89, "transitions": 92160, "episodes": 14, "goal_reached": 0, "invalid": 0, "episodes_touched": 1, "mean_episode_reward": -1.8165441679954528, "mean_loss": -0.01625324343331158}
+REVERSE_PPO {"update": 90, "transitions": 93184, "episodes": 6, "goal_reached": 0, "invalid": 0, "episodes_touched": 0, "mean_episode_reward": -1.8164896297454833, "mean_loss": -0.01863267584121786}
+REVERSE_PPO {"update": 91, "transitions": 94208, "episodes": 9, "goal_reached": 0, "invalid": 0, "episodes_touched": 0, "mean_episode_reward": -1.813875948190689, "mean_loss": -0.018296702241059393}
+REVERSE_PPO {"update": 92, "transitions": 95232, "episodes": 15, "goal_reached": 0, "invalid": 0, "episodes_touched": 0, "mean_episode_reward": -1.8140880489349365, "mean_loss": -0.013061511679552495}
+REVERSE_PPO {"update": 93, "transitions": 96256, "episodes": 8, "goal_reached": 0, "invalid": 0, "episodes_touched": 0, "mean_episode_reward": -1.8328310453891754, "mean_loss": -0.013888390443753451}
+REVERSE_PPO {"update": 94, "transitions": 97280, "episodes": 7, "goal_reached": 0, "invalid": 0, "episodes_touched": 0, "mean_episode_reward": -1.856060642004013, "mean_loss": -0.019541727582691237}
+REVERSE_PPO {"update": 95, "transitions": 98304, "episodes": 17, "goal_reached": 0, "invalid": 0, "episodes_touched": 0, "mean_episode_reward": -1.9058640789985657, "mean_loss": -0.01387706698733382}
+REVERSE_PPO {"update": 96, "transitions": 99328, "episodes": 7, "goal_reached": 0, "invalid": 0, "episodes_touched": 0, "mean_episode_reward": -1.8614298486709595, "mean_loss": -0.018667944183107466}
+REVERSE_PPO {"update": 97, "transitions": 100352, "episodes": 7, "goal_reached": 0, "invalid": 0, "episodes_touched": 0, "mean_episode_reward": -1.8348608243465423, "mean_loss": -0.017738367256242782}
+REVERSE_PPO {"update": 98, "transitions": 101376, "episodes": 17, "goal_reached": 0, "invalid": 0, "episodes_touched": 0, "mean_episode_reward": -1.7932493805885314, "mean_loss": -0.016074515413492918}
+REVERSE_PPO {"update": 99, "transitions": 102400, "episodes": 7, "goal_reached": 0, "invalid": 1, "episodes_touched": 0, "mean_episode_reward": -1.8155146503448487, "mean_loss": 0.002524044830352068}
+REVERSE_EVAL {"protocol": "held_out_goal_pose_evaluation_not_physical_grasp", "episodes": 7, "goal_reached": 0, "invalid": 0}

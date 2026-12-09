@@ -1,0 +1,82 @@
+{
+  "protocol": "reverse_start_bank_v1",
+  "config": {
+    "scenes": [
+      "scenes/m3_seen_005.xml",
+      "scenes/m3_seen_006.xml",
+      "scenes/m3_seen_011.xml"
+    ],
+    "out": "outputs/ral_reverse_bank",
+    "seed": 31,
+    "drops": 20,
+    "goals": 4,
+    "perturb_attempts": 12,
+    "perturb_per_goal": 4,
+    "eval_drops": 10,
+    "yaw_count": 12,
+    "local_per_yaw": 2,
+    "grasp_budget": 12,
+    "servo_profile": "retuned",
+    "close_ramp_s": 0.6,
+    "settle_max_s": 10.0,
+    "settle_window_s": 2.0,
+    "pos_tol": 0.02,
+    "rot_tol": 15.0,
+    "strict_settle_only": true,
+    "push_distance": 0.10678873682327916
+  },
+  "scenes": [
+    {
+      "scene": "scenes/m3_seen_005.xml",
+      "signature": "1078d916d089826615ba9729bb6940dd12112c4e97f7c96fbe7a301719cd977c",
+      "physics": "v4_multiccd_finger_profile",
+      "grasp_provider": "v10_geometry_physical_oracle_not_graspnet",
+      "strict_settle_only": true,
+      "goals": 2,
+      "random_pool": 19,
+      "reverse_pool": 8,
+      "eval_pool": 9,
+      "eligible_goal_ids": [
+        0,
+        1
+      ],
+      "status": "READY_FOR_PILOT"
+    },
+    {
+      "scene": "scenes/m3_seen_006.xml",
+      "signature": "b8de5789d3bb49b8943259a09c3aba599a326f00856509755949635d1e19af0c",
+      "physics": "v4_multiccd_finger_profile",
+      "grasp_provider": "v10_geometry_physical_oracle_not_graspnet",
+      "strict_settle_only": true,
+      "goals": 4,
+      "random_pool": 20,
+      "reverse_pool": 16,
+      "eval_pool": 9,
+      "eligible_goal_ids": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "status": "READY_FOR_PILOT"
+    },
+    {
+      "scene": "scenes/m3_seen_011.xml",
+      "signature": "2d045456a29f8ab9e0a7ee5658160506be4b46d606c7a8fe4b32d73d354485fb",
+      "physics": "v4_multiccd_finger_profile",
+      "grasp_provider": "v10_geometry_physical_oracle_not_graspnet",
+      "strict_settle_only": true,
+      "goals": 4,
+      "random_pool": 20,
+      "reverse_pool": 16,
+      "eval_pool": 10,
+      "eligible_goal_ids": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "status": "READY_FOR_PILOT"
+    }
+  ]
+}

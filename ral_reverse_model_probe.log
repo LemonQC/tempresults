@@ -1,0 +1,38 @@
+Warp 1.11.1 initialized:
+   CUDA Toolkit 12.9, Driver 12.8
+   Devices:
+     "cpu"      : "x86_64"
+     "cuda:0"   : "NVIDIA GeForce RTX 4090" (24 GiB, sm_89, mempool enabled)
+   Kernel cache:
+     /home/soft/.cache/warp/1.11.1
+SR5_SERVO_PROFILE scenes/m3_seen_011.xml {'profile': 'retuned', 'before': {'damping': [120.0, 120.0, 120.0, 120.0, 120.0, 120.0], 'frictionloss': [4.0, 4.0, 4.0, 4.0, 4.0, 4.0], 'kp': [4000.0, 4000.0, 4000.0, 4000.0, 4000.0, 4000.0], 'kv': [160.0, 160.0, 160.0, 160.0, 160.0, 160.0], 'force_range': [[-113.0, 113.0], [-113.0, 113.0], [-70.0, 70.0], [-25.0, 25.0], [-25.0, 25.0], [-19.0, 19.0]]}, 'after': {'damping': [2.0, 2.0, 2.0, 1.0, 1.0, 1.0], 'frictionloss': [4.0, 4.0, 4.0, 4.0, 4.0, 4.0], 'kp': [1000.0, 1000.0, 1000.0, 600.0, 600.0, 500.0], 'kv': [50.0, 50.0, 40.0, 16.0, 16.0, 12.0], 'force_range': [[-113.0, 113.0], [-113.0, 113.0], [-70.0, 70.0], [-25.0, 25.0], [-25.0, 25.0], [-19.0, 19.0]]}, 'simulation_only': True}
+PHYSICS_CAPACITY {'worlds': 1, 'contact_per_world': 128, 'naconmax': 128, 'naccdmax': 128, 'njmax': 512, 'ccd_iterations': 35}
+Module mujoco_warp._src.smooth 7146da5 load on device 'cuda:0' took 0.50 ms  (cached)
+Module mujoco_warp._src.collision_driver de6dc98 load on device 'cuda:0' took 0.13 ms  (cached)
+Module _nxn_broadphase__locals__kernel_1021a65a 1021a65 load on device 'cuda:0' took 0.14 ms  (cached)
+Module ccd_kernel_builder__locals__ccd_kernel_ca275c58 ca275c5 load on device 'cuda:0' took 0.27 ms  (cached)
+Module ccd_kernel_builder__locals__ccd_kernel_a3492776 a349277 load on device 'cuda:0' took 0.26 ms  (cached)
+Module ccd_kernel_builder__locals__ccd_kernel_1241e433 1241e43 load on device 'cuda:0' took 0.29 ms  (cached)
+Module _primitive_narrowphase__locals__primitive_narrowphase_d669f61d b1990c7 load on device 'cuda:0' took 0.22 ms  (cached)
+Module mujoco_warp._src.constraint 1ddad5e load on device 'cuda:0' took 0.43 ms  (cached)
+Module mujoco_warp._src.sensor f974f13 load on device 'cuda:0' took 0.42 ms  (cached)
+Module _actuator_velocity__locals__actuator_velocity_c065c8cd ab80f41 load on device 'cuda:0' took 0.16 ms  (cached)
+Module mujoco_warp._src.passive 0a145a0 load on device 'cuda:0' took 0.23 ms  (cached)
+Module mujoco_warp._src.forward 2357265 load on device 'cuda:0' took 0.27 ms  (cached)
+Module mujoco_warp._src.support b7a7a89 load on device 'cuda:0' took 0.14 ms  (cached)
+Module _tile_cholesky_factorize_solve__locals__cholesky_factorize_solve_53385f23 d022353 load on device 'cuda:0' took 13.97 ms  (cached)
+Module _tile_cholesky_factorize_solve__locals__cholesky_factorize_solve_5491fa2b b06234a load on device 'cuda:0' took 14.36 ms  (cached)
+Module mujoco_warp._src.solver 19f31cf load on device 'cuda:0' took 0.31 ms  (cached)
+Module solve_init_jaref__locals__kernel_fb6895dc fb6895d load on device 'cuda:0' took 0.18 ms  (cached)
+Module mul_m_dense__locals___mul_m_dense_72c0059c 72c0059 load on device 'cuda:0' took 0.15 ms  (cached)
+Module update_constraint_efc__locals__kernel_bfcfa0b7 bfcfa0b load on device 'cuda:0' took 0.15 ms  (cached)
+Module update_constraint_gauss_cost__locals__kernel_218216dd 218216d load on device 'cuda:0' took 0.14 ms  (cached)
+Module update_gradient_JTDAJ_dense_tiled__locals__kernel_1dc227c7 ca5ef07 load on device 'cuda:0' took 22.64 ms  (cached)
+Module update_gradient_cholesky__locals__kernel_3fbb92c5 1abbe1f load on device 'cuda:0' took 15.07 ms  (cached)
+Module linesearch_iterative__locals__kernel_192f3d0a 9d07f45 load on device 'cuda:0' took 0.22 ms  (cached)
+Module update_constraint_efc__locals__kernel_20699c11 20699c1 load on device 'cuda:0' took 0.16 ms  (cached)
+Module mujoco_warp._src.derivative b0ba27e load on device 'cuda:0' took 0.16 ms  (cached)
+Module _qderiv_actuator_passive_actuation_dense__locals__kernel_88d169a4 3a6d9c3 load on device 'cuda:0' took 25.91 ms  (cached)
+Module _qderiv_actuator_passive_actuation_dense__locals__kernel_952a2553 cbababb load on device 'cuda:0' took 26.33 ms  (cached)
+Module methods.mjwarp_batch.upstream_contact_audit_v3 a43197f load on device 'cuda:0' took 0.18 ms  (cached)
+REVERSE_MODEL_PROBE {"status": "REBUILD_BANK_SAME_RUNTIME", "mujoco_version": "3.5.0", "mujoco_file": "/home/soft/cipan/lemon/RAL_MuJoCo/.deps/mjwarp-3.5-v1/mujoco/__init__.py", "mjwarp_file": "/home/soft/cipan/lemon/RAL_MuJoCo/.deps/mjwarp-3.5-v1/mujoco_warp/__init__.py", "warp_version": "1.11.1", "bank": "outputs/ral_reverse_bank/m3_seen_011/bank.npz", "bank_signature": "2d045456a29f8ab9e0a7ee5658160506be4b46d606c7a8fe4b32d73d354485fb", "current_cpu_signature": "61532234d5b4f073a90ea38a1b0f0e81fd14320d7e65b20dbaa5664d4e8c58e7", "current_gpu_signature": "61532234d5b4f073a90ea38a1b0f0e81fd14320d7e65b20dbaa5664d4e8c58e7", "field_differences": [], "bank_goal_count": 4, "bank_reverse_count": 16}

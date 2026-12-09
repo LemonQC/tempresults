@@ -1,0 +1,682 @@
+{
+  "scene": "scenes/m3_seen_011.xml",
+  "signature": "2d045456a29f8ab9e0a7ee5658160506be4b46d606c7a8fe4b32d73d354485fb",
+  "physics": "v4_multiccd_finger_profile",
+  "grasp_provider": "v10_geometry_physical_oracle_not_graspnet",
+  "strict_settle_only": true,
+  "goals": 4,
+  "random_pool": 20,
+  "reverse_pool": 16,
+  "eval_pool": 10,
+  "goal_metadata": [
+    {
+      "goal_id": 0,
+      "source_drop": 0,
+      "yaw_index": 1,
+      "candidate_index": 0,
+      "proposal": {
+        "kind": "legacy",
+        "center": [
+          0.5599991331454659,
+          2.1594369837424354e-08,
+          0.07199716525661862
+        ],
+        "width_m": 0.06123488829512913
+      },
+      "geometry": {
+        "yaw_deg": 14.999999999999998,
+        "geometry_source": "mesh_vertices_and_sampled_faces",
+        "bbox_width_m": 0.06123488829512913,
+        "whole_projection_width_m": 0.04999778565401447,
+        "pad_y_m": [
+          -0.012000000000000014,
+          0.012000000000000014
+        ],
+        "pad_z_m": [
+          -0.027500000000000014,
+          0.027500000000000014
+        ],
+        "object_height_m": 0.09000097175286442,
+        "local_candidates_before_cap": 12,
+        "selected_candidates": 3,
+        "yaw_index": 1
+      },
+      "final_lift_m": 0.0984179686093437,
+      "trace_file": "outputs/ral_reverse_bank/m3_seen_011/train/drop_000/grasp/yaw01_c00.json"
+    },
+    {
+      "goal_id": 1,
+      "source_drop": 1,
+      "yaw_index": 3,
+      "candidate_index": 0,
+      "proposal": {
+        "kind": "local",
+        "center": [
+          0.511910954216383,
+          0.025039917581577364,
+          0.03248684193566138
+        ],
+        "width_m": 0.05119748779979749,
+        "depth_offset_m": 0.0,
+        "transverse_fraction": 0.0,
+        "surface_sample_count": 28599
+      },
+      "geometry": {
+        "yaw_deg": 45.0,
+        "geometry_source": "mesh_vertices_and_sampled_faces",
+        "bbox_width_m": 0.08097236048825324,
+        "whole_projection_width_m": 0.08094257715961806,
+        "pad_y_m": [
+          -0.012000000000000014,
+          0.012000000000000014
+        ],
+        "pad_z_m": [
+          -0.027500000000000014,
+          0.027500000000000014
+        ],
+        "object_height_m": 0.04998545617744088,
+        "local_candidates_before_cap": 6,
+        "selected_candidates": 2,
+        "yaw_index": 3
+      },
+      "final_lift_m": 0.0967927727222217,
+      "trace_file": "outputs/ral_reverse_bank/m3_seen_011/train/drop_001/grasp/yaw03_c00.json"
+    },
+    {
+      "goal_id": 2,
+      "source_drop": 2,
+      "yaw_index": 6,
+      "candidate_index": 0,
+      "proposal": {
+        "kind": "local",
+        "center": [
+          0.6077113450743727,
+          -0.03337209705251544,
+          0.03248652254102633
+        ],
+        "width_m": 0.04928628530059827,
+        "depth_offset_m": 0.0,
+        "transverse_fraction": 0.0,
+        "surface_sample_count": 27828
+      },
+      "geometry": {
+        "yaw_deg": 90.0,
+        "geometry_source": "mesh_vertices_and_sampled_faces",
+        "bbox_width_m": 0.07947418372604244,
+        "whole_projection_width_m": 0.07947223789534122,
+        "pad_y_m": [
+          -0.012000000000000014,
+          0.012000000000000014
+        ],
+        "pad_z_m": [
+          -0.027500000000000014,
+          0.027500000000000014
+        ],
+        "object_height_m": 0.049985483264501945,
+        "local_candidates_before_cap": 6,
+        "selected_candidates": 2,
+        "yaw_index": 6
+      },
+      "final_lift_m": 0.09724238166312214,
+      "trace_file": "outputs/ral_reverse_bank/m3_seen_011/train/drop_002/grasp/yaw06_c00.json"
+    },
+    {
+      "goal_id": 3,
+      "source_drop": 3,
+      "yaw_index": 2,
+      "candidate_index": 0,
+      "proposal": {
+        "kind": "legacy",
+        "center": [
+          0.5268816395960999,
+          -0.013963666293383116,
+          0.07199730152284602
+        ],
+        "width_m": 0.06706023397215805
+      },
+      "geometry": {
+        "yaw_deg": 29.999999999999996,
+        "geometry_source": "mesh_vertices_and_sampled_faces",
+        "bbox_width_m": 0.06706023397215805,
+        "whole_projection_width_m": 0.049998433872044445,
+        "pad_y_m": [
+          -0.012000000000000014,
+          0.012000000000000014
+        ],
+        "pad_z_m": [
+          -0.027500000000000014,
+          0.027500000000000014
+        ],
+        "object_height_m": 0.09000109451851429,
+        "local_candidates_before_cap": 12,
+        "selected_candidates": 3,
+        "yaw_index": 2
+      },
+      "final_lift_m": 0.09876692065075514,
+      "trace_file": "outputs/ral_reverse_bank/m3_seen_011/train/drop_003/grasp/yaw02_c00.json"
+    }
+  ],
+  "pairs": [
+    {
+      "goal_id": 0,
+      "attempt": 0,
+      "displacement_m": 0.03407300603437873,
+      "rotation_deg": 10.15591593951945,
+      "difficulty": 2.3807113643535667,
+      "source": "outputs/ral_reverse_bank/m3_seen_011/perturb/goal_000/attempt_000"
+    },
+    {
+      "goal_id": 0,
+      "attempt": 1,
+      "displacement_m": 0.07537846706615468,
+      "rotation_deg": 33.24791601835645,
+      "difficulty": 5.985451087864831,
+      "source": "outputs/ral_reverse_bank/m3_seen_011/perturb/goal_000/attempt_001"
+    },
+    {
+      "goal_id": 0,
+      "attempt": 4,
+      "displacement_m": 0.04906266959773558,
+      "rotation_deg": 33.799513175299886,
+      "difficulty": 4.706434358240105,
+      "source": "outputs/ral_reverse_bank/m3_seen_011/perturb/goal_000/attempt_004"
+    },
+    {
+      "goal_id": 0,
+      "attempt": 5,
+      "displacement_m": 0.04878400610643405,
+      "rotation_deg": 12.100268666744803,
+      "difficulty": 3.245884883104689,
+      "source": "outputs/ral_reverse_bank/m3_seen_011/perturb/goal_000/attempt_005"
+    },
+    {
+      "goal_id": 1,
+      "attempt": 0,
+      "displacement_m": 0.016338420227903272,
+      "rotation_deg": 37.121156504968575,
+      "difficulty": 3.2916647783930686,
+      "source": "outputs/ral_reverse_bank/m3_seen_011/perturb/goal_001/attempt_000"
+    },
+    {
+      "goal_id": 1,
+      "attempt": 1,
+      "displacement_m": 0.05025770442345013,
+      "rotation_deg": 71.77558732275027,
+      "difficulty": 7.297924376022523,
+      "source": "outputs/ral_reverse_bank/m3_seen_011/perturb/goal_001/attempt_001"
+    },
+    {
+      "goal_id": 1,
+      "attempt": 2,
+      "displacement_m": 0.10260266388170931,
+      "rotation_deg": 125.77625273675251,
+      "difficulty": 13.515216709868966,
+      "source": "outputs/ral_reverse_bank/m3_seen_011/perturb/goal_001/attempt_002"
+    },
+    {
+      "goal_id": 1,
+      "attempt": 3,
+      "displacement_m": 0.12547338028605062,
+      "rotation_deg": 74.27944142572485,
+      "difficulty": 11.225631776017522,
+      "source": "outputs/ral_reverse_bank/m3_seen_011/perturb/goal_001/attempt_003"
+    },
+    {
+      "goal_id": 2,
+      "attempt": 0,
+      "displacement_m": 0.06775272455632865,
+      "rotation_deg": 154.30975739672633,
+      "difficulty": 13.674953387598189,
+      "source": "outputs/ral_reverse_bank/m3_seen_011/perturb/goal_002/attempt_000"
+    },
+    {
+      "goal_id": 2,
+      "attempt": 1,
+      "displacement_m": 0.05903377479801907,
+      "rotation_deg": 134.310949206182,
+      "difficulty": 11.905752020313086,
+      "source": "outputs/ral_reverse_bank/m3_seen_011/perturb/goal_002/attempt_001"
+    },
+    {
+      "goal_id": 2,
+      "attempt": 2,
+      "displacement_m": 0.13140458416497897,
+      "rotation_deg": 59.97032933677324,
+      "difficulty": 10.568251164033832,
+      "source": "outputs/ral_reverse_bank/m3_seen_011/perturb/goal_002/attempt_002"
+    },
+    {
+      "goal_id": 2,
+      "attempt": 4,
+      "displacement_m": 0.12606212982562118,
+      "rotation_deg": 86.1477394198923,
+      "difficulty": 12.04628911927388,
+      "source": "outputs/ral_reverse_bank/m3_seen_011/perturb/goal_002/attempt_004"
+    },
+    {
+      "goal_id": 3,
+      "attempt": 0,
+      "displacement_m": 0.02397898134598546,
+      "rotation_deg": 10.803087032373977,
+      "difficulty": 1.919154869457538,
+      "source": "outputs/ral_reverse_bank/m3_seen_011/perturb/goal_003/attempt_000"
+    },
+    {
+      "goal_id": 3,
+      "attempt": 1,
+      "displacement_m": 0.06245932725154344,
+      "rotation_deg": 18.89262442667625,
+      "difficulty": 4.382474657688922,
+      "source": "outputs/ral_reverse_bank/m3_seen_011/perturb/goal_003/attempt_001"
+    },
+    {
+      "goal_id": 3,
+      "attempt": 2,
+      "displacement_m": 0.0582242729298973,
+      "rotation_deg": 0.7209678018031324,
+      "difficulty": 2.9592781666150736,
+      "source": "outputs/ral_reverse_bank/m3_seen_011/perturb/goal_003/attempt_002"
+    },
+    {
+      "goal_id": 3,
+      "attempt": 3,
+      "displacement_m": 0.08981253176374435,
+      "rotation_deg": 90.27457705937161,
+      "difficulty": 10.508931725478657,
+      "source": "outputs/ral_reverse_bank/m3_seen_011/perturb/goal_003/attempt_003"
+    }
+  ],
+  "drops": [
+    {
+      "split": "train",
+      "drop": 0,
+      "status": "SETTLED_STRICT",
+      "grasp_status": "SUCCESS"
+    },
+    {
+      "split": "train",
+      "drop": 1,
+      "status": "SETTLED_STRICT",
+      "grasp_status": "SUCCESS"
+    },
+    {
+      "split": "train",
+      "drop": 2,
+      "status": "SETTLED_STRICT",
+      "grasp_status": "SUCCESS"
+    },
+    {
+      "split": "train",
+      "drop": 3,
+      "status": "SETTLED_STRICT",
+      "grasp_status": "SUCCESS"
+    },
+    {
+      "split": "train",
+      "drop": 4,
+      "status": "SETTLED_STRICT"
+    },
+    {
+      "split": "train",
+      "drop": 5,
+      "status": "SETTLED_STRICT"
+    },
+    {
+      "split": "train",
+      "drop": 6,
+      "status": "SETTLED_STRICT"
+    },
+    {
+      "split": "train",
+      "drop": 7,
+      "status": "SETTLED_STRICT"
+    },
+    {
+      "split": "train",
+      "drop": 8,
+      "status": "SETTLED_STRICT"
+    },
+    {
+      "split": "train",
+      "drop": 9,
+      "status": "SETTLED_STRICT"
+    },
+    {
+      "split": "train",
+      "drop": 10,
+      "status": "SETTLED_STRICT"
+    },
+    {
+      "split": "train",
+      "drop": 11,
+      "status": "SETTLED_STRICT"
+    },
+    {
+      "split": "train",
+      "drop": 12,
+      "status": "SETTLED_STRICT"
+    },
+    {
+      "split": "train",
+      "drop": 13,
+      "status": "SETTLED_STRICT"
+    },
+    {
+      "split": "train",
+      "drop": 14,
+      "status": "SETTLED_STRICT"
+    },
+    {
+      "split": "train",
+      "drop": 15,
+      "status": "SETTLED_STRICT"
+    },
+    {
+      "split": "train",
+      "drop": 16,
+      "status": "SETTLED_STRICT"
+    },
+    {
+      "split": "train",
+      "drop": 17,
+      "status": "SETTLED_STRICT"
+    },
+    {
+      "split": "train",
+      "drop": 18,
+      "status": "SETTLED_STRICT"
+    },
+    {
+      "split": "train",
+      "drop": 19,
+      "status": "SETTLED_STRICT"
+    },
+    {
+      "split": "eval",
+      "drop": 0,
+      "status": "SETTLED_STRICT"
+    },
+    {
+      "split": "eval",
+      "drop": 1,
+      "status": "SETTLED_STRICT"
+    },
+    {
+      "split": "eval",
+      "drop": 2,
+      "status": "SETTLED_STRICT"
+    },
+    {
+      "split": "eval",
+      "drop": 3,
+      "status": "SETTLED_STRICT"
+    },
+    {
+      "split": "eval",
+      "drop": 4,
+      "status": "SETTLED_STRICT"
+    },
+    {
+      "split": "eval",
+      "drop": 5,
+      "status": "SETTLED_STRICT"
+    },
+    {
+      "split": "eval",
+      "drop": 6,
+      "status": "SETTLED_STRICT"
+    },
+    {
+      "split": "eval",
+      "drop": 7,
+      "status": "SETTLED_STRICT"
+    },
+    {
+      "split": "eval",
+      "drop": 8,
+      "status": "SETTLED_STRICT"
+    },
+    {
+      "split": "eval",
+      "drop": 9,
+      "status": "SETTLED_STRICT"
+    }
+  ],
+  "pushes": [
+    {
+      "goal_id": 0,
+      "attempt": 0,
+      "status": "ACCEPTED",
+      "stroke_m": 0.07669229927036517,
+      "angle_deg": 256.7877334456555,
+      "height_fraction": 0.22296612610417044,
+      "contacts": 1047,
+      "trace": "outputs/ral_reverse_bank/m3_seen_011/perturb/goal_000/attempt_000/push_trace.json",
+      "displacement_m": 0.03407300603437873,
+      "rotation_deg": 10.15591593951945
+    },
+    {
+      "goal_id": 0,
+      "attempt": 1,
+      "status": "ACCEPTED",
+      "stroke_m": 0.11408299091224097,
+      "angle_deg": 100.14464204469836,
+      "height_fraction": 0.5380338400575506,
+      "contacts": 1046,
+      "trace": "outputs/ral_reverse_bank/m3_seen_011/perturb/goal_000/attempt_001/push_trace.json",
+      "displacement_m": 0.07537846706615468,
+      "rotation_deg": 33.24791601835645
+    },
+    {
+      "goal_id": 0,
+      "attempt": 2,
+      "status": "ALREADY_WITHIN_GOAL",
+      "stroke_m": 0.04399589335186464,
+      "angle_deg": 67.20585532600086,
+      "height_fraction": 0.28566988003882904,
+      "contacts": 761,
+      "trace": "outputs/ral_reverse_bank/m3_seen_011/perturb/goal_000/attempt_002/push_trace.json",
+      "displacement_m": 0.0018004551541587746,
+      "rotation_deg": 0.44808994332107144
+    },
+    {
+      "goal_id": 0,
+      "attempt": 3,
+      "status": "ALREADY_WITHIN_GOAL",
+      "stroke_m": 0.051958104015312645,
+      "angle_deg": 235.45747214605493,
+      "height_fraction": 0.48258955559777456,
+      "contacts": 186,
+      "trace": "outputs/ral_reverse_bank/m3_seen_011/perturb/goal_000/attempt_003/push_trace.json",
+      "displacement_m": 0.011805084989460226,
+      "rotation_deg": 0.2883646343956367
+    },
+    {
+      "goal_id": 0,
+      "attempt": 4,
+      "status": "ACCEPTED",
+      "stroke_m": 0.08589851060190018,
+      "angle_deg": 168.44916650321903,
+      "height_fraction": 0.6891827240611537,
+      "contacts": 729,
+      "trace": "outputs/ral_reverse_bank/m3_seen_011/perturb/goal_000/attempt_004/push_trace.json",
+      "displacement_m": 0.04906266959773558,
+      "rotation_deg": 33.799513175299886
+    },
+    {
+      "goal_id": 0,
+      "attempt": 5,
+      "status": "ACCEPTED",
+      "stroke_m": 0.08609822825359617,
+      "angle_deg": 342.43583639342216,
+      "height_fraction": 0.4131590903676171,
+      "contacts": 598,
+      "trace": "outputs/ral_reverse_bank/m3_seen_011/perturb/goal_000/attempt_005/push_trace.json",
+      "displacement_m": 0.04878400610643405,
+      "rotation_deg": 12.100268666744803
+    },
+    {
+      "goal_id": 1,
+      "attempt": 0,
+      "status": "ACCEPTED",
+      "stroke_m": 0.046902238014575034,
+      "angle_deg": 105.66810104203164,
+      "height_fraction": 0.44077881267050606,
+      "contacts": 2,
+      "trace": "outputs/ral_reverse_bank/m3_seen_011/perturb/goal_001/attempt_000/push_trace.json",
+      "displacement_m": 0.016338420227903272,
+      "rotation_deg": 37.121156504968575
+    },
+    {
+      "goal_id": 1,
+      "attempt": 1,
+      "status": "ACCEPTED",
+      "stroke_m": 0.08522525205806289,
+      "angle_deg": 236.8433249272986,
+      "height_fraction": 0.740423454337872,
+      "contacts": 567,
+      "trace": "outputs/ral_reverse_bank/m3_seen_011/perturb/goal_001/attempt_001/push_trace.json",
+      "displacement_m": 0.05025770442345013,
+      "rotation_deg": 71.77558732275027
+    },
+    {
+      "goal_id": 1,
+      "attempt": 2,
+      "status": "ACCEPTED",
+      "stroke_m": 0.09009892942921838,
+      "angle_deg": 110.8111049783296,
+      "height_fraction": 0.3204116782838494,
+      "contacts": 2,
+      "trace": "outputs/ral_reverse_bank/m3_seen_011/perturb/goal_001/attempt_002/push_trace.json",
+      "displacement_m": 0.10260266388170931,
+      "rotation_deg": 125.77625273675251
+    },
+    {
+      "goal_id": 1,
+      "attempt": 3,
+      "status": "ACCEPTED",
+      "stroke_m": 0.12359948884535826,
+      "angle_deg": 224.0104546033029,
+      "height_fraction": 0.29443004615460533,
+      "contacts": 7,
+      "trace": "outputs/ral_reverse_bank/m3_seen_011/perturb/goal_001/attempt_003/push_trace.json",
+      "displacement_m": 0.12547338028605062,
+      "rotation_deg": 74.27944142572485
+    },
+    {
+      "goal_id": 2,
+      "attempt": 0,
+      "status": "ACCEPTED",
+      "stroke_m": 0.08705087868507252,
+      "angle_deg": 152.19103703698218,
+      "height_fraction": 0.7485421787483519,
+      "contacts": 3,
+      "trace": "outputs/ral_reverse_bank/m3_seen_011/perturb/goal_002/attempt_000/push_trace.json",
+      "displacement_m": 0.06775272455632865,
+      "rotation_deg": 154.30975739672633
+    },
+    {
+      "goal_id": 2,
+      "attempt": 1,
+      "status": "ACCEPTED",
+      "stroke_m": 0.050539520843633765,
+      "angle_deg": 81.2201464888239,
+      "height_fraction": 0.56606379246224,
+      "contacts": 3,
+      "trace": "outputs/ral_reverse_bank/m3_seen_011/perturb/goal_002/attempt_001/push_trace.json",
+      "displacement_m": 0.05903377479801907,
+      "rotation_deg": 134.310949206182
+    },
+    {
+      "goal_id": 2,
+      "attempt": 2,
+      "status": "ACCEPTED",
+      "stroke_m": 0.12431196875819568,
+      "angle_deg": 338.29955416093634,
+      "height_fraction": 0.22603499315139902,
+      "contacts": 3,
+      "trace": "outputs/ral_reverse_bank/m3_seen_011/perturb/goal_002/attempt_002/push_trace.json",
+      "displacement_m": 0.13140458416497897,
+      "rotation_deg": 59.97032933677324
+    },
+    {
+      "goal_id": 2,
+      "attempt": 3,
+      "status": "ALREADY_WITHIN_GOAL",
+      "stroke_m": 0.042607587845794284,
+      "angle_deg": 111.12081217926139,
+      "height_fraction": 0.758116894992567,
+      "contacts": 84,
+      "trace": "outputs/ral_reverse_bank/m3_seen_011/perturb/goal_002/attempt_003/push_trace.json",
+      "displacement_m": 0.0014284247082472286,
+      "rotation_deg": 2.8168148485431592
+    },
+    {
+      "goal_id": 2,
+      "attempt": 4,
+      "status": "ACCEPTED",
+      "stroke_m": 0.05151524786285115,
+      "angle_deg": 189.87049493479466,
+      "height_fraction": 0.37680189389273044,
+      "contacts": 172,
+      "trace": "outputs/ral_reverse_bank/m3_seen_011/perturb/goal_002/attempt_004/push_trace.json",
+      "displacement_m": 0.12606212982562118,
+      "rotation_deg": 86.1477394198923
+    },
+    {
+      "goal_id": 3,
+      "attempt": 0,
+      "status": "ACCEPTED",
+      "stroke_m": 0.06278443226663406,
+      "angle_deg": 70.53338543029936,
+      "height_fraction": 0.7298154200575575,
+      "contacts": 414,
+      "trace": "outputs/ral_reverse_bank/m3_seen_011/perturb/goal_003/attempt_000/push_trace.json",
+      "displacement_m": 0.02397898134598546,
+      "rotation_deg": 10.803087032373977
+    },
+    {
+      "goal_id": 3,
+      "attempt": 1,
+      "status": "ACCEPTED",
+      "stroke_m": 0.09826662103943813,
+      "angle_deg": 166.09390546684529,
+      "height_fraction": 0.4210375775809544,
+      "contacts": 885,
+      "trace": "outputs/ral_reverse_bank/m3_seen_011/perturb/goal_003/attempt_001/push_trace.json",
+      "displacement_m": 0.06245932725154344,
+      "rotation_deg": 18.89262442667625
+    },
+    {
+      "goal_id": 3,
+      "attempt": 2,
+      "status": "ACCEPTED",
+      "stroke_m": 0.09732013550187146,
+      "angle_deg": 311.4979148222998,
+      "height_fraction": 0.4355195636550626,
+      "contacts": 853,
+      "trace": "outputs/ral_reverse_bank/m3_seen_011/perturb/goal_003/attempt_002/push_trace.json",
+      "displacement_m": 0.0582242729298973,
+      "rotation_deg": 0.7209678018031324
+    },
+    {
+      "goal_id": 3,
+      "attempt": 3,
+      "status": "ACCEPTED",
+      "stroke_m": 0.10678873682327916,
+      "angle_deg": 102.15551030242705,
+      "height_fraction": 0.7582271997953383,
+      "contacts": 773,
+      "trace": "outputs/ral_reverse_bank/m3_seen_011/perturb/goal_003/attempt_003/push_trace.json",
+      "displacement_m": 0.08981253176374435,
+      "rotation_deg": 90.27457705937161
+    }
+  ],
+  "eligible_goal_ids": [
+    0,
+    1,
+    2,
+    3
+  ],
+  "status": "READY_FOR_PILOT"
+}
