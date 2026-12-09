@@ -1,0 +1,353 @@
+{
+  "protocol": "ral_graspnet_topk_positive_reverse_negative_v2",
+  "config": {
+    "scenes": [
+      "scenes/m3_seen_000.xml",
+      "scenes/m3_seen_005.xml",
+      "scenes/m3_seen_006.xml",
+      "scenes/m3_seen_007.xml",
+      "scenes/m3_seen_008.xml",
+      "scenes/m3_seen_011.xml"
+    ],
+    "seed": 73,
+    "drops": 30,
+    "eval_drops": 20,
+    "perturb_per_positive": 5,
+    "yaw_count": 12,
+    "local_per_yaw": 2,
+    "grasp_budget": 10,
+    "graspnet_root": "/home/soft/cipan/lemon/RAL_MuJoCo/third_party/graspnet-baseline",
+    "graspnet_checkpoint": "/home/soft/cipan/lemon/RAL_MuJoCo/third_party/graspnet-baseline/checkpoint-rs.tar",
+    "graspnet_device": "cuda:0",
+    "graspnet_points": 20000,
+    "graspnet_collision_thresh": 0.01,
+    "cameras": null,
+    "camera_width": 640,
+    "camera_height": 480,
+    "servo_profile": "retuned",
+    "close_ramp_s": 0.6,
+    "settle_max_s": 10.0,
+    "settle_window_s": 2.0,
+    "strict_settle_only": true,
+    "push_distance": 0.09,
+    "provider": "graspnet_topk_rgbd_physical_sr5_v1",
+    "schema": 2,
+    "mujoco_version": "3.5.0",
+    "mujoco_path": "/home/soft/cipan/lemon/RAL_MuJoCo/.deps/mjwarp-3.5-v1/mujoco/__init__.py",
+    "graspnet": {
+      "provider": "graspnet_topk_rgbd_physical_sr5_v1",
+      "checkpoint": "/home/soft/cipan/lemon/RAL_MuJoCo/third_party/graspnet-baseline/checkpoint-rs.tar",
+      "root": "/home/soft/cipan/lemon/RAL_MuJoCo/third_party/graspnet-baseline",
+      "checkpoint_sha256": "60680087c61cba2b6791614fef1519071e294f6dcaf99b3f581bb95f7c51a868",
+      "num_points": 20000,
+      "top_k": 10,
+      "collision_threshold": 0.01,
+      "voxel_size": 0.005,
+      "input": "rendered_target_segmentation",
+      "postprocess": "width_filter_nms_collision_sort"
+    }
+  },
+  "scenes": [
+    {
+      "scene": "scenes/m3_seen_000.xml",
+      "provider": "graspnet_topk_rgbd_physical_sr5_v1",
+      "signature": "4122c341d872027850bb02013a99b154974b8772f6ce2439d3b6635f56ea9482",
+      "mujoco_version": "3.5.0",
+      "discovery_done": true,
+      "perturb_done": true,
+      "counts": {
+        "discover_train": {
+          "attempts": 30,
+          "settled": 20,
+          "positive": 0,
+          "negative": 20,
+          "unknown": 10,
+          "statuses": {
+            "BOUNDED_EVALUATOR_FAILED": 20,
+            "SETTLE_MOTION_NOT_SETTLED": 10
+          }
+        },
+        "discover_test": {
+          "attempts": 20,
+          "settled": 14,
+          "positive": 0,
+          "negative": 14,
+          "unknown": 6,
+          "statuses": {
+            "BOUNDED_EVALUATOR_FAILED": 14,
+            "SETTLE_MOTION_NOT_SETTLED": 6
+          }
+        }
+      },
+      "positive_seeds": 0,
+      "reverse_negatives": 0,
+      "positive_parents_with_negative_children": 0,
+      "independent_test_negatives": 14,
+      "status": "COLLECTED_NO_COMPLETE_POSITIVE_NEGATIVE_TEST_SET"
+    },
+    {
+      "scene": "scenes/m3_seen_005.xml",
+      "provider": "graspnet_topk_rgbd_physical_sr5_v1",
+      "signature": "cf55c15dcc2871bca401bdab8b7cdb145feeaafe06258ec0b38513e94635c99c",
+      "mujoco_version": "3.5.0",
+      "discovery_done": true,
+      "perturb_done": true,
+      "counts": {
+        "discover_train": {
+          "attempts": 30,
+          "settled": 5,
+          "positive": 3,
+          "negative": 2,
+          "unknown": 25,
+          "statuses": {
+            "SETTLE_MOTION_NOT_SETTLED": 25,
+            "SUCCESS": 3,
+            "BOUNDED_EVALUATOR_FAILED": 2
+          }
+        },
+        "discover_test": {
+          "attempts": 20,
+          "settled": 1,
+          "positive": 0,
+          "negative": 1,
+          "unknown": 19,
+          "statuses": {
+            "SETTLE_MOTION_NOT_SETTLED": 19,
+            "BOUNDED_EVALUATOR_FAILED": 1
+          }
+        },
+        "perturb_train": {
+          "attempts": 15,
+          "settled": 2,
+          "positive": 1,
+          "negative": 1,
+          "unknown": 13,
+          "statuses": {
+            "SETTLE_MOTION_NOT_SETTLED": 13,
+            "SUCCESS": 1,
+            "BOUNDED_EVALUATOR_FAILED": 1
+          }
+        }
+      },
+      "positive_seeds": 3,
+      "reverse_negatives": 1,
+      "positive_parents_with_negative_children": 1,
+      "independent_test_negatives": 1,
+      "status": "READY_FOR_REWARD_DESIGN"
+    },
+    {
+      "scene": "scenes/m3_seen_006.xml",
+      "provider": "graspnet_topk_rgbd_physical_sr5_v1",
+      "signature": "81b1ee33af193578eb50b9ccc71fd475716a4f436a03917cd4ad65c63016d2d4",
+      "mujoco_version": "3.5.0",
+      "discovery_done": true,
+      "perturb_done": true,
+      "counts": {
+        "discover_train": {
+          "attempts": 30,
+          "settled": 16,
+          "positive": 1,
+          "negative": 15,
+          "unknown": 14,
+          "statuses": {
+            "BOUNDED_EVALUATOR_FAILED": 14,
+            "SUCCESS": 1,
+            "SETTLE_MOTION_NOT_SETTLED": 14,
+            "NO_CANDIDATE": 1
+          }
+        },
+        "discover_test": {
+          "attempts": 20,
+          "settled": 15,
+          "positive": 1,
+          "negative": 14,
+          "unknown": 5,
+          "statuses": {
+            "SETTLE_MOTION_NOT_SETTLED": 5,
+            "BOUNDED_EVALUATOR_FAILED": 13,
+            "SUCCESS": 1,
+            "NO_CANDIDATE": 1
+          }
+        },
+        "perturb_train": {
+          "attempts": 5,
+          "settled": 2,
+          "positive": 1,
+          "negative": 1,
+          "unknown": 3,
+          "statuses": {
+            "SUCCESS": 1,
+            "SETTLE_MOTION_NOT_SETTLED": 3,
+            "BOUNDED_EVALUATOR_FAILED": 1
+          }
+        }
+      },
+      "positive_seeds": 1,
+      "reverse_negatives": 1,
+      "positive_parents_with_negative_children": 1,
+      "independent_test_negatives": 14,
+      "status": "READY_FOR_REWARD_DESIGN"
+    },
+    {
+      "scene": "scenes/m3_seen_007.xml",
+      "provider": "graspnet_topk_rgbd_physical_sr5_v1",
+      "signature": "e2148a1547416a0d655214e6c34738e8c244577f65f84f0605714e3ded2b73d5",
+      "mujoco_version": "3.5.0",
+      "discovery_done": true,
+      "perturb_done": true,
+      "counts": {
+        "discover_train": {
+          "attempts": 30,
+          "settled": 13,
+          "positive": 10,
+          "negative": 3,
+          "unknown": 17,
+          "statuses": {
+            "SUCCESS": 10,
+            "SETTLE_MOTION_NOT_SETTLED": 17,
+            "BOUNDED_EVALUATOR_FAILED": 2,
+            "NO_CANDIDATE": 1
+          }
+        },
+        "discover_test": {
+          "attempts": 20,
+          "settled": 6,
+          "positive": 5,
+          "negative": 1,
+          "unknown": 14,
+          "statuses": {
+            "SETTLE_MOTION_NOT_SETTLED": 14,
+            "BOUNDED_EVALUATOR_FAILED": 1,
+            "SUCCESS": 5
+          }
+        },
+        "perturb_train": {
+          "attempts": 50,
+          "settled": 18,
+          "positive": 15,
+          "negative": 3,
+          "unknown": 32,
+          "statuses": {
+            "SUCCESS": 15,
+            "SETTLE_MOTION_NOT_SETTLED": 32,
+            "BOUNDED_EVALUATOR_FAILED": 3
+          }
+        }
+      },
+      "positive_seeds": 10,
+      "reverse_negatives": 3,
+      "positive_parents_with_negative_children": 3,
+      "independent_test_negatives": 1,
+      "status": "READY_FOR_REWARD_DESIGN"
+    },
+    {
+      "scene": "scenes/m3_seen_008.xml",
+      "provider": "graspnet_topk_rgbd_physical_sr5_v1",
+      "signature": "e0551078442168940cf918f20950630251e4364d8c483587302b5c080a74c4aa",
+      "mujoco_version": "3.5.0",
+      "discovery_done": true,
+      "perturb_done": true,
+      "counts": {
+        "discover_train": {
+          "attempts": 30,
+          "settled": 22,
+          "positive": 2,
+          "negative": 20,
+          "unknown": 8,
+          "statuses": {
+            "SETTLE_MOTION_NOT_SETTLED": 8,
+            "SUCCESS": 2,
+            "BOUNDED_EVALUATOR_FAILED": 19,
+            "NO_CANDIDATE": 1
+          }
+        },
+        "discover_test": {
+          "attempts": 20,
+          "settled": 15,
+          "positive": 1,
+          "negative": 14,
+          "unknown": 5,
+          "statuses": {
+            "SETTLE_MOTION_NOT_SETTLED": 5,
+            "BOUNDED_EVALUATOR_FAILED": 12,
+            "NO_CANDIDATE": 2,
+            "SUCCESS": 1
+          }
+        },
+        "perturb_train": {
+          "attempts": 10,
+          "settled": 9,
+          "positive": 1,
+          "negative": 8,
+          "unknown": 1,
+          "statuses": {
+            "SUCCESS": 1,
+            "BOUNDED_EVALUATOR_FAILED": 7,
+            "NO_CANDIDATE": 1,
+            "SETTLE_MOTION_NOT_SETTLED": 1
+          }
+        }
+      },
+      "positive_seeds": 2,
+      "reverse_negatives": 8,
+      "positive_parents_with_negative_children": 2,
+      "independent_test_negatives": 14,
+      "status": "READY_FOR_REWARD_DESIGN"
+    },
+    {
+      "scene": "scenes/m3_seen_011.xml",
+      "provider": "graspnet_topk_rgbd_physical_sr5_v1",
+      "signature": "61532234d5b4f073a90ea38a1b0f0e81fd14320d7e65b20dbaa5664d4e8c58e7",
+      "mujoco_version": "3.5.0",
+      "discovery_done": true,
+      "perturb_done": true,
+      "counts": {
+        "discover_train": {
+          "attempts": 30,
+          "settled": 28,
+          "positive": 16,
+          "negative": 12,
+          "unknown": 2,
+          "statuses": {
+            "SUCCESS": 16,
+            "SETTLE_MOTION_NOT_SETTLED": 2,
+            "BOUNDED_EVALUATOR_FAILED": 12
+          }
+        },
+        "discover_test": {
+          "attempts": 20,
+          "settled": 18,
+          "positive": 8,
+          "negative": 10,
+          "unknown": 2,
+          "statuses": {
+            "BOUNDED_EVALUATOR_FAILED": 10,
+            "SUCCESS": 8,
+            "SETTLE_MOTION_NOT_SETTLED": 2
+          }
+        },
+        "perturb_train": {
+          "attempts": 80,
+          "settled": 70,
+          "positive": 48,
+          "negative": 22,
+          "unknown": 10,
+          "statuses": {
+            "SUCCESS": 48,
+            "BOUNDED_EVALUATOR_FAILED": 22,
+            "SETTLE_MOTION_NOT_SETTLED": 10
+          }
+        }
+      },
+      "positive_seeds": 16,
+      "reverse_negatives": 22,
+      "positive_parents_with_negative_children": 12,
+      "independent_test_negatives": 10,
+      "status": "READY_FOR_REWARD_DESIGN"
+    }
+  ],
+  "errors": [],
+  "positive_seeds": 32,
+  "reverse_negatives": 35,
+  "independent_test_negatives": 54
+}
