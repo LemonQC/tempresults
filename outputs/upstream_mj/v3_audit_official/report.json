@@ -1,0 +1,718 @@
+{
+  "status": "COMPLETE",
+  "args": {
+    "repo": "third_party/GOMP",
+    "checkpoint": "third_party/CORN_weights/512-32-balanced-SAM-wd-5e-05-920",
+    "shared": "outputs/repro_mj/shared",
+    "out": "outputs/upstream_mj/v3_audit_official",
+    "device": "cuda:0",
+    "phase": "teacher",
+    "resume_from": "outputs/upstream_mj/gomp/policy.pt",
+    "no_graph": false,
+    "minibatches": 4,
+    "num_grasps": 10,
+    "worlds": 24,
+    "updates": 15000,
+    "horizon": 300,
+    "steps": 10,
+    "eval_every": 250,
+    "save_every": 100,
+    "eval_draws": 24,
+    "pool_size": 128,
+    "seed": 42,
+    "eval_pool_attempts": 8,
+    "collision_mode": "official",
+    "deep_contact_m": 0.012,
+    "eval_only": true,
+    "settle_seconds": 3.0
+  },
+  "updates": [],
+  "evals": [
+    {
+      "index": 2000,
+      "by_object": {
+        "m3_seen_000": {
+          "other_contact_pairs": [
+            {
+              "geom_a": "tabletop",
+              "geom_b": "ral_camera_collision_0",
+              "body_a": "world",
+              "body_b": "ral_camera",
+              "episodes": 20
+            },
+            {
+              "geom_a": "tabletop",
+              "geom_b": "xMateSR5_link4_collision_0",
+              "body_a": "world",
+              "body_b": "xMateSR5_link4",
+              "episodes": 14
+            },
+            {
+              "geom_a": "tabletop",
+              "geom_b": "xMateSR5_link5_collision_0",
+              "body_a": "world",
+              "body_b": "xMateSR5_link5",
+              "episodes": 13
+            },
+            {
+              "geom_a": "tabletop",
+              "geom_b": "ral_plate_collision_0",
+              "body_a": "world",
+              "body_b": "ral_plate",
+              "episodes": 12
+            },
+            {
+              "geom_a": "tabletop",
+              "geom_b": "xMateSR5_link3_collision_0",
+              "body_a": "world",
+              "body_b": "xMateSR5_link3",
+              "episodes": 11
+            },
+            {
+              "geom_a": "tabletop",
+              "geom_b": "xMateSR5_link6_collision_0",
+              "body_a": "world",
+              "body_b": "xMateSR5_link6",
+              "episodes": 7
+            },
+            {
+              "geom_a": "ral_camera_collision_0",
+              "geom_b": "target_geom",
+              "body_a": "ral_camera",
+              "body_b": "target_object",
+              "episodes": 7
+            },
+            {
+              "geom_a": "table_leg_0.22_-0.33",
+              "geom_b": "ral_gripper_collision_0",
+              "body_a": "world",
+              "body_b": "ral_gripper",
+              "episodes": 1
+            },
+            {
+              "geom_a": "table_leg_0.22_-0.33",
+              "geom_b": "ral_right_finger_collision_0",
+              "body_a": "world",
+              "body_b": "ral_right_finger",
+              "episodes": 1
+            },
+            {
+              "geom_a": "xMateSR5_base_collision_0",
+              "geom_b": "target_geom",
+              "body_a": "xMateSR5_base",
+              "body_b": "target_object",
+              "episodes": 1
+            },
+            {
+              "geom_a": "ral_plate_collision_0",
+              "geom_b": "target_geom",
+              "body_a": "ral_plate",
+              "body_b": "target_object",
+              "episodes": 1
+            }
+          ],
+          "other_contact_episodes": 22,
+          "mean_episode_steps": 206.0416717529297,
+          "episodes": 24,
+          "successes": 2,
+          "contact": 18,
+          "initial_not_ready": 23,
+          "rescue": 1,
+          "invalid": 7,
+          "nonfinite": 0,
+          "collision_termination": 0,
+          "object_out_termination": 7,
+          "timeout": 15,
+          "hand_table_steps": 585,
+          "deep_object_steps": 0,
+          "deep_table_steps": 0,
+          "other_robot_contact_steps": 3317,
+          "self_contact_steps": 0,
+          "hand_object_steps": 557,
+          "completed_episode_steps": 4945
+        },
+        "m3_seen_005": {
+          "other_contact_pairs": [
+            {
+              "geom_a": "tabletop",
+              "geom_b": "xMateSR5_link4_collision_0",
+              "body_a": "world",
+              "body_b": "xMateSR5_link4",
+              "episodes": 24
+            },
+            {
+              "geom_a": "tabletop",
+              "geom_b": "ral_camera_collision_0",
+              "body_a": "world",
+              "body_b": "ral_camera",
+              "episodes": 24
+            },
+            {
+              "geom_a": "tabletop",
+              "geom_b": "xMateSR5_link5_collision_0",
+              "body_a": "world",
+              "body_b": "xMateSR5_link5",
+              "episodes": 23
+            },
+            {
+              "geom_a": "tabletop",
+              "geom_b": "ral_plate_collision_0",
+              "body_a": "world",
+              "body_b": "ral_plate",
+              "episodes": 22
+            },
+            {
+              "geom_a": "tabletop",
+              "geom_b": "xMateSR5_link3_collision_0",
+              "body_a": "world",
+              "body_b": "xMateSR5_link3",
+              "episodes": 16
+            },
+            {
+              "geom_a": "tabletop",
+              "geom_b": "xMateSR5_link6_collision_0",
+              "body_a": "world",
+              "body_b": "xMateSR5_link6",
+              "episodes": 1
+            }
+          ],
+          "other_contact_episodes": 24,
+          "mean_episode_steps": 300.0,
+          "episodes": 24,
+          "successes": 0,
+          "contact": 12,
+          "initial_not_ready": 24,
+          "rescue": 0,
+          "invalid": 0,
+          "nonfinite": 0,
+          "collision_termination": 0,
+          "object_out_termination": 0,
+          "timeout": 24,
+          "hand_table_steps": 452,
+          "deep_object_steps": 0,
+          "deep_table_steps": 0,
+          "other_robot_contact_steps": 6349,
+          "self_contact_steps": 0,
+          "hand_object_steps": 57,
+          "completed_episode_steps": 7200
+        },
+        "m3_seen_006": {
+          "other_contact_pairs": [
+            {
+              "geom_a": "tabletop",
+              "geom_b": "xMateSR5_link4_collision_0",
+              "body_a": "world",
+              "body_b": "xMateSR5_link4",
+              "episodes": 23
+            },
+            {
+              "geom_a": "tabletop",
+              "geom_b": "xMateSR5_link5_collision_0",
+              "body_a": "world",
+              "body_b": "xMateSR5_link5",
+              "episodes": 23
+            },
+            {
+              "geom_a": "tabletop",
+              "geom_b": "ral_camera_collision_0",
+              "body_a": "world",
+              "body_b": "ral_camera",
+              "episodes": 23
+            },
+            {
+              "geom_a": "tabletop",
+              "geom_b": "ral_plate_collision_0",
+              "body_a": "world",
+              "body_b": "ral_plate",
+              "episodes": 22
+            },
+            {
+              "geom_a": "tabletop",
+              "geom_b": "xMateSR5_link3_collision_0",
+              "body_a": "world",
+              "body_b": "xMateSR5_link3",
+              "episodes": 16
+            },
+            {
+              "geom_a": "tabletop",
+              "geom_b": "xMateSR5_link6_collision_0",
+              "body_a": "world",
+              "body_b": "xMateSR5_link6",
+              "episodes": 3
+            },
+            {
+              "geom_a": "ral_camera_collision_0",
+              "geom_b": "target_geom",
+              "body_a": "ral_camera",
+              "body_b": "target_object",
+              "episodes": 3
+            },
+            {
+              "geom_a": "table_leg_0.22_-0.33",
+              "geom_b": "xMateSR5_link5_collision_0",
+              "body_a": "world",
+              "body_b": "xMateSR5_link5",
+              "episodes": 1
+            },
+            {
+              "geom_a": "table_leg_0.22_-0.33",
+              "geom_b": "xMateSR5_link6_collision_0",
+              "body_a": "world",
+              "body_b": "xMateSR5_link6",
+              "episodes": 1
+            },
+            {
+              "geom_a": "table_leg_0.22_-0.33",
+              "geom_b": "ral_gripper_collision_0",
+              "body_a": "world",
+              "body_b": "ral_gripper",
+              "episodes": 1
+            },
+            {
+              "geom_a": "table_leg_0.22_-0.33",
+              "geom_b": "ral_right_finger_collision_0",
+              "body_a": "world",
+              "body_b": "ral_right_finger",
+              "episodes": 1
+            },
+            {
+              "geom_a": "ral_plate_collision_0",
+              "geom_b": "target_geom",
+              "body_a": "ral_plate",
+              "body_b": "target_object",
+              "episodes": 1
+            }
+          ],
+          "other_contact_episodes": 24,
+          "mean_episode_steps": 300.0,
+          "episodes": 24,
+          "successes": 0,
+          "contact": 10,
+          "initial_not_ready": 24,
+          "rescue": 0,
+          "invalid": 0,
+          "nonfinite": 0,
+          "collision_termination": 0,
+          "object_out_termination": 0,
+          "timeout": 24,
+          "hand_table_steps": 516,
+          "deep_object_steps": 0,
+          "deep_table_steps": 0,
+          "other_robot_contact_steps": 6274,
+          "self_contact_steps": 0,
+          "hand_object_steps": 97,
+          "completed_episode_steps": 7200
+        },
+        "m3_seen_007": {
+          "other_contact_pairs": [
+            {
+              "geom_a": "tabletop",
+              "geom_b": "xMateSR5_link4_collision_0",
+              "body_a": "world",
+              "body_b": "xMateSR5_link4",
+              "episodes": 23
+            },
+            {
+              "geom_a": "tabletop",
+              "geom_b": "xMateSR5_link5_collision_0",
+              "body_a": "world",
+              "body_b": "xMateSR5_link5",
+              "episodes": 23
+            },
+            {
+              "geom_a": "tabletop",
+              "geom_b": "ral_plate_collision_0",
+              "body_a": "world",
+              "body_b": "ral_plate",
+              "episodes": 23
+            },
+            {
+              "geom_a": "tabletop",
+              "geom_b": "ral_camera_collision_0",
+              "body_a": "world",
+              "body_b": "ral_camera",
+              "episodes": 23
+            },
+            {
+              "geom_a": "tabletop",
+              "geom_b": "xMateSR5_link3_collision_0",
+              "body_a": "world",
+              "body_b": "xMateSR5_link3",
+              "episodes": 16
+            }
+          ],
+          "other_contact_episodes": 23,
+          "mean_episode_steps": 287.54168701171875,
+          "episodes": 24,
+          "successes": 1,
+          "contact": 8,
+          "initial_not_ready": 23,
+          "rescue": 0,
+          "invalid": 0,
+          "nonfinite": 0,
+          "collision_termination": 0,
+          "object_out_termination": 0,
+          "timeout": 23,
+          "hand_table_steps": 455,
+          "deep_object_steps": 0,
+          "deep_table_steps": 0,
+          "other_robot_contact_steps": 6108,
+          "self_contact_steps": 0,
+          "hand_object_steps": 29,
+          "completed_episode_steps": 6901
+        },
+        "m3_seen_008": {
+          "other_contact_pairs": [
+            {
+              "geom_a": "tabletop",
+              "geom_b": "xMateSR5_link4_collision_0",
+              "body_a": "world",
+              "body_b": "xMateSR5_link4",
+              "episodes": 24
+            },
+            {
+              "geom_a": "tabletop",
+              "geom_b": "xMateSR5_link5_collision_0",
+              "body_a": "world",
+              "body_b": "xMateSR5_link5",
+              "episodes": 24
+            },
+            {
+              "geom_a": "tabletop",
+              "geom_b": "ral_plate_collision_0",
+              "body_a": "world",
+              "body_b": "ral_plate",
+              "episodes": 24
+            },
+            {
+              "geom_a": "tabletop",
+              "geom_b": "ral_camera_collision_0",
+              "body_a": "world",
+              "body_b": "ral_camera",
+              "episodes": 24
+            },
+            {
+              "geom_a": "tabletop",
+              "geom_b": "xMateSR5_link3_collision_0",
+              "body_a": "world",
+              "body_b": "xMateSR5_link3",
+              "episodes": 19
+            },
+            {
+              "geom_a": "ral_camera_collision_0",
+              "geom_b": "target_geom",
+              "body_a": "ral_camera",
+              "body_b": "target_object",
+              "episodes": 6
+            },
+            {
+              "geom_a": "tabletop",
+              "geom_b": "xMateSR5_link6_collision_0",
+              "body_a": "world",
+              "body_b": "xMateSR5_link6",
+              "episodes": 2
+            },
+            {
+              "geom_a": "ral_plate_collision_0",
+              "geom_b": "target_geom",
+              "body_a": "ral_plate",
+              "body_b": "target_object",
+              "episodes": 2
+            }
+          ],
+          "other_contact_episodes": 24,
+          "mean_episode_steps": 300.0,
+          "episodes": 24,
+          "successes": 0,
+          "contact": 18,
+          "initial_not_ready": 24,
+          "rescue": 0,
+          "invalid": 0,
+          "nonfinite": 0,
+          "collision_termination": 0,
+          "object_out_termination": 0,
+          "timeout": 24,
+          "hand_table_steps": 565,
+          "deep_object_steps": 0,
+          "deep_table_steps": 0,
+          "other_robot_contact_steps": 6278,
+          "self_contact_steps": 0,
+          "hand_object_steps": 82,
+          "completed_episode_steps": 7200
+        },
+        "m3_seen_011": {
+          "other_contact_pairs": [
+            {
+              "geom_a": "tabletop",
+              "geom_b": "ral_camera_collision_0",
+              "body_a": "world",
+              "body_b": "ral_camera",
+              "episodes": 20
+            },
+            {
+              "geom_a": "tabletop",
+              "geom_b": "xMateSR5_link4_collision_0",
+              "body_a": "world",
+              "body_b": "xMateSR5_link4",
+              "episodes": 13
+            },
+            {
+              "geom_a": "tabletop",
+              "geom_b": "xMateSR5_link5_collision_0",
+              "body_a": "world",
+              "body_b": "xMateSR5_link5",
+              "episodes": 13
+            },
+            {
+              "geom_a": "tabletop",
+              "geom_b": "ral_plate_collision_0",
+              "body_a": "world",
+              "body_b": "ral_plate",
+              "episodes": 13
+            },
+            {
+              "geom_a": "tabletop",
+              "geom_b": "xMateSR5_link3_collision_0",
+              "body_a": "world",
+              "body_b": "xMateSR5_link3",
+              "episodes": 11
+            },
+            {
+              "geom_a": "tabletop",
+              "geom_b": "xMateSR5_link6_collision_0",
+              "body_a": "world",
+              "body_b": "xMateSR5_link6",
+              "episodes": 2
+            }
+          ],
+          "other_contact_episodes": 20,
+          "mean_episode_steps": 179.4166717529297,
+          "episodes": 24,
+          "successes": 1,
+          "contact": 16,
+          "initial_not_ready": 23,
+          "rescue": 0,
+          "invalid": 10,
+          "nonfinite": 0,
+          "collision_termination": 0,
+          "object_out_termination": 10,
+          "timeout": 13,
+          "hand_table_steps": 358,
+          "deep_object_steps": 0,
+          "deep_table_steps": 0,
+          "other_robot_contact_steps": 3602,
+          "self_contact_steps": 0,
+          "hand_object_steps": 57,
+          "completed_episode_steps": 4306
+        },
+        "m3_seen_009": {
+          "other_contact_pairs": [
+            {
+              "geom_a": "tabletop",
+              "geom_b": "ral_camera_collision_0",
+              "body_a": "world",
+              "body_b": "ral_camera",
+              "episodes": 24
+            },
+            {
+              "geom_a": "tabletop",
+              "geom_b": "xMateSR5_link5_collision_0",
+              "body_a": "world",
+              "body_b": "xMateSR5_link5",
+              "episodes": 23
+            },
+            {
+              "geom_a": "tabletop",
+              "geom_b": "ral_plate_collision_0",
+              "body_a": "world",
+              "body_b": "ral_plate",
+              "episodes": 23
+            },
+            {
+              "geom_a": "tabletop",
+              "geom_b": "xMateSR5_link4_collision_0",
+              "body_a": "world",
+              "body_b": "xMateSR5_link4",
+              "episodes": 22
+            },
+            {
+              "geom_a": "tabletop",
+              "geom_b": "xMateSR5_link3_collision_0",
+              "body_a": "world",
+              "body_b": "xMateSR5_link3",
+              "episodes": 18
+            },
+            {
+              "geom_a": "ral_plate_collision_0",
+              "geom_b": "target_geom",
+              "body_a": "ral_plate",
+              "body_b": "target_object",
+              "episodes": 12
+            },
+            {
+              "geom_a": "tabletop",
+              "geom_b": "xMateSR5_link6_collision_0",
+              "body_a": "world",
+              "body_b": "xMateSR5_link6",
+              "episodes": 11
+            },
+            {
+              "geom_a": "ral_camera_collision_0",
+              "geom_b": "target_geom",
+              "body_a": "ral_camera",
+              "body_b": "target_object",
+              "episodes": 10
+            },
+            {
+              "geom_a": "xMateSR5_link3_collision_0",
+              "geom_b": "target_geom",
+              "body_a": "xMateSR5_link3",
+              "body_b": "target_object",
+              "episodes": 1
+            },
+            {
+              "geom_a": "xMateSR5_link5_collision_0",
+              "geom_b": "target_geom",
+              "body_a": "xMateSR5_link5",
+              "body_b": "target_object",
+              "episodes": 1
+            }
+          ],
+          "other_contact_episodes": 24,
+          "mean_episode_steps": 289.16668701171875,
+          "episodes": 24,
+          "successes": 1,
+          "contact": 19,
+          "initial_not_ready": 24,
+          "rescue": 1,
+          "invalid": 0,
+          "nonfinite": 0,
+          "collision_termination": 0,
+          "object_out_termination": 0,
+          "timeout": 23,
+          "hand_table_steps": 798,
+          "deep_object_steps": 0,
+          "deep_table_steps": 0,
+          "other_robot_contact_steps": 5857,
+          "self_contact_steps": 0,
+          "hand_object_steps": 206,
+          "completed_episode_steps": 6940
+        },
+        "m3_seen_010": {
+          "other_contact_pairs": [
+            {
+              "geom_a": "tabletop",
+              "geom_b": "ral_camera_collision_0",
+              "body_a": "world",
+              "body_b": "ral_camera",
+              "episodes": 22
+            },
+            {
+              "geom_a": "tabletop",
+              "geom_b": "xMateSR5_link4_collision_0",
+              "body_a": "world",
+              "body_b": "xMateSR5_link4",
+              "episodes": 21
+            },
+            {
+              "geom_a": "tabletop",
+              "geom_b": "xMateSR5_link5_collision_0",
+              "body_a": "world",
+              "body_b": "xMateSR5_link5",
+              "episodes": 21
+            },
+            {
+              "geom_a": "tabletop",
+              "geom_b": "ral_plate_collision_0",
+              "body_a": "world",
+              "body_b": "ral_plate",
+              "episodes": 21
+            },
+            {
+              "geom_a": "tabletop",
+              "geom_b": "xMateSR5_link3_collision_0",
+              "body_a": "world",
+              "body_b": "xMateSR5_link3",
+              "episodes": 17
+            },
+            {
+              "geom_a": "tabletop",
+              "geom_b": "xMateSR5_link6_collision_0",
+              "body_a": "world",
+              "body_b": "xMateSR5_link6",
+              "episodes": 3
+            },
+            {
+              "geom_a": "ral_camera_collision_0",
+              "geom_b": "target_geom",
+              "body_a": "ral_camera",
+              "body_b": "target_object",
+              "episodes": 2
+            }
+          ],
+          "other_contact_episodes": 22,
+          "mean_episode_steps": 275.4583435058594,
+          "episodes": 24,
+          "successes": 2,
+          "contact": 13,
+          "initial_not_ready": 23,
+          "rescue": 1,
+          "invalid": 0,
+          "nonfinite": 0,
+          "collision_termination": 0,
+          "object_out_termination": 0,
+          "timeout": 22,
+          "hand_table_steps": 507,
+          "deep_object_steps": 0,
+          "deep_table_steps": 0,
+          "other_robot_contact_steps": 5615,
+          "self_contact_steps": 0,
+          "hand_object_steps": 52,
+          "completed_episode_steps": 6611
+        }
+      },
+      "seen": {
+        "episodes": 144,
+        "successes": 4,
+        "rate": 0.027777777777777776,
+        "initial_not_ready": 141,
+        "rescue": 1,
+        "rescue_rate": 0.0070921985815602835
+      },
+      "heldout": {
+        "episodes": 48,
+        "successes": 3,
+        "rate": 0.0625,
+        "initial_not_ready": 47,
+        "rescue": 2,
+        "rescue_rate": 0.0425531914893617
+      }
+    }
+  ],
+  "source": {
+    "commit": "a7f1b99f1e87e9562246f856b77ad939a95cce92",
+    "files": {
+      "lib/tasks/gomp_rl_env.py": "e6da6ee901bc81ed57ebac1b2bfc73232822c9433d0ee2571a227cfcceb44e9c",
+      "lib/tasks/mdp/terminations.py": "9093bce90cee5d4abb1cf03bbd708c0c870e5c6cef80a4eb3bf21805cb5852a7",
+      "lib/tasks/mdp/rewards.py": "9a3a1e2101c4b4d96535fcf1158d8ff14b019f821c4c8e7aeccdfd174d609ddb",
+      "lib/learn/general_manip_actorcritic.py": "47657cbf56c08aa3981ec5eec713687ea22cb0e87885ca6d7f0ced2ca76fae62",
+      "lib/learn/general_manip_ppo.py": "df598a348fc92a0b1fa4566986039d230b75d58f6cb0ea03fa207213422e6d40",
+      "lib/learn/icp.py": "0ebb0288c3505269443288ee0751c0dc85ccfbfd71bad25db97e5092cc677928",
+      "lib/learn/point_mae.py": "b61c84c1efc7e08d4ddce2bc0a10f63ee069dbc6a307c79b0bb9f843a3f6e912",
+      "lib/tasks/franka/agents/rsl_rl_ppo_cfg_gomp.py": "6fa5a0797a490ba77a16f0d3a314dcd3f13d5b4d608fccd71973a13780d4ade6",
+      "lib/tasks/gomp_env_cfg.py": "bf5564c4cb4ccdc0210e98b3e1edfed7148e203f99b981c196bbac795e5aff10"
+    },
+    "checkpoint": "/home/soft/cipan/lemon/RAL_MuJoCo/third_party/CORN_weights/512-32-balanced-SAM-wd-5e-05-920",
+    "checkpoint_sha256": "f4c72e764fe1cfe4e6f08add3e24c53001032338c3088669f09e8840883fea7a",
+    "attention_backend": "torch_sdpa_compat",
+    "actor": "lib.learn.general_manip_actorcritic",
+    "algorithm": "lib.learn.general_manip_ppo"
+  },
+  "notes": [
+    "GOMP source actor/PPO/ICP; custom SR5 rollout adapter",
+    "Zero padded 7th Franka joint input; no dynamics randomization",
+    "First 10 source grasp proposals and their paired mirrors by default; exact upstream reference postprocess",
+    "PPO minibatches 4 by default for 4090; official is 1",
+    "V3 simulation-only official termination mode: physical collisions remain enabled and logged, but contact alone is not terminal in manipulation; settling remains guarded. SR5 controller and assets unchanged. Other-robot geometry pairs logged in evaluation."
+  ]
+}

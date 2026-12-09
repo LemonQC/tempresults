@@ -1,0 +1,1676 @@
+{
+  "status": "COMPLETE",
+  "args": {
+    "repo": "third_party/GOMP",
+    "checkpoint": "third_party/CORN_weights/512-32-balanced-SAM-wd-5e-05-920",
+    "shared": "outputs/repro_mj/shared",
+    "out": "outputs/upstream_mj/v5_audit_cpu",
+    "device": "cpu",
+    "phase": "teacher",
+    "resume_from": "outputs/upstream_mj/gomp_v4_gpu/policy.pt",
+    "no_graph": false,
+    "minibatches": 4,
+    "num_grasps": 10,
+    "worlds": 8,
+    "updates": 1000,
+    "horizon": 300,
+    "steps": 10,
+    "eval_every": 250,
+    "save_every": 50,
+    "eval_draws": 4,
+    "pool_size": 128,
+    "seed": 42,
+    "eval_pool_attempts": 8,
+    "drop_penalty": 0.0,
+    "collision_mode": "official",
+    "deep_contact_m": 0.012,
+    "eval_only": true,
+    "settle_seconds": 3.0,
+    "servo_profile": "retuned",
+    "cpu_workers": 2,
+    "torch_threads": 4,
+    "eval_pool_count": 24
+  },
+  "updates": [],
+  "evals": [
+    {
+      "index": 2000,
+      "by_object": {
+        "m3_seen_000": {
+          "reward_audit": {
+            "component_names": [
+              "manipulation",
+              "reach_weighted",
+              "energy_weighted",
+              "drop_cost"
+            ],
+            "by_terminal": {
+              "drop_or_invalid": {
+                "episodes": 4,
+                "mean_episode_return": -0.03565962240099907,
+                "mean_component_return": [
+                  -0.01940610259771347,
+                  -0.0014605900505557656,
+                  -0.014792932197451591,
+                  0.0
+                ]
+              },
+              "timeout": {
+                "episodes": 0,
+                "mean_episode_return": null,
+                "mean_component_return": null
+              },
+              "success": {
+                "episodes": 0,
+                "mean_episode_return": null,
+                "mean_component_return": null
+              },
+              "hard_success": {
+                "episodes": 0,
+                "mean_episode_return": null,
+                "mean_component_return": null
+              }
+            },
+            "hard_ever_pose_ready": 1,
+            "action_clip_fraction": 0.6422558922558923
+          },
+          "clean_successes": 0,
+          "clean_rescue": 0,
+          "hand_contact_clean_rescue": 0,
+          "other_contact_pairs": [
+            {
+              "geom_a": "xMateSR5_base_collision_0",
+              "geom_b": "target_geom",
+              "body_a": "xMateSR5_base",
+              "body_b": "target_object",
+              "episodes": 3
+            },
+            {
+              "geom_a": "xMateSR5_link1_collision_0",
+              "geom_b": "target_geom",
+              "body_a": "xMateSR5_link1",
+              "body_b": "target_object",
+              "episodes": 2
+            },
+            {
+              "geom_a": "ral_plate_collision_0",
+              "geom_b": "target_geom",
+              "body_a": "ral_plate",
+              "body_b": "target_object",
+              "episodes": 2
+            }
+          ],
+          "other_contact_episodes": 3,
+          "mean_episode_steps": 49.5,
+          "episodes": 4,
+          "successes": 0,
+          "contact": 4,
+          "initial_not_ready": 4,
+          "rescue": 0,
+          "invalid": 4,
+          "nonfinite": 0,
+          "collision_termination": 0,
+          "object_out_termination": 4,
+          "timeout": 0,
+          "hand_table_steps": 10,
+          "deep_object_steps": 0,
+          "deep_table_steps": 0,
+          "other_robot_contact_steps": 77,
+          "self_contact_steps": 0,
+          "hand_object_steps": 129,
+          "completed_episode_steps": 198
+        },
+        "m3_seen_005": {
+          "reward_audit": {
+            "component_names": [
+              "manipulation",
+              "reach_weighted",
+              "energy_weighted",
+              "drop_cost"
+            ],
+            "by_terminal": {
+              "drop_or_invalid": {
+                "episodes": 4,
+                "mean_episode_return": -0.02665044739842415,
+                "mean_component_return": [
+                  -0.01797885075211525,
+                  -0.0007121016387827694,
+                  -0.007959497161209583,
+                  0.0
+                ]
+              },
+              "timeout": {
+                "episodes": 0,
+                "mean_episode_return": null,
+                "mean_component_return": null
+              },
+              "success": {
+                "episodes": 0,
+                "mean_episode_return": null,
+                "mean_component_return": null
+              },
+              "hard_success": {
+                "episodes": 0,
+                "mean_episode_return": null,
+                "mean_component_return": null
+              }
+            },
+            "hard_ever_pose_ready": 0,
+            "action_clip_fraction": 0.7029478458049887
+          },
+          "clean_successes": 0,
+          "clean_rescue": 0,
+          "hand_contact_clean_rescue": 0,
+          "other_contact_pairs": [
+            {
+              "geom_a": "xMateSR5_base_collision_0",
+              "geom_b": "target_geom",
+              "body_a": "xMateSR5_base",
+              "body_b": "target_object",
+              "episodes": 1
+            }
+          ],
+          "other_contact_episodes": 1,
+          "mean_episode_steps": 36.75,
+          "episodes": 4,
+          "successes": 0,
+          "contact": 4,
+          "initial_not_ready": 4,
+          "rescue": 0,
+          "invalid": 4,
+          "nonfinite": 0,
+          "collision_termination": 0,
+          "object_out_termination": 4,
+          "timeout": 0,
+          "hand_table_steps": 87,
+          "deep_object_steps": 0,
+          "deep_table_steps": 0,
+          "other_robot_contact_steps": 1,
+          "self_contact_steps": 0,
+          "hand_object_steps": 29,
+          "completed_episode_steps": 147
+        },
+        "m3_seen_006": {
+          "reward_audit": {
+            "component_names": [
+              "manipulation",
+              "reach_weighted",
+              "energy_weighted",
+              "drop_cost"
+            ],
+            "by_terminal": {
+              "drop_or_invalid": {
+                "episodes": 4,
+                "mean_episode_return": -0.02461186796426773,
+                "mean_component_return": [
+                  -0.01633441634476185,
+                  -0.0005163029418326914,
+                  -0.007761150598526001,
+                  0.0
+                ]
+              },
+              "timeout": {
+                "episodes": 0,
+                "mean_episode_return": null,
+                "mean_component_return": null
+              },
+              "success": {
+                "episodes": 0,
+                "mean_episode_return": null,
+                "mean_component_return": null
+              },
+              "hard_success": {
+                "episodes": 0,
+                "mean_episode_return": null,
+                "mean_component_return": null
+              }
+            },
+            "hard_ever_pose_ready": 0,
+            "action_clip_fraction": 0.6174603174603175
+          },
+          "clean_successes": 0,
+          "clean_rescue": 0,
+          "hand_contact_clean_rescue": 0,
+          "other_contact_pairs": [
+            {
+              "geom_a": "xMateSR5_base_collision_0",
+              "geom_b": "target_geom",
+              "body_a": "xMateSR5_base",
+              "body_b": "target_object",
+              "episodes": 1
+            }
+          ],
+          "other_contact_episodes": 1,
+          "mean_episode_steps": 26.25,
+          "episodes": 4,
+          "successes": 0,
+          "contact": 4,
+          "initial_not_ready": 4,
+          "rescue": 0,
+          "invalid": 4,
+          "nonfinite": 0,
+          "collision_termination": 0,
+          "object_out_termination": 4,
+          "timeout": 0,
+          "hand_table_steps": 53,
+          "deep_object_steps": 0,
+          "deep_table_steps": 0,
+          "other_robot_contact_steps": 4,
+          "self_contact_steps": 0,
+          "hand_object_steps": 47,
+          "completed_episode_steps": 105
+        },
+        "m3_seen_007": {
+          "reward_audit": {
+            "component_names": [
+              "manipulation",
+              "reach_weighted",
+              "energy_weighted",
+              "drop_cost"
+            ],
+            "by_terminal": {
+              "drop_or_invalid": {
+                "episodes": 3,
+                "mean_episode_return": -0.02357622981071472,
+                "mean_component_return": [
+                  -0.016018632799386978,
+                  -0.00012842689466197044,
+                  -0.007429169025272131,
+                  0.0
+                ]
+              },
+              "timeout": {
+                "episodes": 0,
+                "mean_episode_return": null,
+                "mean_component_return": null
+              },
+              "success": {
+                "episodes": 1,
+                "mean_episode_return": 0.09966930001974106,
+                "mean_component_return": [
+                  0.10000000149011612,
+                  0.00023033290926832706,
+                  -0.0005610316875390708,
+                  0.0
+                ]
+              },
+              "hard_success": {
+                "episodes": 0,
+                "mean_episode_return": null,
+                "mean_component_return": null
+              }
+            },
+            "hard_ever_pose_ready": 0,
+            "action_clip_fraction": 0.6268656716417911
+          },
+          "clean_successes": 1,
+          "clean_rescue": 0,
+          "hand_contact_clean_rescue": 0,
+          "other_contact_pairs": [
+            {
+              "geom_a": "xMateSR5_base_collision_0",
+              "geom_b": "target_geom",
+              "body_a": "xMateSR5_base",
+              "body_b": "target_object",
+              "episodes": 1
+            }
+          ],
+          "other_contact_episodes": 1,
+          "mean_episode_steps": 16.75,
+          "episodes": 4,
+          "successes": 1,
+          "contact": 3,
+          "initial_not_ready": 3,
+          "rescue": 0,
+          "invalid": 3,
+          "nonfinite": 0,
+          "collision_termination": 0,
+          "object_out_termination": 3,
+          "timeout": 0,
+          "hand_table_steps": 31,
+          "deep_object_steps": 0,
+          "deep_table_steps": 0,
+          "other_robot_contact_steps": 1,
+          "self_contact_steps": 0,
+          "hand_object_steps": 26,
+          "completed_episode_steps": 67
+        },
+        "m3_seen_008": {
+          "reward_audit": {
+            "component_names": [
+              "manipulation",
+              "reach_weighted",
+              "energy_weighted",
+              "drop_cost"
+            ],
+            "by_terminal": {
+              "drop_or_invalid": {
+                "episodes": 4,
+                "mean_episode_return": -0.022116046398878098,
+                "mean_component_return": [
+                  -0.015728596597909927,
+                  -0.0004333826364018023,
+                  -0.005954066291451454,
+                  0.0
+                ]
+              },
+              "timeout": {
+                "episodes": 0,
+                "mean_episode_return": null,
+                "mean_component_return": null
+              },
+              "success": {
+                "episodes": 0,
+                "mean_episode_return": null,
+                "mean_component_return": null
+              },
+              "hard_success": {
+                "episodes": 0,
+                "mean_episode_return": null,
+                "mean_component_return": null
+              }
+            },
+            "hard_ever_pose_ready": 1,
+            "action_clip_fraction": 0.5721649484536082
+          },
+          "clean_successes": 0,
+          "clean_rescue": 0,
+          "hand_contact_clean_rescue": 0,
+          "other_contact_pairs": [
+            {
+              "geom_a": "xMateSR5_base_collision_0",
+              "geom_b": "target_geom",
+              "body_a": "xMateSR5_base",
+              "body_b": "target_object",
+              "episodes": 1
+            }
+          ],
+          "other_contact_episodes": 1,
+          "mean_episode_steps": 24.25,
+          "episodes": 4,
+          "successes": 0,
+          "contact": 4,
+          "initial_not_ready": 4,
+          "rescue": 0,
+          "invalid": 4,
+          "nonfinite": 0,
+          "collision_termination": 0,
+          "object_out_termination": 4,
+          "timeout": 0,
+          "hand_table_steps": 31,
+          "deep_object_steps": 0,
+          "deep_table_steps": 0,
+          "other_robot_contact_steps": 1,
+          "self_contact_steps": 0,
+          "hand_object_steps": 47,
+          "completed_episode_steps": 97
+        },
+        "m3_seen_011": {
+          "reward_audit": {
+            "component_names": [
+              "manipulation",
+              "reach_weighted",
+              "energy_weighted",
+              "drop_cost"
+            ],
+            "by_terminal": {
+              "drop_or_invalid": {
+                "episodes": 4,
+                "mean_episode_return": -0.023178668692708015,
+                "mean_component_return": [
+                  -0.01647034101188183,
+                  -0.0007930942811071873,
+                  -0.005915233865380287,
+                  0.0
+                ]
+              },
+              "timeout": {
+                "episodes": 0,
+                "mean_episode_return": null,
+                "mean_component_return": null
+              },
+              "success": {
+                "episodes": 0,
+                "mean_episode_return": null,
+                "mean_component_return": null
+              },
+              "hard_success": {
+                "episodes": 0,
+                "mean_episode_return": null,
+                "mean_component_return": null
+              }
+            },
+            "hard_ever_pose_ready": 0,
+            "action_clip_fraction": 0.6385767790262172
+          },
+          "clean_successes": 0,
+          "clean_rescue": 0,
+          "hand_contact_clean_rescue": 0,
+          "other_contact_pairs": [],
+          "other_contact_episodes": 0,
+          "mean_episode_steps": 22.25,
+          "episodes": 4,
+          "successes": 0,
+          "contact": 4,
+          "initial_not_ready": 4,
+          "rescue": 0,
+          "invalid": 4,
+          "nonfinite": 0,
+          "collision_termination": 0,
+          "object_out_termination": 4,
+          "timeout": 0,
+          "hand_table_steps": 36,
+          "deep_object_steps": 0,
+          "deep_table_steps": 0,
+          "other_robot_contact_steps": 0,
+          "self_contact_steps": 0,
+          "hand_object_steps": 20,
+          "completed_episode_steps": 89
+        },
+        "m3_seen_009": {
+          "reward_audit": {
+            "component_names": [
+              "manipulation",
+              "reach_weighted",
+              "energy_weighted",
+              "drop_cost"
+            ],
+            "by_terminal": {
+              "drop_or_invalid": {
+                "episodes": 3,
+                "mean_episode_return": -0.024958839640021324,
+                "mean_component_return": [
+                  -0.014313076622784138,
+                  -0.0007406910299323499,
+                  -0.009905070997774601,
+                  0.0
+                ]
+              },
+              "timeout": {
+                "episodes": 1,
+                "mean_episode_return": -0.180768221616745,
+                "mean_component_return": [
+                  -0.051197465509176254,
+                  -0.00744072999805212,
+                  -0.12213010340929031,
+                  0.0
+                ]
+              },
+              "success": {
+                "episodes": 0,
+                "mean_episode_return": null,
+                "mean_component_return": null
+              },
+              "hard_success": {
+                "episodes": 0,
+                "mean_episode_return": null,
+                "mean_component_return": null
+              }
+            },
+            "hard_ever_pose_ready": 0,
+            "action_clip_fraction": 0.4823481116584565
+          },
+          "clean_successes": 0,
+          "clean_rescue": 0,
+          "hand_contact_clean_rescue": 0,
+          "other_contact_pairs": [
+            {
+              "geom_a": "xMateSR5_base_collision_0",
+              "geom_b": "target_geom",
+              "body_a": "xMateSR5_base",
+              "body_b": "target_object",
+              "episodes": 1
+            },
+            {
+              "geom_a": "ral_plate_collision_0",
+              "geom_b": "target_geom",
+              "body_a": "ral_plate",
+              "body_b": "target_object",
+              "episodes": 1
+            }
+          ],
+          "other_contact_episodes": 2,
+          "mean_episode_steps": 101.5,
+          "episodes": 4,
+          "successes": 0,
+          "contact": 4,
+          "initial_not_ready": 4,
+          "rescue": 0,
+          "invalid": 3,
+          "nonfinite": 0,
+          "collision_termination": 0,
+          "object_out_termination": 3,
+          "timeout": 1,
+          "hand_table_steps": 60,
+          "deep_object_steps": 0,
+          "deep_table_steps": 0,
+          "other_robot_contact_steps": 4,
+          "self_contact_steps": 0,
+          "hand_object_steps": 178,
+          "completed_episode_steps": 406
+        },
+        "m3_seen_010": {
+          "reward_audit": {
+            "component_names": [
+              "manipulation",
+              "reach_weighted",
+              "energy_weighted",
+              "drop_cost"
+            ],
+            "by_terminal": {
+              "drop_or_invalid": {
+                "episodes": 3,
+                "mean_episode_return": -0.02208133041858673,
+                "mean_component_return": [
+                  -0.015455186367034912,
+                  -0.00039607356302440166,
+                  -0.006230071187019348,
+                  0.0
+                ]
+              },
+              "timeout": {
+                "episodes": 0,
+                "mean_episode_return": null,
+                "mean_component_return": null
+              },
+              "success": {
+                "episodes": 1,
+                "mean_episode_return": 0.09988865256309509,
+                "mean_component_return": [
+                  0.10000000149011612,
+                  6.294369813986123e-05,
+                  -0.0001742872264003381,
+                  0.0
+                ]
+              },
+              "hard_success": {
+                "episodes": 0,
+                "mean_episode_return": null,
+                "mean_component_return": null
+              }
+            },
+            "hard_ever_pose_ready": 0,
+            "action_clip_fraction": 0.6609195402298851
+          },
+          "clean_successes": 1,
+          "clean_rescue": 0,
+          "hand_contact_clean_rescue": 0,
+          "other_contact_pairs": [
+            {
+              "geom_a": "xMateSR5_base_collision_0",
+              "geom_b": "target_geom",
+              "body_a": "xMateSR5_base",
+              "body_b": "target_object",
+              "episodes": 1
+            }
+          ],
+          "other_contact_episodes": 1,
+          "mean_episode_steps": 14.5,
+          "episodes": 4,
+          "successes": 1,
+          "contact": 3,
+          "initial_not_ready": 3,
+          "rescue": 0,
+          "invalid": 3,
+          "nonfinite": 0,
+          "collision_termination": 0,
+          "object_out_termination": 3,
+          "timeout": 0,
+          "hand_table_steps": 28,
+          "deep_object_steps": 0,
+          "deep_table_steps": 0,
+          "other_robot_contact_steps": 5,
+          "self_contact_steps": 0,
+          "hand_object_steps": 26,
+          "completed_episode_steps": 58
+        }
+      },
+      "seen": {
+        "episodes": 24,
+        "successes": 1,
+        "rate": 0.041666666666666664,
+        "initial_not_ready": 23,
+        "rescue": 0,
+        "rescue_rate": 0.0,
+        "clean_successes": 1,
+        "clean_rescue": 0,
+        "hand_contact_clean_rescue": 0,
+        "other_contact_episodes": 7
+      },
+      "heldout": {
+        "episodes": 8,
+        "successes": 1,
+        "rate": 0.125,
+        "initial_not_ready": 7,
+        "rescue": 0,
+        "rescue_rate": 0.0,
+        "clean_successes": 1,
+        "clean_rescue": 0,
+        "hand_contact_clean_rescue": 0,
+        "other_contact_episodes": 3
+      }
+    }
+  ],
+  "source": {
+    "commit": "a7f1b99f1e87e9562246f856b77ad939a95cce92",
+    "files": {
+      "lib/tasks/gomp_rl_env.py": "e6da6ee901bc81ed57ebac1b2bfc73232822c9433d0ee2571a227cfcceb44e9c",
+      "lib/tasks/mdp/terminations.py": "9093bce90cee5d4abb1cf03bbd708c0c870e5c6cef80a4eb3bf21805cb5852a7",
+      "lib/tasks/mdp/rewards.py": "9a3a1e2101c4b4d96535fcf1158d8ff14b019f821c4c8e7aeccdfd174d609ddb",
+      "lib/learn/general_manip_actorcritic.py": "47657cbf56c08aa3981ec5eec713687ea22cb0e87885ca6d7f0ced2ca76fae62",
+      "lib/learn/general_manip_ppo.py": "df598a348fc92a0b1fa4566986039d230b75d58f6cb0ea03fa207213422e6d40",
+      "lib/learn/icp.py": "0ebb0288c3505269443288ee0751c0dc85ccfbfd71bad25db97e5092cc677928",
+      "lib/learn/point_mae.py": "b61c84c1efc7e08d4ddce2bc0a10f63ee069dbc6a307c79b0bb9f843a3f6e912",
+      "lib/tasks/franka/agents/rsl_rl_ppo_cfg_gomp.py": "6fa5a0797a490ba77a16f0d3a314dcd3f13d5b4d608fccd71973a13780d4ade6",
+      "lib/tasks/gomp_env_cfg.py": "bf5564c4cb4ccdc0210e98b3e1edfed7148e203f99b981c196bbac795e5aff10"
+    },
+    "checkpoint": "/home/soft/cipan/lemon/RAL_MuJoCo/third_party/CORN_weights/512-32-balanced-SAM-wd-5e-05-920",
+    "checkpoint_sha256": "f4c72e764fe1cfe4e6f08add3e24c53001032338c3088669f09e8840883fea7a",
+    "attention_backend": "torch_sdpa_compat",
+    "actor": "lib.learn.general_manip_actorcritic",
+    "algorithm": "lib.learn.general_manip_ppo"
+  },
+  "notes": [
+    "GOMP source actor/PPO/ICP; custom SR5 rollout adapter",
+    "Zero padded 7th Franka joint input; no dynamics randomization",
+    "First 10 source grasp proposals and their paired mirrors by default; exact upstream reference postprocess",
+    "PPO minibatches 4 by default for 4090; official is 1",
+    "V4 calibrated servo profile only: original six-dimensional DLS action mapping, upstream PPO and reward unchanged. All collision geometry retained. Other-robot, self, and deep hand contacts are separately logged and excluded from clean success. Clean hand-contact rescue is an extra diagnostic, not a certified safety or grasp metric."
+  ],
+  "backend": "native_cpu",
+  "servo_profiles": {
+    "m3_seen_000": {
+      "profile": "retuned",
+      "before": {
+        "damping": [
+          120.0,
+          120.0,
+          120.0,
+          120.0,
+          120.0,
+          120.0
+        ],
+        "frictionloss": [
+          4.0,
+          4.0,
+          4.0,
+          4.0,
+          4.0,
+          4.0
+        ],
+        "kp": [
+          4000.0,
+          4000.0,
+          4000.0,
+          4000.0,
+          4000.0,
+          4000.0
+        ],
+        "kv": [
+          160.0,
+          160.0,
+          160.0,
+          160.0,
+          160.0,
+          160.0
+        ],
+        "force_range": [
+          [
+            -113.0,
+            113.0
+          ],
+          [
+            -113.0,
+            113.0
+          ],
+          [
+            -70.0,
+            70.0
+          ],
+          [
+            -25.0,
+            25.0
+          ],
+          [
+            -25.0,
+            25.0
+          ],
+          [
+            -19.0,
+            19.0
+          ]
+        ]
+      },
+      "after": {
+        "damping": [
+          2.0,
+          2.0,
+          2.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "frictionloss": [
+          4.0,
+          4.0,
+          4.0,
+          4.0,
+          4.0,
+          4.0
+        ],
+        "kp": [
+          1000.0,
+          1000.0,
+          1000.0,
+          600.0,
+          600.0,
+          500.0
+        ],
+        "kv": [
+          50.0,
+          50.0,
+          40.0,
+          16.0,
+          16.0,
+          12.0
+        ],
+        "force_range": [
+          [
+            -113.0,
+            113.0
+          ],
+          [
+            -113.0,
+            113.0
+          ],
+          [
+            -70.0,
+            70.0
+          ],
+          [
+            -25.0,
+            25.0
+          ],
+          [
+            -25.0,
+            25.0
+          ],
+          [
+            -19.0,
+            19.0
+          ]
+        ]
+      },
+      "simulation_only": true
+    },
+    "m3_seen_005": {
+      "profile": "retuned",
+      "before": {
+        "damping": [
+          120.0,
+          120.0,
+          120.0,
+          120.0,
+          120.0,
+          120.0
+        ],
+        "frictionloss": [
+          4.0,
+          4.0,
+          4.0,
+          4.0,
+          4.0,
+          4.0
+        ],
+        "kp": [
+          4000.0,
+          4000.0,
+          4000.0,
+          4000.0,
+          4000.0,
+          4000.0
+        ],
+        "kv": [
+          160.0,
+          160.0,
+          160.0,
+          160.0,
+          160.0,
+          160.0
+        ],
+        "force_range": [
+          [
+            -113.0,
+            113.0
+          ],
+          [
+            -113.0,
+            113.0
+          ],
+          [
+            -70.0,
+            70.0
+          ],
+          [
+            -25.0,
+            25.0
+          ],
+          [
+            -25.0,
+            25.0
+          ],
+          [
+            -19.0,
+            19.0
+          ]
+        ]
+      },
+      "after": {
+        "damping": [
+          2.0,
+          2.0,
+          2.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "frictionloss": [
+          4.0,
+          4.0,
+          4.0,
+          4.0,
+          4.0,
+          4.0
+        ],
+        "kp": [
+          1000.0,
+          1000.0,
+          1000.0,
+          600.0,
+          600.0,
+          500.0
+        ],
+        "kv": [
+          50.0,
+          50.0,
+          40.0,
+          16.0,
+          16.0,
+          12.0
+        ],
+        "force_range": [
+          [
+            -113.0,
+            113.0
+          ],
+          [
+            -113.0,
+            113.0
+          ],
+          [
+            -70.0,
+            70.0
+          ],
+          [
+            -25.0,
+            25.0
+          ],
+          [
+            -25.0,
+            25.0
+          ],
+          [
+            -19.0,
+            19.0
+          ]
+        ]
+      },
+      "simulation_only": true
+    },
+    "m3_seen_006": {
+      "profile": "retuned",
+      "before": {
+        "damping": [
+          120.0,
+          120.0,
+          120.0,
+          120.0,
+          120.0,
+          120.0
+        ],
+        "frictionloss": [
+          4.0,
+          4.0,
+          4.0,
+          4.0,
+          4.0,
+          4.0
+        ],
+        "kp": [
+          4000.0,
+          4000.0,
+          4000.0,
+          4000.0,
+          4000.0,
+          4000.0
+        ],
+        "kv": [
+          160.0,
+          160.0,
+          160.0,
+          160.0,
+          160.0,
+          160.0
+        ],
+        "force_range": [
+          [
+            -113.0,
+            113.0
+          ],
+          [
+            -113.0,
+            113.0
+          ],
+          [
+            -70.0,
+            70.0
+          ],
+          [
+            -25.0,
+            25.0
+          ],
+          [
+            -25.0,
+            25.0
+          ],
+          [
+            -19.0,
+            19.0
+          ]
+        ]
+      },
+      "after": {
+        "damping": [
+          2.0,
+          2.0,
+          2.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "frictionloss": [
+          4.0,
+          4.0,
+          4.0,
+          4.0,
+          4.0,
+          4.0
+        ],
+        "kp": [
+          1000.0,
+          1000.0,
+          1000.0,
+          600.0,
+          600.0,
+          500.0
+        ],
+        "kv": [
+          50.0,
+          50.0,
+          40.0,
+          16.0,
+          16.0,
+          12.0
+        ],
+        "force_range": [
+          [
+            -113.0,
+            113.0
+          ],
+          [
+            -113.0,
+            113.0
+          ],
+          [
+            -70.0,
+            70.0
+          ],
+          [
+            -25.0,
+            25.0
+          ],
+          [
+            -25.0,
+            25.0
+          ],
+          [
+            -19.0,
+            19.0
+          ]
+        ]
+      },
+      "simulation_only": true
+    },
+    "m3_seen_007": {
+      "profile": "retuned",
+      "before": {
+        "damping": [
+          120.0,
+          120.0,
+          120.0,
+          120.0,
+          120.0,
+          120.0
+        ],
+        "frictionloss": [
+          4.0,
+          4.0,
+          4.0,
+          4.0,
+          4.0,
+          4.0
+        ],
+        "kp": [
+          4000.0,
+          4000.0,
+          4000.0,
+          4000.0,
+          4000.0,
+          4000.0
+        ],
+        "kv": [
+          160.0,
+          160.0,
+          160.0,
+          160.0,
+          160.0,
+          160.0
+        ],
+        "force_range": [
+          [
+            -113.0,
+            113.0
+          ],
+          [
+            -113.0,
+            113.0
+          ],
+          [
+            -70.0,
+            70.0
+          ],
+          [
+            -25.0,
+            25.0
+          ],
+          [
+            -25.0,
+            25.0
+          ],
+          [
+            -19.0,
+            19.0
+          ]
+        ]
+      },
+      "after": {
+        "damping": [
+          2.0,
+          2.0,
+          2.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "frictionloss": [
+          4.0,
+          4.0,
+          4.0,
+          4.0,
+          4.0,
+          4.0
+        ],
+        "kp": [
+          1000.0,
+          1000.0,
+          1000.0,
+          600.0,
+          600.0,
+          500.0
+        ],
+        "kv": [
+          50.0,
+          50.0,
+          40.0,
+          16.0,
+          16.0,
+          12.0
+        ],
+        "force_range": [
+          [
+            -113.0,
+            113.0
+          ],
+          [
+            -113.0,
+            113.0
+          ],
+          [
+            -70.0,
+            70.0
+          ],
+          [
+            -25.0,
+            25.0
+          ],
+          [
+            -25.0,
+            25.0
+          ],
+          [
+            -19.0,
+            19.0
+          ]
+        ]
+      },
+      "simulation_only": true
+    },
+    "m3_seen_008": {
+      "profile": "retuned",
+      "before": {
+        "damping": [
+          120.0,
+          120.0,
+          120.0,
+          120.0,
+          120.0,
+          120.0
+        ],
+        "frictionloss": [
+          4.0,
+          4.0,
+          4.0,
+          4.0,
+          4.0,
+          4.0
+        ],
+        "kp": [
+          4000.0,
+          4000.0,
+          4000.0,
+          4000.0,
+          4000.0,
+          4000.0
+        ],
+        "kv": [
+          160.0,
+          160.0,
+          160.0,
+          160.0,
+          160.0,
+          160.0
+        ],
+        "force_range": [
+          [
+            -113.0,
+            113.0
+          ],
+          [
+            -113.0,
+            113.0
+          ],
+          [
+            -70.0,
+            70.0
+          ],
+          [
+            -25.0,
+            25.0
+          ],
+          [
+            -25.0,
+            25.0
+          ],
+          [
+            -19.0,
+            19.0
+          ]
+        ]
+      },
+      "after": {
+        "damping": [
+          2.0,
+          2.0,
+          2.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "frictionloss": [
+          4.0,
+          4.0,
+          4.0,
+          4.0,
+          4.0,
+          4.0
+        ],
+        "kp": [
+          1000.0,
+          1000.0,
+          1000.0,
+          600.0,
+          600.0,
+          500.0
+        ],
+        "kv": [
+          50.0,
+          50.0,
+          40.0,
+          16.0,
+          16.0,
+          12.0
+        ],
+        "force_range": [
+          [
+            -113.0,
+            113.0
+          ],
+          [
+            -113.0,
+            113.0
+          ],
+          [
+            -70.0,
+            70.0
+          ],
+          [
+            -25.0,
+            25.0
+          ],
+          [
+            -25.0,
+            25.0
+          ],
+          [
+            -19.0,
+            19.0
+          ]
+        ]
+      },
+      "simulation_only": true
+    },
+    "m3_seen_011": {
+      "profile": "retuned",
+      "before": {
+        "damping": [
+          120.0,
+          120.0,
+          120.0,
+          120.0,
+          120.0,
+          120.0
+        ],
+        "frictionloss": [
+          4.0,
+          4.0,
+          4.0,
+          4.0,
+          4.0,
+          4.0
+        ],
+        "kp": [
+          4000.0,
+          4000.0,
+          4000.0,
+          4000.0,
+          4000.0,
+          4000.0
+        ],
+        "kv": [
+          160.0,
+          160.0,
+          160.0,
+          160.0,
+          160.0,
+          160.0
+        ],
+        "force_range": [
+          [
+            -113.0,
+            113.0
+          ],
+          [
+            -113.0,
+            113.0
+          ],
+          [
+            -70.0,
+            70.0
+          ],
+          [
+            -25.0,
+            25.0
+          ],
+          [
+            -25.0,
+            25.0
+          ],
+          [
+            -19.0,
+            19.0
+          ]
+        ]
+      },
+      "after": {
+        "damping": [
+          2.0,
+          2.0,
+          2.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "frictionloss": [
+          4.0,
+          4.0,
+          4.0,
+          4.0,
+          4.0,
+          4.0
+        ],
+        "kp": [
+          1000.0,
+          1000.0,
+          1000.0,
+          600.0,
+          600.0,
+          500.0
+        ],
+        "kv": [
+          50.0,
+          50.0,
+          40.0,
+          16.0,
+          16.0,
+          12.0
+        ],
+        "force_range": [
+          [
+            -113.0,
+            113.0
+          ],
+          [
+            -113.0,
+            113.0
+          ],
+          [
+            -70.0,
+            70.0
+          ],
+          [
+            -25.0,
+            25.0
+          ],
+          [
+            -25.0,
+            25.0
+          ],
+          [
+            -19.0,
+            19.0
+          ]
+        ]
+      },
+      "simulation_only": true
+    },
+    "m3_seen_009": {
+      "profile": "retuned",
+      "before": {
+        "damping": [
+          120.0,
+          120.0,
+          120.0,
+          120.0,
+          120.0,
+          120.0
+        ],
+        "frictionloss": [
+          4.0,
+          4.0,
+          4.0,
+          4.0,
+          4.0,
+          4.0
+        ],
+        "kp": [
+          4000.0,
+          4000.0,
+          4000.0,
+          4000.0,
+          4000.0,
+          4000.0
+        ],
+        "kv": [
+          160.0,
+          160.0,
+          160.0,
+          160.0,
+          160.0,
+          160.0
+        ],
+        "force_range": [
+          [
+            -113.0,
+            113.0
+          ],
+          [
+            -113.0,
+            113.0
+          ],
+          [
+            -70.0,
+            70.0
+          ],
+          [
+            -25.0,
+            25.0
+          ],
+          [
+            -25.0,
+            25.0
+          ],
+          [
+            -19.0,
+            19.0
+          ]
+        ]
+      },
+      "after": {
+        "damping": [
+          2.0,
+          2.0,
+          2.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "frictionloss": [
+          4.0,
+          4.0,
+          4.0,
+          4.0,
+          4.0,
+          4.0
+        ],
+        "kp": [
+          1000.0,
+          1000.0,
+          1000.0,
+          600.0,
+          600.0,
+          500.0
+        ],
+        "kv": [
+          50.0,
+          50.0,
+          40.0,
+          16.0,
+          16.0,
+          12.0
+        ],
+        "force_range": [
+          [
+            -113.0,
+            113.0
+          ],
+          [
+            -113.0,
+            113.0
+          ],
+          [
+            -70.0,
+            70.0
+          ],
+          [
+            -25.0,
+            25.0
+          ],
+          [
+            -25.0,
+            25.0
+          ],
+          [
+            -19.0,
+            19.0
+          ]
+        ]
+      },
+      "simulation_only": true
+    },
+    "m3_seen_010": {
+      "profile": "retuned",
+      "before": {
+        "damping": [
+          120.0,
+          120.0,
+          120.0,
+          120.0,
+          120.0,
+          120.0
+        ],
+        "frictionloss": [
+          4.0,
+          4.0,
+          4.0,
+          4.0,
+          4.0,
+          4.0
+        ],
+        "kp": [
+          4000.0,
+          4000.0,
+          4000.0,
+          4000.0,
+          4000.0,
+          4000.0
+        ],
+        "kv": [
+          160.0,
+          160.0,
+          160.0,
+          160.0,
+          160.0,
+          160.0
+        ],
+        "force_range": [
+          [
+            -113.0,
+            113.0
+          ],
+          [
+            -113.0,
+            113.0
+          ],
+          [
+            -70.0,
+            70.0
+          ],
+          [
+            -25.0,
+            25.0
+          ],
+          [
+            -25.0,
+            25.0
+          ],
+          [
+            -19.0,
+            19.0
+          ]
+        ]
+      },
+      "after": {
+        "damping": [
+          2.0,
+          2.0,
+          2.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "frictionloss": [
+          4.0,
+          4.0,
+          4.0,
+          4.0,
+          4.0,
+          4.0
+        ],
+        "kp": [
+          1000.0,
+          1000.0,
+          1000.0,
+          600.0,
+          600.0,
+          500.0
+        ],
+        "kv": [
+          50.0,
+          50.0,
+          40.0,
+          16.0,
+          16.0,
+          12.0
+        ],
+        "force_range": [
+          [
+            -113.0,
+            113.0
+          ],
+          [
+            -113.0,
+            113.0
+          ],
+          [
+            -70.0,
+            70.0
+          ],
+          [
+            -25.0,
+            25.0
+          ],
+          [
+            -25.0,
+            25.0
+          ],
+          [
+            -19.0,
+            19.0
+          ]
+        ]
+      },
+      "simulation_only": true
+    }
+  },
+  "reward_variant": "original"
+}

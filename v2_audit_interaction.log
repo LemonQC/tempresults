@@ -1,0 +1,67 @@
+Warp 1.11.1 initialized:
+   CUDA Toolkit 12.9, Driver 12.8
+   Devices:
+     "cpu"      : "x86_64"
+     "cuda:0"   : "NVIDIA GeForce RTX 4090" (24 GiB, sm_89, mempool enabled)
+   Kernel cache:
+     /home/soft/.cache/warp/1.11.1
+PHYSICS_CAPACITY {'worlds': 4, 'contact_per_world': 128, 'naconmax': 512, 'naccdmax': 512, 'njmax': 512, 'ccd_iterations': 35}
+Module mujoco_warp._src.smooth 7146da5 load on device 'cuda:0' took 0.61 ms  (cached)
+Module mujoco_warp._src.collision_driver de6dc98 load on device 'cuda:0' took 0.17 ms  (cached)
+Module _nxn_broadphase__locals__kernel_1021a65a 1021a65 load on device 'cuda:0' took 0.24 ms  (cached)
+Module ccd_kernel_builder__locals__ccd_kernel_ca275c58 ca275c5 load on device 'cuda:0' took 0.40 ms  (cached)
+Module ccd_kernel_builder__locals__ccd_kernel_a3492776 a349277 load on device 'cuda:0' took 0.44 ms  (cached)
+Module ccd_kernel_builder__locals__ccd_kernel_1241e433 1241e43 load on device 'cuda:0' took 0.46 ms  (cached)
+Module _primitive_narrowphase__locals__primitive_narrowphase_d669f61d b1990c7 load on device 'cuda:0' took 0.34 ms  (cached)
+Module mujoco_warp._src.constraint 1ddad5e load on device 'cuda:0' took 0.65 ms  (cached)
+Module mujoco_warp._src.sensor f974f13 load on device 'cuda:0' took 0.64 ms  (cached)
+Module _actuator_velocity__locals__actuator_velocity_c065c8cd ab80f41 load on device 'cuda:0' took 0.20 ms  (cached)
+Module mujoco_warp._src.passive 0a145a0 load on device 'cuda:0' took 0.28 ms  (cached)
+Module mujoco_warp._src.forward 2357265 load on device 'cuda:0' took 0.36 ms  (cached)
+Module mujoco_warp._src.support b7a7a89 load on device 'cuda:0' took 0.16 ms  (cached)
+Module _tile_cholesky_factorize_solve__locals__cholesky_factorize_solve_53385f23 d022353 load on device 'cuda:0' took 15.63 ms  (cached)
+Module _tile_cholesky_factorize_solve__locals__cholesky_factorize_solve_5491fa2b b06234a load on device 'cuda:0' took 15.54 ms  (cached)
+Module mujoco_warp._src.solver 19f31cf load on device 'cuda:0' took 0.33 ms  (cached)
+Module solve_init_jaref__locals__kernel_fb6895dc fb6895d load on device 'cuda:0' took 0.18 ms  (cached)
+Module mul_m_dense__locals___mul_m_dense_72c0059c 72c0059 load on device 'cuda:0' took 0.18 ms  (cached)
+Module update_constraint_efc__locals__kernel_bfcfa0b7 bfcfa0b load on device 'cuda:0' took 0.23 ms  (cached)
+Module update_constraint_gauss_cost__locals__kernel_218216dd 218216d load on device 'cuda:0' took 0.17 ms  (cached)
+Module update_gradient_JTDAJ_dense_tiled__locals__kernel_1dc227c7 ca5ef07 load on device 'cuda:0' took 24.80 ms  (cached)
+Module update_gradient_cholesky__locals__kernel_3fbb92c5 1abbe1f load on device 'cuda:0' took 16.69 ms  (cached)
+Module linesearch_iterative__locals__kernel_192f3d0a 9d07f45 load on device 'cuda:0' took 0.32 ms  (cached)
+Module update_constraint_efc__locals__kernel_20699c11 20699c1 load on device 'cuda:0' took 0.23 ms  (cached)
+Module mujoco_warp._src.derivative b0ba27e load on device 'cuda:0' took 0.21 ms  (cached)
+Module _qderiv_actuator_passive_actuation_dense__locals__kernel_88d169a4 3a6d9c3 load on device 'cuda:0' took 28.30 ms  (cached)
+Module _qderiv_actuator_passive_actuation_dense__locals__kernel_952a2553 cbababb load on device 'cuda:0' took 28.28 ms  (cached)
+Module methods.mjwarp_batch.upstream_contact_audit_v2 6a28399 load on device 'cuda:0' took 644.94 ms  (compiled)
+Module reset_data__locals__reset_xfrc_applied_2dba1f48 2dba1f4 load on device 'cuda:0' took 0.24 ms  (cached)
+Module reset_data__locals__reset_qM_3146a92c 3146a92 load on device 'cuda:0' took 0.18 ms  (cached)
+Module reset_data__locals__reset_mocap_6d5dd06b 6d5dd06 load on device 'cuda:0' took 0.17 ms  (cached)
+Module reset_data__locals__reset_contact_8bedd89b 8bedd89 load on device 'cuda:0' took 0.18 ms  (cached)
+Module reset_data__locals__reset_nworld_c1640bef c1640be load on device 'cuda:0' took 0.20 ms  (cached)
+PHYSICS_CAPACITY {'worlds': 4, 'contact_per_world': 128, 'naconmax': 512, 'naccdmax': 512, 'njmax': 512, 'ccd_iterations': 35}
+PHYSICS_CAPACITY {'worlds': 4, 'contact_per_world': 128, 'naconmax': 512, 'naccdmax': 512, 'njmax': 512, 'ccd_iterations': 35}
+PHYSICS_CAPACITY {'worlds': 4, 'contact_per_world': 128, 'naconmax': 512, 'naccdmax': 512, 'njmax': 512, 'ccd_iterations': 35}
+PHYSICS_CAPACITY {'worlds': 4, 'contact_per_world': 128, 'naconmax': 512, 'naccdmax': 512, 'njmax': 512, 'ccd_iterations': 35}
+PHYSICS_CAPACITY {'worlds': 4, 'contact_per_world': 128, 'naconmax': 512, 'naccdmax': 512, 'njmax': 512, 'ccd_iterations': 35}
+/home/soft/cipan/lemon/RAL_MuJoCo/third_party/GOMP/lib/learn/icp.py:373: FutureWarning: You are using `torch.load` with `weights_only=False` (the current default value), which uses the default pickle module implicitly. It is possible to construct malicious pickle data which will execute arbitrary code during unpickling (See https://github.com/pytorch/pytorch/blob/main/SECURITY.md#untrusted-models for more details). In a future release, the default value for `weights_only` will be flipped to `True`. This limits the functions that could be executed during unpickling. Arbitrary objects will no longer be allowed to be loaded via this mode unless they are explicitly allowlisted by the user via `torch.serialization.add_safe_globals`. We recommend you start setting `weights_only=True` for any use case where you don't have full control of the loaded file. Please open an issue on GitHub for any issues related to this experimental feature.
+  params = th.load(filename, map_location='cpu')
+loading parameter for : dict_keys(['hand_state.linear.weight', 'hand_state.linear.bias'])
+loading parameter for : dict_keys([])
+2026-12-08 20:04:11,898 [   INFO] StateDependentCrossFeatNet has 1.3056640625M parameters
+2026-12-08 20:04:11,902 [   INFO] GeneralManipBackbone has 7.667469024658203M parameters
+2026-12-08 20:04:11,902 [   INFO] HierarchicalEmpiricalNormalizer has 0.0M parameters
+2026-12-08 20:04:11,902 [   INFO] GeneralManipActor has 0.03347015380859375M parameters
+2026-12-08 20:04:11,902 [   INFO] GeneralManipCritic has 0.032230377197265625M parameters
+2026-12-08 20:04:11,903 [   INFO] GeneralManipActorCritic has 7.733192443847656M parameters
+PHYSICS_CAPACITY {'worlds': 24, 'contact_per_world': 128, 'naconmax': 3072, 'naccdmax': 3072, 'njmax': 512, 'ccd_iterations': 35}
+/home/soft/cipan/lemon/RAL_MuJoCo/third_party/GOMP/lib/learn/point_mae.py:839: FutureWarning: `torch.cuda.amp.autocast(args...)` is deprecated. Please use `torch.amp.autocast('cuda', args...)` instead.
+  with th.cuda.amp.autocast(True, th.float16):
+PHYSICS_CAPACITY {'worlds': 24, 'contact_per_world': 128, 'naconmax': 3072, 'naccdmax': 3072, 'njmax': 512, 'ccd_iterations': 35}
+PHYSICS_CAPACITY {'worlds': 24, 'contact_per_world': 128, 'naconmax': 3072, 'naccdmax': 3072, 'njmax': 512, 'ccd_iterations': 35}
+PHYSICS_CAPACITY {'worlds': 24, 'contact_per_world': 128, 'naconmax': 3072, 'naccdmax': 3072, 'njmax': 512, 'ccd_iterations': 35}
+PHYSICS_CAPACITY {'worlds': 24, 'contact_per_world': 128, 'naconmax': 3072, 'naccdmax': 3072, 'njmax': 512, 'ccd_iterations': 35}
+PHYSICS_CAPACITY {'worlds': 24, 'contact_per_world': 128, 'naconmax': 3072, 'naccdmax': 3072, 'njmax': 512, 'ccd_iterations': 35}
+PHYSICS_CAPACITY {'worlds': 24, 'contact_per_world': 128, 'naconmax': 3072, 'naccdmax': 3072, 'njmax': 512, 'ccd_iterations': 35}
+PHYSICS_CAPACITY {'worlds': 24, 'contact_per_world': 128, 'naconmax': 3072, 'naccdmax': 3072, 'njmax': 512, 'ccd_iterations': 35}
+UPSTREAM_GOMP_V2_EVAL_ONLY {"index": 2000, "by_object": {"m3_seen_000": {"episodes": 24, "successes": 1, "contact": 16, "initial_not_ready": 23, "rescue": 0, "invalid": 23, "nonfinite": 0, "collision_termination": 22, "object_out_termination": 1, "timeout": 0, "hand_table_steps": 300, "deep_object_steps": 0, "deep_table_steps": 0, "other_robot_contact_steps": 22, "self_contact_steps": 0, "hand_object_steps": 529, "completed_episode_steps": 952}, "m3_seen_005": {"episodes": 24, "successes": 0, "contact": 12, "initial_not_ready": 24, "rescue": 0, "invalid": 24, "nonfinite": 0, "collision_termination": 24, "object_out_termination": 0, "timeout": 0, "hand_table_steps": 344, "deep_object_steps": 0, "deep_table_steps": 0, "other_robot_contact_steps": 24, "self_contact_steps": 0, "hand_object_steps": 49, "completed_episode_steps": 502}, "m3_seen_006": {"episodes": 24, "successes": 0, "contact": 10, "initial_not_ready": 24, "rescue": 0, "invalid": 24, "nonfinite": 0, "collision_termination": 24, "object_out_termination": 0, "timeout": 0, "hand_table_steps": 353, "deep_object_steps": 0, "deep_table_steps": 0, "other_robot_contact_steps": 24, "self_contact_steps": 0, "hand_object_steps": 80, "completed_episode_steps": 547}, "m3_seen_007": {"episodes": 24, "successes": 1, "contact": 8, "initial_not_ready": 23, "rescue": 0, "invalid": 23, "nonfinite": 0, "collision_termination": 23, "object_out_termination": 0, "timeout": 0, "hand_table_steps": 353, "deep_object_steps": 0, "deep_table_steps": 0, "other_robot_contact_steps": 23, "self_contact_steps": 0, "hand_object_steps": 26, "completed_episode_steps": 508}, "m3_seen_008": {"episodes": 24, "successes": 0, "contact": 15, "initial_not_ready": 24, "rescue": 0, "invalid": 24, "nonfinite": 0, "collision_termination": 24, "object_out_termination": 0, "timeout": 0, "hand_table_steps": 322, "deep_object_steps": 0, "deep_table_steps": 0, "other_robot_contact_steps": 24, "self_contact_steps": 0, "hand_object_steps": 71, "completed_episode_steps": 502}, "m3_seen_011": {"episodes": 24, "successes": 1, "contact": 16, "initial_not_ready": 23, "rescue": 0, "invalid": 23, "nonfinite": 0, "collision_termination": 23, "object_out_termination": 0, "timeout": 0, "hand_table_steps": 369, "deep_object_steps": 0, "deep_table_steps": 0, "other_robot_contact_steps": 23, "self_contact_steps": 0, "hand_object_steps": 48, "completed_episode_steps": 546}, "m3_seen_009": {"episodes": 24, "successes": 0, "contact": 18, "initial_not_ready": 24, "rescue": 0, "invalid": 24, "nonfinite": 0, "collision_termination": 24, "object_out_termination": 0, "timeout": 0, "hand_table_steps": 149, "deep_object_steps": 0, "deep_table_steps": 0, "other_robot_contact_steps": 24, "self_contact_steps": 0, "hand_object_steps": 145, "completed_episode_steps": 425}, "m3_seen_010": {"episodes": 24, "successes": 2, "contact": 13, "initial_not_ready": 23, "rescue": 1, "invalid": 22, "nonfinite": 0, "collision_termination": 22, "object_out_termination": 0, "timeout": 0, "hand_table_steps": 274, "deep_object_steps": 0, "deep_table_steps": 0, "other_robot_contact_steps": 22, "self_contact_steps": 0, "hand_object_steps": 38, "completed_episode_steps": 421}}, "seen": {"episodes": 144, "successes": 3, "rate": 0.020833333333333332, "initial_not_ready": 141, "rescue": 0, "rescue_rate": 0.0}, "heldout": {"episodes": 48, "successes": 2, "rate": 0.041666666666666664, "initial_not_ready": 47, "rescue": 1, "rescue_rate": 0.02127659574468085}}
