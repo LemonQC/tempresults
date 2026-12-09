@@ -335,6 +335,7 @@ class RecoveryTask(Task):
 
 @torch.no_grad()
 def evaluate(task,net,out):
+    out.mkdir(parents=True,exist_ok=True)
     e=task.e;rows=[];starts=[];ends=[];trace_batches=[]
     for k in range(0,len(task.eval_q),task.n):
         batch=task.eval_q[k:k+task.n];n=len(batch)
@@ -368,12 +369,21 @@ def evaluate(task,net,out):
         # Pad to same length for video utility; freeze terminal frames.
         while len(trace)<task.a.horizon+1:trace.append(trace[-1].copy())
         trace_batches.append(np.stack(trace))
+    for row,q0,q1 in zip(rows,starts,ends):
+        free=task.free
+        dp=float(np.linalg.norm(q1[free:free+3]-q0[free:free+3]))
+        qa=q0[free+3:free+7].astype(float);qb=q1[free+3:free+7].astype(float)
+        qa/=max(np.linalg.norm(qa),1e-12);qb/=max(np.linalg.norm(qb),1e-12)
+        dr=float(np.degrees(2*np.arccos(np.clip(abs(qa@qb),0,1))))
+        row.update(position_change_m=dp,rotation_change_deg=dr,
+                   effective_motion=bool(row["touched"] and (dp>=.004 or dr>=3.)))
     save_npz(out/"eval_poses.npz",start_qpos=np.asarray(starts),end_qpos=np.asarray(ends),
              eval_source_id=task.eval_ids)
     save_npz(out/"eval_trace.npz",qpos=np.concatenate(trace_batches,axis=1),dt=np.array(task.dt),
              scene=task.data["scene"],eval_source_id=task.eval_ids)
     rep=dict(episodes=len(rows),proxy_recovered=sum(r["proxy_recovered"] for r in rows),
              touched=sum(r["touched"] for r in rows),invalid=sum(r["invalid"] for r in rows),
+             effective_motion=sum(r["effective_motion"] for r in rows),
              mean_initial_distance=float(np.mean([r["initial_distance"] for r in rows])),
              mean_final_distance=float(np.mean([r["final_distance"] for r in rows])),
              results=rows)
@@ -390,7 +400,8 @@ def train(task,mode,out):
     opt=torch.optim.Adam(net.parameters(),lr=a.lr,eps=1e-5)
     recent=deque(maxlen=100);history=[]
     running=torch.zeros(task.n,device=e.device)
-    started=time.monotonic();recent_time=deque(maxlen=10)
+    started=time.monotonic();recent_time=deque(maxlen=10);eval_times=[];evaluations=[]
+    total_eval_seconds=0.
     total_steps=task.n*a.steps*a.updates
     print(f"RAL_TRAIN_START {mode} envs={task.n} updates={a.updates} steps/update={a.steps} transitions={total_steps:,} ETA=warming_up",flush=True)
     for update in range(a.updates):
@@ -438,10 +449,33 @@ def train(task,mode,out):
             mean_episode_reward=float(np.mean(recent)) if recent else None,mean_loss=float(np.mean(losses)))
         if (update+1)%20==0 or update+1==a.updates:
             torch.save(dict(model=net.state_dict(),obs_dim=x.shape[1],update=update),out/"policy.pt")
-        seconds=time.monotonic()-tick;recent_time.append(seconds)
+        # Periodic deterministic evaluation reuses the GPU worlds to avoid a
+        # second MJWarp allocation. Both arms restart at identical evaluation
+        # boundaries; unfinished training episodes are explicitly counted.
+        if a.eval_every and (update+1)%a.eval_every==0 and update+1<a.updates:
+            tick_eval=time.monotonic()
+            ep=out/"checkpoints"/f"update_{update+1:05d}"
+            ep.mkdir(parents=True,exist_ok=False)
+            torch.save(dict(model=net.state_dict(),obs_dim=x.shape[1],update=update),ep/"policy.pt")
+            pending=int((task.age>0).sum())
+            report=evaluate(task,net,ep)
+            task.restart(task.all);running.zero_()
+            eval_seconds=time.monotonic()-tick_eval
+            eval_times.append(eval_seconds);total_eval_seconds+=eval_seconds
+            item=dict(update=update+1,transitions=row["transitions"],evaluation_seconds=eval_seconds,
+                      interrupted_training_episodes=pending,**{k:v for k,v in report.items() if k!="results"})
+            evaluations.append(item);dump(out/"checkpoint_evaluations.json",evaluations)
+            print("RAL_CHECKPOINT_EVAL",json.dumps(item),flush=True)
+            row["checkpoint_eval"]=item
+        else:eval_seconds=0.
+        seconds=time.monotonic()-tick-eval_seconds;recent_time.append(seconds)
         elapsed=time.monotonic()-started;mean_s=float(np.mean(recent_time));remain=mean_s*(a.updates-update-1)
         # In the first mode, the second run is estimated at the current measured rate.
-        overall_remain=remain+(mean_s*a.updates if mode=="random" else 0.)
+        pending_eval=sum(1 for j in range(update+2,a.updates) if a.eval_every and j%a.eval_every==0)
+        eval_estimate=float(np.mean(eval_times)) if eval_times else 0.
+        remain+=pending_eval*eval_estimate
+        other_eval=(a.updates-1)//a.eval_every if a.eval_every else 0
+        overall_remain=remain+(mean_s*a.updates+other_eval*eval_estimate if mode=="random" else 0.)
         overall_done=(update+1)+(a.updates if mode=="reverse" else 0)
         row.update(elapsed_s=elapsed,update_s=seconds,steps_per_second=row["transitions"]/max(elapsed,1e-6),
             rolling_steps_per_second=task.n*a.steps/max(mean_s,1e-6),eta_mode_s=remain,
@@ -558,6 +592,7 @@ def main():
     p.add_argument("--device",default="cuda:0")
     p.add_argument("--envs",type=int,default=32)
     p.add_argument("--updates",type=int,default=100)
+    p.add_argument("--eval-every",type=int,default=0,help="Periodic deterministic development evaluation; 0 disables")
     p.add_argument("--steps",type=int,default=32)
     p.add_argument("--horizon",type=int,default=100)
     p.add_argument("--epochs",type=int,default=4)
@@ -584,7 +619,7 @@ def main():
     a=p.parse_args()
     if min(a.envs,a.updates,a.steps,a.horizon,a.epochs,a.minibatch,a.min_refs,a.min_pool,a.min_eval,a.curriculum_window)<1:
         p.error("positive counts required")
-    if a.extra_drops<0 or min(a.pos_tol,a.rot_tol,a.near_height,a.settle_seconds)<=0 or not 0<a.reverse_fraction<1 or not 0<a.advance_rate<=1:
+    if a.eval_every<0 or a.extra_drops<0 or min(a.pos_tol,a.rot_tol,a.near_height,a.settle_seconds)<=0 or not 0<a.reverse_fraction<1 or not 0<a.advance_rate<=1:
         p.error("invalid sampling settings")
     cfg=read(a.dataset.parent.parent/"config.json")
     manifest=dict(protocol=PROTOCOL,dataset=str(a.dataset.resolve()),
@@ -598,7 +633,7 @@ def main():
         # Prepared pools depend on physical/sampling settings, but not on the
         # number of training worlds or optimizer update budget. Keep original
         # prepare manifest immutable. Record actual train settings separately.
-        runtime_keys={"envs","updates","steps","minibatch"}
+        runtime_keys={"envs","updates","steps","minibatch","eval_every"}
         def pool_identity(m):
             return {**m,"settings":{k:v for k,v in m["settings"].items() if k not in runtime_keys}}
         if pool_identity(old)!=pool_identity(manifest):raise RuntimeError("Frozen pool settings or dataset changed; prepare a new pool")
