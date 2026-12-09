@@ -20,8 +20,15 @@ if [[ "$STAGE" == "audit" ]]; then
     exit
 fi
 if [[ ! -f "$DATASET" ]]; then echo "Missing dataset $DATASET" >&2; exit 2; fi
-ARGS=(--dataset "$DATASET" --out "$OUT" --device cuda:0 --envs 32
-    --updates 100 --steps 32 --extra-drops 96 --reverse-fraction 0.7 --seed 31)
+ENVS="${RAL_ENVS:-128}"
+UPDATES="${RAL_UPDATES:-100}"
+# Keep preparation at its original 32-world setting by default. Reuse its pool.
+if [[ "$STAGE" == "prepare" ]]; then ENVS="${RAL_PREP_ENVS:-32}"; fi
+ARGS=(--dataset "$DATASET" --out "$OUT" --device cuda:0 --envs "$ENVS"
+    --updates "$UPDATES" --steps 32 --extra-drops 96 --reverse-fraction 0.7 --seed 31)
+if [[ "$STAGE" == "train" ]]; then
+    echo "RAL_BUDGET envs=$ENVS updates=$UPDATES steps=32 transitions_per_mode=$((ENVS*UPDATES*32)) both=$((2*ENVS*UPDATES*32))"
+fi
 case "$STAGE" in
     prepare)
         python -u scripts/ral_positive_ppo.py "${ARGS[@]}" --stage prepare \
