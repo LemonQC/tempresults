@@ -1,0 +1,196 @@
+{
+  "label": 0,
+  "status": "BOUNDED_EVALUATOR_FAILED",
+  "provider": "graspnet_topk_rgbd_physical_sr5_v1",
+  "available_candidates": 10,
+  "executed": 10,
+  "budget": 10,
+  "proposal_counts": {
+    "raw_count": 982,
+    "width_eligible": 530,
+    "target_eligible": 530,
+    "after_nms": 29,
+    "after_collision": 11,
+    "selected_count": 10
+  },
+  "views": [
+    {
+      "camera": "external",
+      "visible_target_points": 707,
+      "aabb_alignment": 1.0,
+      "intrinsics": [
+        432.97147650372426,
+        432.97147650372426,
+        320.0,
+        240.0
+      ],
+      "camera_to_world_R": [
+        [
+          5.551115123125783e-17,
+          0.7071067811865475,
+          -0.7071067811865477
+        ],
+        [
+          1.0000000000000002,
+          5.551115123125783e-17,
+          0.0
+        ],
+        [
+          0.0,
+          -0.7071067811865477,
+          -0.7071067811865475
+        ]
+      ],
+      "camera_position_world": [
+        1.26,
+        0.0,
+        0.7205
+      ]
+    },
+    {
+      "camera": "wrist",
+      "visible_target_points": 5882,
+      "aabb_alignment": 1.0,
+      "intrinsics": [
+        432.97147650372426,
+        432.97147650372426,
+        320.0,
+        240.0
+      ],
+      "camera_to_world_R": [
+        [
+          0.9999999999999998,
+          -2.1020657437015915e-10,
+          8.710496532126428e-11
+        ],
+        [
+          -2.1020657436825964e-10,
+          -0.9999999999999998,
+          -2.1806941863912303e-11
+        ],
+        [
+          8.710496532584823e-11,
+          2.1806941845602266e-11,
+          -0.9999999999999998
+        ]
+      ],
+      "camera_position_world": [
+        0.6349999999781869,
+        1.6194611767326454e-11,
+        0.3819999999716571
+      ]
+    }
+  ],
+  "trials": [
+    {
+      "rank": 1,
+      "yaw_index": -1,
+      "candidate_index": 0,
+      "kind": "graspnet_6d",
+      "score": 0.390575647354126,
+      "status": "IK_FAILED_PREGRASP",
+      "success": false,
+      "final_lift_m": 0.0,
+      "trace_file": "outputs/ral_graspnet_pilot/m3_seen_011/details/discover/train/drop_0003/grasp/top_01.json"
+    },
+    {
+      "rank": 2,
+      "yaw_index": -1,
+      "candidate_index": 1,
+      "kind": "graspnet_6d",
+      "score": 0.2236664593219757,
+      "status": "ROBOT_TABLE_CONTACT",
+      "success": false,
+      "final_lift_m": 5.525673849385293e-07,
+      "trace_file": "outputs/ral_graspnet_pilot/m3_seen_011/details/discover/train/drop_0003/grasp/top_02.json"
+    },
+    {
+      "rank": 3,
+      "yaw_index": -1,
+      "candidate_index": 2,
+      "kind": "graspnet_6d",
+      "score": 0.21752260625362396,
+      "status": "LIFT_OR_HOLD_FAILED",
+      "success": false,
+      "final_lift_m": -1.2548587823631163e-05,
+      "trace_file": "outputs/ral_graspnet_pilot/m3_seen_011/details/discover/train/drop_0003/grasp/top_03.json"
+    },
+    {
+      "rank": 4,
+      "yaw_index": -1,
+      "candidate_index": 3,
+      "kind": "graspnet_6d",
+      "score": 0.1624811887741089,
+      "status": "NO_SUSTAINED_BILATERAL_CONTACT",
+      "success": false,
+      "final_lift_m": 1.5891360397611576e-05,
+      "trace_file": "outputs/ral_graspnet_pilot/m3_seen_011/details/discover/train/drop_0003/grasp/top_04.json"
+    },
+    {
+      "rank": 5,
+      "yaw_index": -1,
+      "candidate_index": 4,
+      "kind": "graspnet_6d",
+      "score": 0.15599024295806885,
+      "status": "NO_SUSTAINED_BILATERAL_CONTACT",
+      "success": false,
+      "final_lift_m": 3.71076903268458e-05,
+      "trace_file": "outputs/ral_graspnet_pilot/m3_seen_011/details/discover/train/drop_0003/grasp/top_05.json"
+    },
+    {
+      "rank": 6,
+      "yaw_index": -1,
+      "candidate_index": 5,
+      "kind": "graspnet_6d",
+      "score": 0.15571846067905426,
+      "status": "LIFT_OR_HOLD_FAILED",
+      "success": false,
+      "final_lift_m": 6.195191035208991e-07,
+      "trace_file": "outputs/ral_graspnet_pilot/m3_seen_011/details/discover/train/drop_0003/grasp/top_06.json"
+    },
+    {
+      "rank": 7,
+      "yaw_index": -1,
+      "candidate_index": 6,
+      "kind": "graspnet_6d",
+      "score": 0.1531447470188141,
+      "status": "IK_FAILED_PREGRASP",
+      "success": false,
+      "final_lift_m": 0.0,
+      "trace_file": "outputs/ral_graspnet_pilot/m3_seen_011/details/discover/train/drop_0003/grasp/top_07.json"
+    },
+    {
+      "rank": 8,
+      "yaw_index": -1,
+      "candidate_index": 7,
+      "kind": "graspnet_6d",
+      "score": 0.14094111323356628,
+      "status": "IK_FAILED_PREGRASP",
+      "success": false,
+      "final_lift_m": 0.0,
+      "trace_file": "outputs/ral_graspnet_pilot/m3_seen_011/details/discover/train/drop_0003/grasp/top_08.json"
+    },
+    {
+      "rank": 9,
+      "yaw_index": -1,
+      "candidate_index": 8,
+      "kind": "graspnet_6d",
+      "score": 0.1387891322374344,
+      "status": "ROBOT_TABLE_CONTACT",
+      "success": false,
+      "final_lift_m": 5.310148076635712e-07,
+      "trace_file": "outputs/ral_graspnet_pilot/m3_seen_011/details/discover/train/drop_0003/grasp/top_09.json"
+    },
+    {
+      "rank": 10,
+      "yaw_index": -1,
+      "candidate_index": 9,
+      "kind": "graspnet_6d",
+      "score": 0.12222006171941757,
+      "status": "NO_SUSTAINED_BILATERAL_CONTACT",
+      "success": false,
+      "final_lift_m": 1.8247402915273075e-05,
+      "trace_file": "outputs/ral_graspnet_pilot/m3_seen_011/details/discover/train/drop_0003/grasp/top_10.json"
+    }
+  ]
+}

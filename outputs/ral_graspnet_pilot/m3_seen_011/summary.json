@@ -1,0 +1,48 @@
+{
+  "scene": "scenes/m3_seen_011.xml",
+  "provider": "graspnet_topk_rgbd_physical_sr5_v1",
+  "signature": "61532234d5b4f073a90ea38a1b0f0e81fd14320d7e65b20dbaa5664d4e8c58e7",
+  "mujoco_version": "3.5.0",
+  "discovery_done": true,
+  "perturb_done": true,
+  "counts": {
+    "discover_train": {
+      "attempts": 6,
+      "settled": 6,
+      "positive": 5,
+      "negative": 1,
+      "unknown": 0,
+      "statuses": {
+        "SUCCESS": 5,
+        "BOUNDED_EVALUATOR_FAILED": 1
+      }
+    },
+    "discover_test": {
+      "attempts": 2,
+      "settled": 2,
+      "positive": 2,
+      "negative": 0,
+      "unknown": 0,
+      "statuses": {
+        "SUCCESS": 2
+      }
+    },
+    "perturb_train": {
+      "attempts": 10,
+      "settled": 7,
+      "positive": 3,
+      "negative": 4,
+      "unknown": 3,
+      "statuses": {
+        "BOUNDED_EVALUATOR_FAILED": 4,
+        "SUCCESS": 3,
+        "SETTLE_MOTION_NOT_SETTLED": 3
+      }
+    }
+  },
+  "positive_seeds": 5,
+  "reverse_negatives": 4,
+  "positive_parents_with_negative_children": 3,
+  "independent_test_negatives": 0,
+  "status": "COLLECTED_NO_COMPLETE_POSITIVE_NEGATIVE_TEST_SET"
+}
