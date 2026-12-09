@@ -1,0 +1,35 @@
+WARNING:root:Failed to import geometry msgs in rigid_transformations.py.
+WARNING:root:Failed to import ros dependencies in rigid_transforms.py
+WARNING:root:autolab_core not installed as catkin package, RigidTransform ros methods will be unavailable
+RAL_GRASPNET_READY {'provider': 'graspnet_topk_rgbd_physical_sr5_v1', 'checkpoint': '/home/soft/cipan/lemon/RAL_MuJoCo/third_party/graspnet-baseline/checkpoint-rs.tar', 'root': '/home/soft/cipan/lemon/RAL_MuJoCo/third_party/graspnet-baseline', 'checkpoint_sha256': '60680087c61cba2b6791614fef1519071e294f6dcaf99b3f581bb95f7c51a868', 'num_points': 20000, 'top_k': 10, 'collision_threshold': 0.01, 'voxel_size': 0.005, 'input': 'rendered_target_segmentation', 'postprocess': 'width_filter_nms_collision_sort'}
+RAL_GRASPNET_CAMERAS scenes/m3_seen_011.xml {'available': ['wrist', 'external'], 'selected': ['external', 'wrist']}
+RAL_GRASPNET_TCP {'tcp_to_finger_center_m': array([ 1.49879325e-20, -3.21482824e-17, -1.10000000e-02]), 'tcp_to_fingertip_plane_m': array([ 1.35790654e-17, -4.50363105e-17,  1.65000000e-02]), 'local_frame': array([[-1.00000000e+00, -1.03782134e-16,  4.93239182e-16],
+       [ 1.03782134e-16, -1.00000000e+00, -4.68655566e-16],
+       [ 4.93239182e-16, -4.68655566e-16,  1.00000000e+00]])}
+/home/soft/cipan/lemon/RAL_MuJoCo/third_party/graspnet-baseline/utils/loss_utils.py:89: UserWarning: Using torch.cross without specifying the dim arg is deprecated.
+Please either pass the dim explicitly or simply use torch.linalg.cross.
+The default value of dim will change to agree with that of linalg.cross in a future release. (Triggered internally at ../aten/src/ATen/native/Cross.cpp:62.)
+  axis_z = torch.cross(axis_x, axis_y)
+RAL_GRASPNET_GRASP {'status': 'BOUNDED_EVALUATOR_FAILED', 'counts': {'raw_count': 1005, 'width_eligible': 518, 'target_eligible': 518, 'after_nms': 23, 'after_collision': 7, 'selected_count': 7}, 'attempts': 7}
+RAL_DIRECT_FIRST [1/11] state=28 direct=BOUNDED_EVALUATOR_FAILED | random: NO_EFFECTIVE_MANIPULATION | reverse: NO_EFFECTIVE_MANIPULATION
+RAL_GRASPNET_GRASP {'status': 'SUCCESS', 'counts': {'raw_count': 1023, 'width_eligible': 502, 'target_eligible': 502, 'after_nms': 36, 'after_collision': 20, 'selected_count': 10}, 'attempts': 4}
+RAL_DIRECT_FIRST [2/11] state=31 direct=SUCCESS | random: SKIP_ALREADY_GRASPABLE | reverse: SKIP_ALREADY_GRASPABLE
+RAL_GRASPNET_GRASP {'status': 'BOUNDED_EVALUATOR_FAILED', 'counts': {'raw_count': 936, 'width_eligible': 468, 'target_eligible': 468, 'after_nms': 33, 'after_collision': 11, 'selected_count': 10}, 'attempts': 10}
+RAL_DIRECT_FIRST [3/11] state=33 direct=BOUNDED_EVALUATOR_FAILED | random: NO_EFFECTIVE_MANIPULATION | reverse: NO_EFFECTIVE_MANIPULATION
+RAL_GRASPNET_GRASP {'status': 'BOUNDED_EVALUATOR_FAILED', 'counts': {'raw_count': 961, 'width_eligible': 460, 'target_eligible': 460, 'after_nms': 27, 'after_collision': 10, 'selected_count': 10}, 'attempts': 10}
+RAL_DIRECT_FIRST [4/11] state=34 direct=BOUNDED_EVALUATOR_FAILED | random: NO_EFFECTIVE_MANIPULATION | reverse: NO_EFFECTIVE_MANIPULATION
+RAL_GRASPNET_GRASP {'status': 'BOUNDED_EVALUATOR_FAILED', 'counts': {'raw_count': 947, 'width_eligible': 357, 'target_eligible': 357, 'after_nms': 23, 'after_collision': 9, 'selected_count': 9}, 'attempts': 9}
+RAL_DIRECT_FIRST [5/11] state=37 direct=BOUNDED_EVALUATOR_FAILED | random: NO_EFFECTIVE_MANIPULATION | reverse: NO_EFFECTIVE_MANIPULATION
+RAL_GRASPNET_GRASP {'status': 'BOUNDED_EVALUATOR_FAILED', 'counts': {'raw_count': 980, 'width_eligible': 343, 'target_eligible': 343, 'after_nms': 25, 'after_collision': 11, 'selected_count': 10}, 'attempts': 10}
+RAL_DIRECT_FIRST [6/11] state=38 direct=BOUNDED_EVALUATOR_FAILED | random: NO_EFFECTIVE_MANIPULATION | reverse: NO_EFFECTIVE_MANIPULATION
+RAL_GRASPNET_GRASP {'status': 'SUCCESS', 'counts': {'raw_count': 982, 'width_eligible': 575, 'target_eligible': 575, 'after_nms': 33, 'after_collision': 19, 'selected_count': 10}, 'attempts': 10}
+RAL_DIRECT_FIRST [7/11] state=40 direct=SUCCESS | random: SKIP_ALREADY_GRASPABLE | reverse: SKIP_ALREADY_GRASPABLE
+RAL_GRASPNET_GRASP {'status': 'SUCCESS', 'counts': {'raw_count': 977, 'width_eligible': 566, 'target_eligible': 566, 'after_nms': 35, 'after_collision': 10, 'selected_count': 10}, 'attempts': 2}
+RAL_DIRECT_FIRST [8/11] state=41 direct=SUCCESS | random: SKIP_ALREADY_GRASPABLE | reverse: SKIP_ALREADY_GRASPABLE
+RAL_GRASPNET_GRASP {'status': 'BOUNDED_EVALUATOR_FAILED', 'counts': {'raw_count': 922, 'width_eligible': 517, 'target_eligible': 517, 'after_nms': 24, 'after_collision': 6, 'selected_count': 6}, 'attempts': 6}
+RAL_DIRECT_FIRST [9/11] state=42 direct=BOUNDED_EVALUATOR_FAILED | random: NO_EFFECTIVE_MANIPULATION | reverse: NO_EFFECTIVE_MANIPULATION
+RAL_GRASPNET_GRASP {'status': 'BOUNDED_EVALUATOR_FAILED', 'counts': {'raw_count': 980, 'width_eligible': 697, 'target_eligible': 697, 'after_nms': 25, 'after_collision': 16, 'selected_count': 10}, 'attempts': 10}
+RAL_DIRECT_FIRST [10/11] state=43 direct=BOUNDED_EVALUATOR_FAILED | random: NO_EFFECTIVE_MANIPULATION | reverse: NO_EFFECTIVE_MANIPULATION
+RAL_GRASPNET_GRASP {'status': 'SUCCESS', 'counts': {'raw_count': 1009, 'width_eligible': 547, 'target_eligible': 547, 'after_nms': 29, 'after_collision': 8, 'selected_count': 8}, 'attempts': 5}
+RAL_DIRECT_FIRST [11/11] state=45 direct=SUCCESS | random: SKIP_ALREADY_GRASPABLE | reverse: SKIP_ALREADY_GRASPABLE
+RAL_DIRECT_FIRST_SUMMARY {"protocol": "direct_first_existing_policy_audit_v1", "runs": [{"mode": "random", "total": 11, "direct_success": 4, "direct_unknown": 0, "direct_failed": 7, "effective_manipulation": 0, "rescued": 0, "task_success": 4, "task_unknown": 0, "no_effective_manipulation": 7}, {"mode": "reverse", "total": 11, "direct_success": 4, "direct_unknown": 0, "direct_failed": 7, "effective_manipulation": 0, "rescued": 0, "task_success": 4, "task_unknown": 0, "no_effective_manipulation": 7}], "limitation": "offline direct-first accounting of previously collected policy rollouts; terminal transfer is not continuous execution; no-contact no-motion cannot count as rescue"}

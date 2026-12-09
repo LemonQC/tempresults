@@ -1,0 +1,30 @@
+{
+  "protocol": "direct_first_existing_policy_audit_v1",
+  "runs": [
+    {
+      "mode": "random",
+      "total": 11,
+      "direct_success": 4,
+      "direct_unknown": 0,
+      "direct_failed": 7,
+      "effective_manipulation": 0,
+      "rescued": 0,
+      "task_success": 4,
+      "task_unknown": 0,
+      "no_effective_manipulation": 7
+    },
+    {
+      "mode": "reverse",
+      "total": 11,
+      "direct_success": 4,
+      "direct_unknown": 0,
+      "direct_failed": 7,
+      "effective_manipulation": 0,
+      "rescued": 0,
+      "task_success": 4,
+      "task_unknown": 0,
+      "no_effective_manipulation": 7
+    }
+  ],
+  "limitation": "offline direct-first accounting of previously collected policy rollouts; terminal transfer is not continuous execution; no-contact no-motion cannot count as rescue"
+}
