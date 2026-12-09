@@ -1,0 +1,82 @@
+{
+  "protocol": "paired_push_grasp_oracle_v111_not_policy",
+  "config": {
+    "scenes": [
+      "scenes/m3_seen_000.xml",
+      "scenes/m3_seen_005.xml",
+      "scenes/m3_seen_006.xml",
+      "scenes/m3_seen_007.xml",
+      "scenes/m3_seen_008.xml",
+      "scenes/m3_seen_011.xml"
+    ],
+    "out": "outputs/sr5_v111_push_grasp",
+    "yaw_count": 12,
+    "local_per_yaw": 2,
+    "grasp_budget": 12,
+    "directions": 4,
+    "heights": [
+      0.35,
+      0.75
+    ],
+    "push_distance": 0.09,
+    "close_ramp_s": 0.6,
+    "servo_profile": "retuned",
+    "settle_max_s": 10.0,
+    "settle_window_s": 0.5,
+    "strict_settle_only": false,
+    "settle_only": false
+  },
+  "initial_checks": [
+    {
+      "scene": "scenes/m3_seen_000.xml",
+      "status": "MOTION_NOT_SETTLED",
+      "accepted": false,
+      "diagnostic": "outputs/sr5_v111_push_grasp/m3_seen_000/initial_settle.json"
+    },
+    {
+      "scene": "scenes/m3_seen_005.xml",
+      "status": "MOTION_NOT_SETTLED",
+      "accepted": false,
+      "diagnostic": "outputs/sr5_v111_push_grasp/m3_seen_005/initial_settle.json"
+    },
+    {
+      "scene": "scenes/m3_seen_006.xml",
+      "status": "MOTION_NOT_SETTLED",
+      "accepted": false,
+      "diagnostic": "outputs/sr5_v111_push_grasp/m3_seen_006/initial_settle.json"
+    },
+    {
+      "scene": "scenes/m3_seen_007.xml",
+      "status": "MOTION_NOT_SETTLED",
+      "accepted": false,
+      "diagnostic": "outputs/sr5_v111_push_grasp/m3_seen_007/initial_settle.json"
+    },
+    {
+      "scene": "scenes/m3_seen_008.xml",
+      "status": "MOTION_NOT_SETTLED",
+      "accepted": false,
+      "diagnostic": "outputs/sr5_v111_push_grasp/m3_seen_008/initial_settle.json"
+    },
+    {
+      "scene": "scenes/m3_seen_011.xml",
+      "status": "MOTION_NOT_SETTLED",
+      "accepted": false,
+      "diagnostic": "outputs/sr5_v111_push_grasp/m3_seen_011/initial_settle.json"
+    }
+  ],
+  "initial_statuses": {
+    "MOTION_NOT_SETTLED": 6
+  },
+  "strict_post_labels": 0,
+  "pose_bounded_post_labels": 0,
+  "mujoco": "3.2.3",
+  "scenes_completed": 0,
+  "branches": 0,
+  "branches_with_grasp_label": 0,
+  "eligible_failed_direct_branches": 0,
+  "rescued_branches": 0,
+  "degraded_branches": 0,
+  "interaction_statuses": {},
+  "errors": [],
+  "scenes": []
+}
