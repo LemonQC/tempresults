@@ -67,7 +67,9 @@ function render(){
  const mode=hist.reverse.length?'reverse':hist.random.length?'random':'—',rows=hist[mode]||[],last=rows.at(-1)||{};
  const progress=100*(last.overall_training_progress??0);
  document.querySelector('#run').textContent=data.run;document.querySelector('#bar').style.width=Math.min(100,progress)+'%';
+ const dynamic=rows.some(r=>r.bank_size!==undefined);
  const tiles=[['当前组',mode],['两组训练进度',pct(progress)],['当前组交互步数',fmt(last.transitions)],['吞吐量 (steps/s)',fmt(last.rolling_steps_per_second)],['训练剩余 ETA',dur(last.eta_both_training_s)],['课程等级',fmt(last.curriculum_level)],['当前组平均奖励',fmt(last.mean_episode_reward)]];
+ if(dynamic){tiles.push(['成功经验库',fmt(last.bank_size)],['实际验证成功',fmt(rows.reduce((s,r)=>s+(r.actual_grasp_success||0),0))],['实际验证次数',fmt(rows.reduce((s,r)=>s+(r.actual_grasp_checks||0),0))]);}
  let metrics=document.querySelector('#metrics');metrics.replaceChildren();tiles.forEach(([k,v])=>{let e=document.createElement('div');e.className='tile';let a=document.createElement('div');a.className='muted';a.textContent=k;let b=document.createElement('div');b.className='value';b.textContent=v;e.append(a,b);metrics.append(e)});
  document.querySelector('#charts').replaceChildren();
  const tr=k=>modes.map(m=>({values:ratio(hist[m],k,win)}));
@@ -83,6 +85,13 @@ function render(){
  plot('确定性测试 · 最终集合距离',modes.map(m=>({values:scalar(ev[m],'mean_final_distance')})),{point:true});
  plot('课程等级',sc('curriculum_level'),{range:[0,2]});
  plot('吞吐量 (steps/s)',sc('rolling_steps_per_second'));
+ if(dynamic){
+   plot('成功经验库数量',sc('bank_size'));
+   plot('逆向初始状态池大小',sc('reverse_pool'));
+   const cumulative=k=>modes.map(m=>{let n=0;return {values:hist[m].map(r=>{n+=r[k]||0;return [r.transitions,n]})}});
+   plot('训练中累计实际抓取验证成功',cumulative('actual_grasp_success'),{note:'仅抽样物理验证，非独立测试抓取成功率'});
+   plot('训练中累计实际抓取验证次数',cumulative('actual_grasp_checks'));
+ }
  let table=document.createElement('table'),head=document.createElement('tr');['组别','累计交互','回合','接触','有效运动','恢复','无效'].forEach(v=>{let x=document.createElement('th');x.textContent=v;head.append(x)});table.append(head);
  modes.forEach(m=>{let r=ev[m].at(-1)||{},tr=document.createElement('tr');[m,fmt(r.transitions),fmt(r.episodes),fmt(r.touched),fmt(r.effective_motion),fmt(r.proxy_recovered),fmt(r.invalid)].forEach(v=>{let td=document.createElement('td');td.textContent=v;tr.append(td)});table.append(tr)});document.querySelector('#evaltable').replaceChildren(table)
 }
