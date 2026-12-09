@@ -81,6 +81,7 @@ class RecoveryTask(Task):
         self.start_level=torch.zeros_like(self.start_kind)
         self.level=0
         self.level_rates=deque(maxlen=a.curriculum_window)
+        self.cohort_passes=0
         self.rng=np.random.default_rng(a.seed+109)
         self.ref_tensor=None
 
@@ -251,7 +252,7 @@ class RecoveryTask(Task):
         e.jaw_target.masked_fill_(mask[:,None],0.)
 
     def begin_mode(self,mode):
-        self.mode=mode;self.level=0;self.level_rates.clear()
+        self.mode=mode;self.level=0;self.level_rates.clear();self.cohort_passes=0
         self.rng=np.random.default_rng(self.a.seed+109)
         self.restart(self.all)
 
@@ -273,7 +274,7 @@ class RecoveryTask(Task):
         self.reset_states(mask,q,kind)
 
     def update_curriculum(self,done,succ,rev):
-        if self.mode!="reverse":return
+        if self.mode!="reverse" or self.a.curriculum_gate!="legacy":return
         # Training proxy-success controller, not a physical grasp measurement.
         vals=succ[done&rev&(self.start_level==self.level)].detach().cpu().numpy()
         self.level_rates.extend(vals.tolist())
@@ -391,6 +392,40 @@ def evaluate(task,net,out):
     print("RAL_RECOVERY_EVAL",json.dumps({k:v for k,v in rep.items() if k!="results"}),flush=True)
     return rep
 
+def cohort_gate(task,net,out,update):
+    """Full deterministic episode per eligible training reverse reset.
+
+    Independent evaluation states do not enter the curriculum decision.
+    Full cohort denominator includes all timeouts/invalid terminations.
+    This intentionally measures proxy recovery, not graspability.
+    """
+    old_q,old_ids=task.eval_q,task.eval_ids
+    level=task.level
+    count=max(1,int(np.ceil((.25,.50,1.)[level]*len(task.reverse))))
+    try:
+        task.eval_q=task.reverse[:count].detach().cpu().numpy().copy()
+        task.eval_ids=np.arange(count,dtype=np.int64)
+        rep=evaluate(task,net,out)
+    finally:
+        task.eval_q,task.eval_ids=old_q,old_ids
+    rate=rep["proxy_recovered"]/rep["episodes"]
+    eligible=rate>=task.a.advance_rate
+    task.cohort_passes=task.cohort_passes+1 if eligible else 0
+    passes=task.cohort_passes
+    advanced=level<2 and passes>=2
+    if advanced:
+        task.level+=1;task.cohort_passes=0
+        print("RAL_RECOVERY_LEVEL",task.level,flush=True)
+    item=dict(update=update,level_before=level,level_after=task.level,
+              cohort_count=count,successes=rep["proxy_recovered"],
+              rate=rate,threshold=task.a.advance_rate,
+              consecutive_passes=passes,required_passes=2,advanced=advanced,
+              touched=rep["touched"],effective_motion=rep["effective_motion"],
+              invalid=rep["invalid"],source="eligible_training_reverse_pool")
+    dump(out/"curriculum_gate.json",item)
+    print("RAL_COHORT_GATE",json.dumps(item),flush=True)
+    return item
+
 def train(task,mode,out):
     a=task.a;e=task.e
     out.mkdir(parents=True,exist_ok=False)
@@ -459,11 +494,17 @@ def train(task,mode,out):
             torch.save(dict(model=net.state_dict(),obs_dim=x.shape[1],update=update),ep/"policy.pt")
             pending=int((task.age>0).sum())
             report=evaluate(task,net,ep)
+            gate=None
+            if mode=="reverse" and a.curriculum_gate=="cohort":
+                gate=cohort_gate(task,net,ep/"training_cohort",update+1)
+                row["curriculum_level"]=task.level
+                row["curriculum_gate"]=gate
             task.restart(task.all);running.zero_()
             eval_seconds=time.monotonic()-tick_eval
             eval_times.append(eval_seconds);total_eval_seconds+=eval_seconds
             item=dict(update=update+1,transitions=row["transitions"],evaluation_seconds=eval_seconds,
                       interrupted_training_episodes=pending,**{k:v for k,v in report.items() if k!="results"})
+            if gate is not None:item["curriculum_gate"]=gate
             evaluations.append(item);dump(out/"checkpoint_evaluations.json",evaluations)
             print("RAL_CHECKPOINT_EVAL",json.dumps(item),flush=True)
             row["checkpoint_eval"]=item
@@ -609,6 +650,7 @@ def main():
     p.add_argument("--near-height",type=float,default=.055)
     p.add_argument("--reverse-fraction",type=float,default=.7)
     p.add_argument("--curriculum-window",type=int,default=80)
+    p.add_argument("--curriculum-gate",choices=("legacy","cohort"),default="legacy")
     p.add_argument("--advance-rate",type=float,default=.60)
     p.add_argument("--pos-step",type=float,default=.03)
     p.add_argument("--rot-step",type=float,default=.08)
@@ -621,6 +663,7 @@ def main():
         p.error("positive counts required")
     if a.eval_every<0 or a.extra_drops<0 or min(a.pos_tol,a.rot_tol,a.near_height,a.settle_seconds)<=0 or not 0<a.reverse_fraction<1 or not 0<a.advance_rate<=1:
         p.error("invalid sampling settings")
+    if a.curriculum_gate=="cohort" and a.eval_every<1:p.error("cohort gate requires --eval-every >= 1")
     cfg=read(a.dataset.parent.parent/"config.json")
     manifest=dict(protocol=PROTOCOL,dataset=str(a.dataset.resolve()),
         dataset_sha256=hashlib.sha256(a.dataset.read_bytes()).hexdigest(),
@@ -633,7 +676,7 @@ def main():
         # Prepared pools depend on physical/sampling settings, but not on the
         # number of training worlds or optimizer update budget. Keep original
         # prepare manifest immutable. Record actual train settings separately.
-        runtime_keys={"envs","updates","steps","minibatch","eval_every"}
+        runtime_keys={"envs","updates","steps","minibatch","eval_every","curriculum_gate"}
         def pool_identity(m):
             return {**m,"settings":{k:v for k,v in m["settings"].items() if k not in runtime_keys}}
         if pool_identity(old)!=pool_identity(manifest):raise RuntimeError("Frozen pool settings or dataset changed; prepare a new pool")
