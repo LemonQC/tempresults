@@ -1,0 +1,206 @@
+{
+  "label": 0,
+  "status": "BOUNDED_EVALUATOR_FAILED",
+  "provider": "graspnet_topk_rgbd_physical_sr5_v1",
+  "available_candidates": 10,
+  "executed": 10,
+  "budget": 10,
+  "proposal_counts": {
+    "raw_count": 936,
+    "width_eligible": 638,
+    "target_eligible": 638,
+    "after_nms": 36,
+    "after_collision": 17,
+    "selected_count": 10
+  },
+  "views": [
+    {
+      "camera": "external",
+      "visible_target_points": 847,
+      "aabb_alignment": 1.0,
+      "intrinsics": [
+        432.97147650372426,
+        432.97147650372426,
+        320.0,
+        240.0
+      ],
+      "camera_to_world_R": [
+        [
+          5.551115123125783e-17,
+          0.7071067811865475,
+          -0.7071067811865477
+        ],
+        [
+          1.0000000000000002,
+          5.551115123125783e-17,
+          0.0
+        ],
+        [
+          0.0,
+          -0.7071067811865477,
+          -0.7071067811865475
+        ]
+      ],
+      "camera_position_world": [
+        1.26,
+        0.0,
+        0.7205
+      ]
+    },
+    {
+      "camera": "wrist",
+      "visible_target_points": 4364,
+      "aabb_alignment": 1.0,
+      "intrinsics": [
+        432.97147650372426,
+        432.97147650372426,
+        320.0,
+        240.0
+      ],
+      "camera_to_world_R": [
+        [
+          0.9999999999999998,
+          -2.1020657437015915e-10,
+          8.710496532126428e-11
+        ],
+        [
+          -2.1020657436825964e-10,
+          -0.9999999999999998,
+          -2.1806941863912303e-11
+        ],
+        [
+          8.710496532584823e-11,
+          2.1806941845602266e-11,
+          -0.9999999999999998
+        ]
+      ],
+      "camera_position_world": [
+        0.6349999999781869,
+        1.6194611767326454e-11,
+        0.3819999999716571
+      ]
+    }
+  ],
+  "trials": [
+    {
+      "rank": 1,
+      "yaw_index": -1,
+      "candidate_index": 0,
+      "kind": "graspnet_6d",
+      "score": 0.3877723813056946,
+      "status": "IK_FAILED_PREGRASP",
+      "success": false,
+      "final_lift_m": 0.0,
+      "trace_file": "outputs/ral_positive_long_m3_seen_011_e2048_u250_v10_mb2048/direct_first/random/state_0043/grasp/top_01.json",
+      "motion_trace": "grasp_rank_01.npz"
+    },
+    {
+      "rank": 2,
+      "yaw_index": -1,
+      "candidate_index": 1,
+      "kind": "graspnet_6d",
+      "score": 0.3560156226158142,
+      "status": "IK_FAILED_PREGRASP",
+      "success": false,
+      "final_lift_m": 0.0,
+      "trace_file": "outputs/ral_positive_long_m3_seen_011_e2048_u250_v10_mb2048/direct_first/random/state_0043/grasp/top_02.json",
+      "motion_trace": "grasp_rank_02.npz"
+    },
+    {
+      "rank": 3,
+      "yaw_index": -1,
+      "candidate_index": 2,
+      "kind": "graspnet_6d",
+      "score": 0.3251133859157562,
+      "status": "IK_FAILED_PREGRASP",
+      "success": false,
+      "final_lift_m": 0.0,
+      "trace_file": "outputs/ral_positive_long_m3_seen_011_e2048_u250_v10_mb2048/direct_first/random/state_0043/grasp/top_03.json",
+      "motion_trace": "grasp_rank_03.npz"
+    },
+    {
+      "rank": 4,
+      "yaw_index": -1,
+      "candidate_index": 3,
+      "kind": "graspnet_6d",
+      "score": 0.3060692250728607,
+      "status": "IK_FAILED_PREGRASP",
+      "success": false,
+      "final_lift_m": 0.0,
+      "trace_file": "outputs/ral_positive_long_m3_seen_011_e2048_u250_v10_mb2048/direct_first/random/state_0043/grasp/top_04.json",
+      "motion_trace": "grasp_rank_04.npz"
+    },
+    {
+      "rank": 5,
+      "yaw_index": -1,
+      "candidate_index": 4,
+      "kind": "graspnet_6d",
+      "score": 0.20187771320343018,
+      "status": "IK_FAILED_PREGRASP",
+      "success": false,
+      "final_lift_m": 0.0,
+      "trace_file": "outputs/ral_positive_long_m3_seen_011_e2048_u250_v10_mb2048/direct_first/random/state_0043/grasp/top_05.json",
+      "motion_trace": "grasp_rank_05.npz"
+    },
+    {
+      "rank": 6,
+      "yaw_index": -1,
+      "candidate_index": 5,
+      "kind": "graspnet_6d",
+      "score": 0.16421091556549072,
+      "status": "IK_FAILED_PREGRASP",
+      "success": false,
+      "final_lift_m": 0.0,
+      "trace_file": "outputs/ral_positive_long_m3_seen_011_e2048_u250_v10_mb2048/direct_first/random/state_0043/grasp/top_06.json",
+      "motion_trace": "grasp_rank_06.npz"
+    },
+    {
+      "rank": 7,
+      "yaw_index": -1,
+      "candidate_index": 6,
+      "kind": "graspnet_6d",
+      "score": 0.15212608873844147,
+      "status": "IK_FAILED_PREGRASP",
+      "success": false,
+      "final_lift_m": 0.0,
+      "trace_file": "outputs/ral_positive_long_m3_seen_011_e2048_u250_v10_mb2048/direct_first/random/state_0043/grasp/top_07.json",
+      "motion_trace": "grasp_rank_07.npz"
+    },
+    {
+      "rank": 8,
+      "yaw_index": -1,
+      "candidate_index": 7,
+      "kind": "graspnet_6d",
+      "score": 0.13865819573402405,
+      "status": "LIFT_OR_HOLD_FAILED",
+      "success": false,
+      "final_lift_m": -0.020015626079831685,
+      "trace_file": "outputs/ral_positive_long_m3_seen_011_e2048_u250_v10_mb2048/direct_first/random/state_0043/grasp/top_08.json",
+      "motion_trace": "grasp_rank_08.npz"
+    },
+    {
+      "rank": 9,
+      "yaw_index": -1,
+      "candidate_index": 8,
+      "kind": "graspnet_6d",
+      "score": 0.1267373114824295,
+      "status": "IK_FAILED_PREGRASP",
+      "success": false,
+      "final_lift_m": 0.0,
+      "trace_file": "outputs/ral_positive_long_m3_seen_011_e2048_u250_v10_mb2048/direct_first/random/state_0043/grasp/top_09.json",
+      "motion_trace": "grasp_rank_09.npz"
+    },
+    {
+      "rank": 10,
+      "yaw_index": -1,
+      "candidate_index": 9,
+      "kind": "graspnet_6d",
+      "score": 0.1218145415186882,
+      "status": "IK_FAILED_PREGRASP",
+      "success": false,
+      "final_lift_m": 0.0,
+      "trace_file": "outputs/ral_positive_long_m3_seen_011_e2048_u250_v10_mb2048/direct_first/random/state_0043/grasp/top_10.json",
+      "motion_trace": "grasp_rank_10.npz"
+    }
+  ]
+}
