@@ -142,6 +142,7 @@ class BranchAudit(LocalAudit):
             if not self.geometry_ok(): return "OBJECT_OUT_OF_WORKSPACE"
             return None
         def finish(status):
+            diagnostics=self.active_diag
             self.active_diag=None
             end=self.pose()
             dp=end["position_m"]-start["position_m"]
@@ -149,6 +150,7 @@ class BranchAudit(LocalAudit):
             rec.update(status=status,final_pose=end,translation_m=float(np.linalg.norm(dp)),
                 rotation_deg=float(np.degrees(rot.magnitude())),
                 stats={k:v for k,v in stats.items() if k!="other_pairs"},
+                stage_contact_diagnostics=diagnostics,
                 other_pairs=sorted(stats["other_pairs"]))
             dump(folder/"push_trace.json",rec)
             return rec, self.snapshot() if status=="INTERACTION_COMPLETE" else None
@@ -191,8 +193,15 @@ class BranchAudit(LocalAudit):
             rec["ik"][name]=dict(position_error_m=pe,rotation_error_rad=re,accepted=ok)
             if not ok: return finish("IK_FAILED_"+name.upper())
             sols.append((name,q.copy()))
+        rec["stroke_finger_contact_steps"]=0
+        rec["stroke_palm_without_bilateral_steps"]=0
         for name,q in sols:
+            before_f=stats["any_finger_steps"]
+            before_p=stats["palm_only_or_one_finger_steps"]
             reason=execute(name,q,0.,2.5 if name=="push_pre" else 1.5 if name in ("push_descend","withdraw") else .65)
+            if name.startswith("push_") and name[5:].isdigit():
+                rec["stroke_finger_contact_steps"]+=stats["any_finger_steps"]-before_f
+                rec["stroke_palm_without_bilateral_steps"]+=stats["palm_only_or_one_finger_steps"]-before_p
             if reason: return finish(reason)
         reason=execute("return_home",self.home,.04,3.)
         if reason:return finish(reason)
@@ -256,7 +265,11 @@ def main():
                     try:
                         info,after=a.push(state,angle,height,branch)
                         b.update(interaction_status=info["status"],translation_m=info["translation_m"],
-                                 rotation_deg=info["rotation_deg"],push_trace=str(branch/"push_trace.json"))
+                                 rotation_deg=info["rotation_deg"],
+                                 stroke_finger_contact_steps=info.get("stroke_finger_contact_steps",0),
+                                 stroke_palm_without_bilateral_steps=info.get("stroke_palm_without_bilateral_steps",0),
+                                 meaningful_motion=bool(info["translation_m"]>=.01 or info["rotation_deg"]>=10.),
+                                 push_trace=str(branch/"push_trace.json"))
                         if after is not None:
                             np.savez_compressed(branch/"post_state.npz",integration_state=after)
                             g=a.evaluate_grasp(after,branch/"grasp")
