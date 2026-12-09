@@ -178,6 +178,13 @@ def add_refs(task,verifier,out):
     if not add:return 0
     task.refs=task.e.t(np.concatenate((old,np.asarray(add)),axis=0))
     task.new_for_resets.extend(add)
+    # Do not force manipulation on resets already inside a tight verified
+    # neighborhood. Retain a nonempty pool even if the proxy covers almost all.
+    for key in ("random","reverse"):
+        arr=getattr(task,key)
+        p,r=pose_dist(arr,task.refs,task.free)
+        keep=~((p<=task.a.known_pos)&(r<=np.radians(task.a.known_rot))).any(1)
+        if int(keep.sum())>=4:setattr(task,key,arr[keep])
     # Reorder by current empirical distance, not the perturbation parent.
     d=task.measure(task.reverse)[0].detach().cpu().numpy()
     order=np.argsort(d,kind="stable")
@@ -199,6 +206,9 @@ def expand_resets(task,out,update):
     settled=e.settle(raw) if len(raw) else raw
     if not len(settled):return 0
     near,_,_=task.near(settled)
+    if not len(near):return 0
+    p,r=pose_dist(e.t(near),task.refs,task.free)
+    near=near[(~((p<=task.a.known_pos)&(r<=np.radians(task.a.known_rot))).any(1)).cpu().numpy()]
     if not len(near):return 0
     prior=task.reverse.detach().cpu().numpy();accepted=[]
     for q in near:
@@ -225,9 +235,10 @@ def main():
     p.add_argument("--out",type=Path,required=True);p.add_argument("--until",required=True)
     p.add_argument("--warmstart",type=Path);p.add_argument("--envs",type=int,default=2048)
     p.add_argument("--updates",type=int,default=10000);p.add_argument("--eval-every",type=int,default=25)
-    p.add_argument("--verify-every",type=int,default=5);p.add_argument("--verify-count",type=int,default=4)
+    p.add_argument("--verify-every",type=int,default=10);p.add_argument("--verify-count",type=int,default=4)
+    p.add_argument("--max-checks",type=int,default=800)
     p.add_argument("--max-refs",type=int,default=256);p.add_argument("--max-reverse",type=int,default=256)
-    p.add_argument("--new-drops",type=int,default=24);p.add_argument("--reserve-minutes",type=float,default=5.)
+    p.add_argument("--new-drops",type=int,default=24);p.add_argument("--reserve-minutes",type=float,default=10.)
     p.add_argument("--known-pos",type=float,default=.005);p.add_argument("--known-rot",type=float,default=5.)
     p.add_argument("--shape-weight",type=float,default=.35);p.add_argument("--proxy-bonus",type=float,default=1.)
     p.add_argument("--known-bonus",type=float,default=3.);p.add_argument("--actual-bonus",type=float,default=10.)
@@ -237,7 +248,7 @@ def main():
     if deadline.tzinfo is None:p.error("--until needs explicit UTC offset")
     end=deadline.timestamp();stop=end-a.reserve_minutes*60
     if stop<=time.time():p.error("deadline too close or in past")
-    if min(a.envs,a.updates,a.eval_every,a.verify_every,a.verify_count,a.max_refs,a.max_reverse,a.new_drops)<1:p.error("positive counts required")
+    if min(a.envs,a.updates,a.eval_every,a.verify_every,a.verify_count,a.max_refs,a.max_reverse,a.new_drops,a.max_checks)<1:p.error("positive counts required")
     base=read(a.base/"config.json");cfg=base["collection_config"]
     z=load_data(a.dataset)
     if hashlib.sha256(a.dataset.read_bytes()).hexdigest()!=base["dataset_sha256"]:
@@ -255,6 +266,7 @@ def main():
     if not np.all((z["split"][pool["ref_source_id"]]=="train")&(z["labels"][pool["ref_source_id"]]==1)):
         raise RuntimeError("reference leakage")
     if not np.all(z["split"][pool["eval_source_id"]]=="test"):raise RuntimeError("test manifest mismatch")
+    save_npz(a.out/"frozen_pool.npz",**pool)
     write(a.out/"config.json",dict(protocol="dynamic_positive_cost_v1",deadline=a.until,
           pool_sha256=hashlib.sha256((a.base/"frozen_pool.npz").read_bytes()).hexdigest(),
           dataset_sha256=base["dataset_sha256"],settings={k:str(v) if isinstance(v,Path) else v for k,v in vars(a).items()}))
@@ -286,9 +298,9 @@ def main():
                     x=task.obs();z0,u,lp,val=net.sample(x)
                     rew,done,succ,bad,timeout=task.step(u,task.all)
                     knownn+=int(succ.sum());proxies+=int(task.proxy_event.sum())
-                    if update%a.verify_every==0 and t==a.steps-1 and time.time()<stop-60:
+                    if update%a.verify_every==0 and t==a.steps-1 and time.time()<stop-60 and len(verifier.rows)<a.max_checks:
                         inds=(task.event_ready&~bad&~succ).nonzero().flatten().detach().cpu().numpy()
-                        for world,q in verifier.diverse(task,inds,a.verify_count):
+                        for world,q in verifier.diverse(task,inds,min(a.verify_count,a.max_checks-len(verifier.rows))):
                             if time.time()>=stop-60:break
                             task.checked[world]=True
                             rec=verifier.verify(q,update,world,"training_rollout_stable_contact")
@@ -349,14 +361,16 @@ def main():
                 print("RAL_CHECKPOINT_EVAL",json.dumps(item),flush=True)
                 if time.time()<stop-120:expand_resets(task,a.out,update)
                 task.restart(task.all);running.zero_()
-            if update%5==0 or added:checkpoint(out/"policy.pt",net,opt,update,task)
+            if update%5==0 or added:
+                checkpoint(out/"policy.pt",net,opt,update,task)
+                save_npz(a.out/"dynamic_reset_pool.npz",reverse=task.reverse.detach().cpu().numpy(),
+                         difficulty=task.rev_diff,random=task.random.detach().cpu().numpy())
         checkpoint(out/"policy.pt",net,opt,completed,task)
         # Reserve time for deterministic final rollout and final artifact save.
         if time.time()<end:
             last_eval=evaluate_frozen(task,net,out)
-        if not (a.out/"dynamic_reset_pool.npz").exists():
-            save_npz(a.out/"dynamic_reset_pool.npz",reverse=task.reverse.detach().cpu().numpy(),
-                     difficulty=task.rev_diff,random=task.random.detach().cpu().numpy())
+        save_npz(a.out/"dynamic_reset_pool.npz",reverse=task.reverse.detach().cpu().numpy(),
+                 difficulty=task.rev_diff,random=task.random.detach().cpu().numpy())
         summary=dict(protocol="dynamic_positive_cost_v1",updates=completed,transitions=completed*task.n*a.steps,
                      initial_refs=task.original_refs,final_refs=len(task.refs),reverse_pool=len(task.reverse),
                      verification_checks=len(verifier.rows),actual_verified_success=sum(r["grasp_success"] is True for r in verifier.rows),
