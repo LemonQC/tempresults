@@ -326,7 +326,9 @@ class BranchAudit(LocalAudit):
         reason=execute("return_home",self.home,.04,3.)
         if reason:return finish(reason)
         # Settle at the same arm home configuration used for direct evaluation.
+        push_diagnostics=self.active_diag
         settle_status,settled=self.settle_until(folder,"post")
+        self.active_diag=push_diagnostics
         rec["post_settle_status"]=settle_status
         if settled is None:return finish("POST_"+settle_status)
         if not self.stroke_contact_z:return finish("NO_STROKE_CONTACT")
