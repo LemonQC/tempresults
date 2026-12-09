@@ -72,6 +72,7 @@ class RecoveryTask(Task):
         self.origin=self.e.object_pos().clone()
         self.origin_rot=self.e.Q[:,self.free+3:self.free+7].clone()
         self.start_kind=torch.zeros(self.n,dtype=torch.long,device=self.device)
+        self.start_level=torch.zeros_like(self.start_kind)
         self.level=0
         self.level_rates=deque(maxlen=a.curriculum_window)
         self.rng=np.random.default_rng(a.seed+109)
@@ -240,6 +241,7 @@ class RecoveryTask(Task):
         self.age.masked_fill_(mask,0);self.hold.masked_fill_(mask,0)
         self.touch.masked_fill_(mask,False);self.last.masked_fill_(mask[:,None],0.)
         self.start_kind.copy_(torch.where(mask,kind,self.start_kind))
+        self.start_level.masked_fill_(mask,self.level)
         e.jaw_target.masked_fill_(mask[:,None],0.)
 
     def begin_mode(self,mode):
@@ -267,7 +269,7 @@ class RecoveryTask(Task):
     def update_curriculum(self,done,succ,rev):
         if self.mode!="reverse":return
         # Training proxy-success controller, not a physical grasp measurement.
-        vals=succ[done&rev].detach().cpu().numpy()
+        vals=succ[done&rev&(self.start_level==self.level)].detach().cpu().numpy()
         self.level_rates.extend(vals.tolist())
         if self.level<2 and len(self.level_rates)>=self.a.curriculum_window and np.mean(self.level_rates)>=self.a.advance_rate:
             self.level+=1;self.level_rates.clear()
@@ -458,7 +460,8 @@ def physical_verify(dataset,root,cfg):
         return dict(status=r["status"],grasp_success=True if label==1 else False if label==0 else None,
                     candidates=r["available_candidates"],attempts=r["executed"])
     def direct(i):
-        return compact(cpu.evaluate_grasp(z["integration_state"][i],folder/"direct"/f"state_{i:04d}"))
+        try:return compact(cpu.evaluate_grasp(z["integration_state"][i],folder/"direct"/f"state_{i:04d}"))
+        except Exception as exc:return dict(status="AUDIT_ERROR",grasp_success=None,error=str(exc))
     def final(q,ff):
         ff.mkdir(parents=True,exist_ok=True)
         cpu.branch_state=None;cpu.active_diag=None;cpu.stage=None;cpu.reset()
@@ -492,7 +495,10 @@ def physical_verify(dataset,root,cfg):
             # Direct-first deployment never needs to manipulate a known good
             # state. Still measure forced policy terminal states independently
             # for diagnostics, including timeouts that miss the pose proxy.
-            f=dict(status="INVALID_POLICY",grasp_success=False) if rec["invalid"] else final(end[j],folder/mode/f"state_{i:04d}")
+            try:
+                f=dict(status="INVALID_POLICY",grasp_success=False) if rec["invalid"] else final(end[j],folder/mode/f"state_{i:04d}")
+            except Exception as exc:
+                f=dict(status="AUDIT_ERROR",grasp_success=None,error=str(exc))
             dpass=d["grasp_success"];fpass=f["grasp_success"]
             success=True if dpass is True or fpass is True else False if dpass is False and fpass is False else None
             rows.append(dict(**rec,direct=d,terminal=f,direct_first_success=success))
