@@ -6,6 +6,8 @@ Only meaningful, contact-induced terminal pose changes qualify for a rescue
 test. Terminal transfer is explicitly separate from continuous manipulation.
 """
 import argparse
+from datetime import datetime
+import time
 import json
 from pathlib import Path
 from types import SimpleNamespace
@@ -67,7 +69,15 @@ def main():
     p.add_argument("--run",type=Path,required=True)
     p.add_argument("--dataset",type=Path,required=True)
     p.add_argument("--out",type=Path,required=True)
-    a=p.parse_args();out=a.out;out.mkdir(parents=True,exist_ok=False)
+    p.add_argument("--modes",nargs="+",choices=("random","reverse"),default=("random","reverse"))
+    p.add_argument("--until",default=None,help="Stop between complete test states at this offset-aware deadline")
+    a=p.parse_args();out=a.out
+    end=None
+    if a.until:
+        dt=datetime.fromisoformat(a.until)
+        if dt.tzinfo is None:p.error("--until requires UTC offset")
+        end=dt.timestamp()
+    out.mkdir(parents=True,exist_ok=False)
     z=load(a.dataset);pool=load(a.run/"frozen_pool.npz")
     cfg=read(a.dataset.parent.parent/"config.json")
     args=SimpleNamespace(**cfg);args.strict_settle_only=True;args.push_distance=.09
@@ -83,7 +93,7 @@ def main():
         raise RuntimeError("test split mismatch")
     trials={}
     try:
-        for mode in ("random","reverse"):
+        for mode in dict.fromkeys(a.modes):
             r=read(a.run/mode/"eval_summary.json")["results"];q=load(a.run/mode/"eval_poses.npz")
             if len(r)!=len(ids) or not np.array_equal(q["eval_source_id"],ids) or not np.allclose(q["start_qpos"],pool["eval"],atol=1e-7,rtol=0):
                 raise RuntimeError("paired test manifest mismatch")
@@ -100,6 +110,8 @@ def main():
             if dp>.003 or dr>3:return dict(status="TRANSFER_DRIFT",grasp_success=None,transfer_position_m=dp,transfer_rotation_deg=dr)
             return compact(cpu.evaluate_grasp(state,folder/"grasp"),folder/"grasp",out)
         for j,i in enumerate(ids):
+            if end is not None and time.time()>=end-30:
+                print("RAL_DIRECT_FIRST_DEADLINE",j,len(ids),flush=True);break
             i=int(i);folder=out/"direct"/f"state_{i:04d}"
             try:
                 d=compact(cpu.evaluate_grasp(z["integration_state"][i],folder),folder,out)
@@ -140,6 +152,7 @@ def main():
                 task_success=sum(r["task_success"] is True for r in rows),task_unknown=sum(r["task_success"] is None for r in rows),
                 no_effective_manipulation=sum(r["terminal"]["status"]=="NO_EFFECTIVE_MANIPULATION" for r in rows)))
         summary=dict(protocol="direct_first_existing_policy_audit_v1",runs=summaries,
+            expected_states=len(ids),completed_states=len(direct),complete=len(direct)==len(ids),
             limitation="offline direct-first accounting of previously collected policy rollouts; terminal transfer is not continuous execution; no-contact no-motion cannot count as rescue")
         dump(out/"summary.json",summary);print("RAL_DIRECT_FIRST_SUMMARY",json.dumps(summary),flush=True)
     finally:cpu.close_renderer()
