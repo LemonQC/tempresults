@@ -6,8 +6,8 @@ Stage 1: independent random placements, physical settling and actual grasp
 Stage 2: perturb each successful training pose at initialization, settle,
          re-run exactly the same physical grasp evaluator, keep failed states.
 No PPO, goal-pose recovery, inverse trajectories or learned reward yet.
-The built-in provider is the existing V10 geometric candidate generator
-with physical SR5 execution, not GraspNet. Labels are evaluator-relative.
+GraspNet predicts Top-K 6DoF candidates from rendered RGB-D; physical SR5
+execution defines labels. Labels are evaluator-relative, not global.
 """
 import argparse
 from collections import Counter
@@ -18,12 +18,12 @@ import os
 import numpy as np
 import mujoco as mj
 from scipy.spatial.transform import Rotation
-from ral_reverse_bank import GoalAudit, pose_gap
+from ral_reverse_bank import pose_gap
+from ral_graspnet_physical import GraspNetProvider, GraspNetAudit, PROVIDER
 from ral_sr5_v10_local_grasp import SCENES
 from ral_sr5_v9_grasp_audit import serial
 
-PROVIDER="v10_geometry_physical_sr5"
-SCHEMA=1
+SCHEMA=2
 
 def write_json(path,data):
     path=Path(path)
@@ -46,10 +46,10 @@ def classify(r):
     return 0
 
 class Collector:
-    def __init__(self,scene,args,root,seed):
+    def __init__(self,scene,args,root,seed,provider):
         self.scene=scene;self.args=args;self.root=root;self.seed=seed
         self.root.mkdir(parents=True,exist_ok=True)
-        self.a=GoalAudit(scene,args)
+        self.a=GraspNetAudit(scene,args,provider)
         self.records=[];self.qpos=[];self.states=[]
         self.discovery_done=False;self.perturb_done=False
         self.ns=mj.mj_stateSize(self.a.m,self.a.spec)
@@ -190,12 +190,15 @@ class Collector:
                 row.update(label=label,status=r["status"],
                     grasp_candidates=r["available_candidates"],
                     grasp_attempts=r["executed"],
+                    graspnet_proposal_counts=r.get("proposal_counts",{}),
+                    graspnet_views=r.get("views",[]),
+                    candidate_scores=[t.get("score") for t in r["trials"]],
                     candidate_statuses=dict(Counter(t["status"] for t in r["trials"])),
                     grasp_summary=str(rel/"grasp"/"grasp_summary.json"))
                 if label==1:
                     w=next(t for t in r["trials"] if t["success"])
                     detail=read_json(w["trace_file"])
-                    row["success_witness"]=dict(yaw_index=w["yaw_index"],
+                    row["success_witness"]=dict(rank=w.get("rank"),score=w.get("score"),yaw_index=w["yaw_index"],
                         candidate_index=w["candidate_index"],kind=w["kind"],
                         final_lift_m=w["final_lift_m"],
                         proposal=detail["proposal"],
@@ -243,13 +246,26 @@ def main():
     p.add_argument("--perturb-per-positive",type=int,default=4)
     p.add_argument("--yaw-count",type=int,default=12)
     p.add_argument("--local-per-yaw",type=int,default=2)
-    p.add_argument("--grasp-budget",type=int,default=16)
+    p.add_argument("--grasp-budget",type=int,default=10)
+    p.add_argument("--graspnet-root",required=True)
+    p.add_argument("--graspnet-checkpoint",required=True)
+    p.add_argument("--graspnet-device",default="cuda:0")
+    p.add_argument("--graspnet-points",type=int,default=20000)
+    p.add_argument("--graspnet-collision-thresh",type=float,default=.01)
+    p.add_argument("--cameras",nargs="+",default=None,help="Named model cameras; auto-select external and wrist when available")
+    p.add_argument("--camera-width",type=int,default=640)
+    p.add_argument("--camera-height",type=int,default=480)
     p.add_argument("--servo-profile",choices=["retuned"],default="retuned")
     p.add_argument("--close-ramp-s",type=float,default=.6)
     p.add_argument("--settle-max-s",type=float,default=10.)
     p.add_argument("--settle-window-s",type=float,default=2.)
     a=p.parse_args()
     a.strict_settle_only=True;a.push_distance=.09
+    if not 1<=a.grasp_budget<=10 or a.graspnet_points<1024 or min(a.camera_width,a.camera_height)<128:
+        p.error('invalid GraspNet / RGB-D settings')
+    a.graspnet_root=str(Path(a.graspnet_root).expanduser().resolve())
+    a.graspnet_checkpoint=str(Path(a.graspnet_checkpoint).expanduser().resolve())
+    provider=GraspNetProvider(a)
     if min(a.drops,a.eval_drops,a.perturb_per_positive,a.yaw_count,a.grasp_budget)<1:
         p.error("positive sampling budget required")
     if a.seed<0 or not 0<=a.local_per_yaw<=12 or not .5<=a.settle_window_s<=5 or a.settle_max_s<a.settle_window_s+.1 or not 0<a.close_ramp_s<1:
@@ -259,7 +275,7 @@ def main():
     a.out.mkdir(parents=True,exist_ok=True)
     cfg={k:v for k,v in vars(a).items() if k not in ("stage","out")}
     cfg.update(provider=PROVIDER,schema=SCHEMA,mujoco_version=mj.__version__,
-               mujoco_path=mj.__file__)
+               mujoco_path=mj.__file__,graspnet=provider.identity)
     config_path=a.out/"config.json"
     if config_path.exists():
         if read_json(config_path)!=cfg:raise RuntimeError("collection configuration differs; use fresh output directory")
@@ -272,21 +288,24 @@ def main():
     errors=[]
     for i,scene in enumerate(map(Path,a.scenes)):
         try:
-            c=Collector(scene,a,a.out/scene.stem,a.seed+10007*i)
+            c=Collector(scene,a,a.out/scene.stem,a.seed+10007*i,provider)
             if c.file.exists() or c.metadata.exists():c.load()
             if a.stage in ("all","discover"):c.discover()
             elif not c.discovery_done:raise RuntimeError("discovery incomplete")
+            c.a.close_renderer()
             collectors.append(c)
         except Exception as exc:
             traceback.print_exc();errors.append(dict(scene=str(scene),status="ERROR",error=str(exc)))
     if a.stage in ("all","perturb"):
         for c in collectors:
-            try:c.perturb()
+            try:
+                c.perturb()
+                c.a.close_renderer()
             except Exception as exc:
                 traceback.print_exc();errors.append(dict(scene=str(c.scene),status="ERROR",error=str(exc)))
     for c in collectors:
         r=c.save();rows.append(r);print("RAL_DATA_SCENE",json.dumps(r),flush=True)
-    total=dict(protocol="ral_physical_positive_reverse_negative_v1",config=cfg,
+    total=dict(protocol="ral_graspnet_topk_positive_reverse_negative_v2",config=cfg,
         scenes=rows,errors=errors,
         positive_seeds=sum(r["positive_seeds"] for r in rows),
         reverse_negatives=sum(r["reverse_negatives"] for r in rows),
