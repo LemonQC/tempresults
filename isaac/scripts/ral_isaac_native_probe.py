@@ -19,6 +19,8 @@ p.add_argument("--ids",nargs="+",help="Explicit object IDs for an audit shard")
 p.add_argument("--num-envs",type=int,default=16)
 p.add_argument("--steps",type=int,default=240)
 p.add_argument("--spacing",type=float,default=2.5)
+p.add_argument("--drop-quat",nargs=4,type=float,default=[1.,0.,0.,0.],help="Initial object orientation wxyz; diagnostic alternate pose")
+p.add_argument("--settle-window",type=float,default=0.,help="Require every step in final N seconds below existing speed thresholds; 0 preserves original audit")
 p.add_argument("--robot-urdf",type=Path)
 p.add_argument("--robot-usd",type=Path)
 p.add_argument("--arm-joints",nargs=6,default=[f"joint{i}" for i in range(1,7)])
@@ -104,6 +106,11 @@ def asset_rows():
 
 def audit_assets():
     rows=asset_rows();sim=sim_new();stage=stage_utils.get_current_stage()
+    q=np.asarray(a.drop_quat,float)
+    if not np.isfinite(q).all() or np.linalg.norm(q)<1e-9:raise ValueError("Invalid drop quaternion")
+    q=tuple((q/np.linalg.norm(q)).tolist())
+    window=int(np.ceil(a.settle_window/DT))
+    if a.settle_window<0 or window>=a.steps:raise ValueError("Invalid settle window")
     objects=[];results={};positions=[]
     for i,row in enumerate(rows):
         oid=row["object_id"];env=f"/World/envs/env_{i}";path=env+"/Object";o=origin(i)
@@ -124,7 +131,7 @@ def audit_assets():
             # The same native UsdFileCfg and physics properties as GOMP; unlike
             # its training runner this gate does not use SE(3)-DiF or grasp cache.
             obj=RigidObject(RigidObjectCfg(prim_path=path,spawn=spawn,
-                     init_state=RigidObjectCfg.InitialStateCfg(pos=(0.,0.,.35))))
+                     init_state=RigidObjectCfg.InitialStateCfg(pos=(0.,0.,.35),rot=q)))
             desc=describe_prim(stage,path);rec.update(desc)
             size=np.asarray(desc["dimensions_m"])
             if not np.isfinite(size).all() or min(size)<=1e-5 or max(size)>1.:raise RuntimeError("Invalid object bounds")
@@ -155,10 +162,14 @@ def audit_assets():
         obj.reset();obj.write_data_to_sim()
         first.append(pose[0].detach().cpu().numpy())
     start=time.time()
+    samples={rec["object_id"]:[] for _,rec in objects}
     for j in range(a.steps):
         if not app.is_running():raise RuntimeError("Isaac application closed")
         sim.step(render=not a.headless)
-        for obj,_ in objects:obj.update(DT)
+        for obj,rec in objects:
+            obj.update(DT)
+            if window and j>=a.steps-window:
+                samples[rec["object_id"]].append((obj.data.root_pose_w[0].detach().cpu().numpy().copy(),obj.data.root_vel_w[0].detach().cpu().numpy().copy()))
         if j%80==79:status("RAL_ISAAC_PHYSICS_STEP",step=j+1,total=a.steps)
     for (obj,rec),initial in zip(objects,first):
         pose=obj.data.root_pose_w[0].detach().cpu().numpy()
@@ -171,12 +182,29 @@ def audit_assets():
         # Use displacement/workspace and velocity gates for dynamic check.
         xy=float(np.linalg.norm(pose[:2]-initial[:2]))
         ok=.025<dz<.8 and xy<.55 and lin<.03 and ang<.2
+        seq=samples[rec["object_id"]]
+        if window:
+            pp=np.stack([x[0] for x in seq]);vv=np.stack([x[1] for x in seq])
+            if not np.isfinite(pp).all() or not np.isfinite(vv).all():
+                rec.update(status="PHYSICS_FAILED",error="Nonfinite state during final stability window")
+                continue
+            l=np.linalg.norm(vv[:,:3],axis=1);w=np.linalg.norm(vv[:,3:],axis=1)
+            pos_drift=float(np.linalg.norm(pp[:,:3]-pp[0,:3],axis=1).max())
+            quats=pp[:,3:7]/np.linalg.norm(pp[:,3:7],axis=1,keepdims=True)
+            rot_drift=float(np.degrees(2*np.arccos(np.clip(np.abs(quats@quats[0]),0,1))).max())
+            win_ok=bool((l<.03).all() and (w<.2).all() and pos_drift<.003 and rot_drift<3.)
+            rec["stability_window"]=dict(seconds=window*DT,samples=len(seq),
+                max_linear_speed=float(l.max()),max_angular_speed=float(w.max()),
+                rms_angular_speed=float(np.sqrt(np.mean(w*w))),position_drift_m=pos_drift,
+                rotation_drift_deg=rot_drift,passed=win_ok)
+            ok=ok and win_ok
+        rec["drop_quat_wxyz"]=list(q)
         rec.update(status="PHYSICS_PASS" if ok else "PHYSICS_NOT_SETTLED_OR_FALL",
                    initial_pose=initial.tolist(),final_pose=pose.tolist(),final_velocity=vel.tolist(),
                    drop_m=dz,xy_displacement_m=xy,linear_speed=lin,angular_speed=ang)
         status("RAL_ISAAC_ASSET",**rec)
     values=list(results.values())
-    report=dict(mode=a.mode,expected=len(rows),passed=sum(r["status"]=="PHYSICS_PASS" for r in values),
+    report=dict(mode=a.mode,drop_quat_wxyz=list(q),settle_window_s=a.settle_window,expected=len(rows),passed=sum(r["status"]=="PHYSICS_PASS" for r in values),
                 failed=sum(r["status"]!="PHYSICS_PASS" for r in values),elapsed_s=time.time()-start,objects=values,
                 note="Drop/settle GPU audit only; not graspability or training success. One distinct RigidObject view per audit scene.")
     write(a.out/"asset_audit.json",values);write(a.out/"summary.json",report)
