@@ -22,7 +22,7 @@ def collect_and_grasp(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,pre,l
         corners=quat_apply(pre[i,3:7].expand(8,-1),local)+pre[i,:3]
         bmin=corners.amin(0).cpu().numpy()-.025;bmax=corners.amax(0).cpu().numpy()+.025
         targets=[];scenes=[];ref=None
-        for name in ("external","wrist"):
+        for name in (a.reference_camera,"external" if a.reference_camera=="wrist" else "wrist"):
             cam=cameras[env,name];cam.update(dt,force_recompute=True);d=cam.data
             rgb=d.output["rgb"][0].cpu().numpy()
             depth=d.output["distance_to_image_plane"][0].cpu().numpy().squeeze()
@@ -53,7 +53,7 @@ def collect_and_grasp(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,pre,l
             rec=dict(env=env,camera=name,points=len(pc),alignment=alignment,target_ids=ids,intrinsics=K.tolist(),position=pos.tolist(),rotation_ros=R.tolist(),label_count=len(labels))
             views.append(rec)
             write(a.out/"observation.json",dict(views=views))
-            np.savez_compressed(rgbd/f"env_{env:06d}_{name}.npz",rgb=rgb,depth_m=depth,segmentation=seg,target_mask=mask,intrinsics=K,camera_position_world=pos,camera_to_world_R=R)
+            if a.keep_rgbd: np.savez_compressed(rgbd/f"env_{env:06d}_{name}.npz",rgb=rgb,depth_m=depth,segmentation=seg,target_mask=mask,intrinsics=K,camera_position_world=pos,camera_to_world_R=R)
             if env==0:
                 try:
                     from PIL import Image
@@ -78,7 +78,7 @@ def collect_and_grasp(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,pre,l
     for k in ("PYTHONPATH","PYTHONHOME","LD_LIBRARY_PATH","LD_PRELOAD"):env.pop(k,None)
     env["PATH"]=str(a.graspnet_python.resolve().parent)+":"+env.get("PATH","")
     out=a.out/"graspnet_candidates.json"
-    cmd=[str(a.graspnet_python.absolute()),str(worker),"--input",str(folder.resolve()),"--output",str(out.resolve()),"--graspnet-root",str(a.graspnet_root.resolve()),"--graspnet-checkpoint",str(a.graspnet_checkpoint.resolve()),"--graspnet-device",a.device]
+    cmd=[str(a.graspnet_python.absolute()),str(worker),"--input",str(folder.resolve()),"--output",str(out.resolve()),"--graspnet-root",str(a.graspnet_root.resolve()),"--graspnet-checkpoint",str(a.graspnet_checkpoint.resolve()),"--graspnet-device",a.device,"--grasp-budget",str(a.grasp_budget)]
     with (a.out/"graspnet_worker.log").open("w") as log:
         rc=subprocess.run(cmd,env=env,stdout=log,stderr=subprocess.STDOUT,timeout=900).returncode
     if rc or not out.exists():raise RuntimeError("GraspNet worker failed; inspect graspnet_worker.log")
@@ -93,19 +93,30 @@ def collect_and_grasp(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,pre,l
         candidates=entry.get("candidates",[])
         if env_id not in refs:continue
         origin,Rcam=refs[env_id]
-        for rank,g in enumerate(candidates[a.rank_offset:],a.rank_offset):
+        options=[]
+        for rank,g in enumerate(candidates):
             g=np.asarray(g);G=Rcam@g[4:13].reshape(3,3);d=G[:,0]
             R=G[:,[1,2,0]]@np.diag([-1.,-1.,1.])
             trans=origin+Rcam@g[13:16]
             tcp=trans+(g[3]-.0165)*d
             if not np.isfinite(tcp).all() or abs(np.linalg.det(R)-1)>.01:continue
-            # Conservative diagnostic feasibility: approach downward, finger
-            # plane clear of tabletop. No assertion that rejected grasps are impossible.
-            tip=tcp+.0165*d
-            if d[2]>-.25 or tip[2]<.012 or tcp[2]>.28:continue
-            gp[i]=torch.tensor(tcp,device=device);gq[i]=quat_from_matrix(torch.tensor(R,dtype=torch.float32,device=device))
-            approach[i]=torch.tensor(d,device=device);active[i]=True
-            selected[env_id]=dict(rank=rank+1,score=float(g[0]),width_m=float(g[1]),tcp=tcp.tolist(),rotation=R.tolist(),approach=d.tolist());break
+            # Actual SR5 finger collision boxes, open jaw +/- .04.
+            # TCP local z spans -.0385 .. +.0165 at finger geometry.
+            finger=np.array([[x,y,z] for x in (-.052,.052) for y in (-.012,.012) for z in (-.0385,.0165)])
+            clearance=float((finger@R.T+tcp)[:,2].min())
+            if d[2]>-a.min_down or clearance<.004 or tcp[2]>.28:continue
+            # Jaw symmetry: choose the equivalent rotation closer to home.
+            nowR=matrix_from_quat(q[i]).cpu().numpy()
+            Ralt=R@np.diag([-1.,-1.,1.])
+            if np.trace(nowR.T@Ralt)>np.trace(nowR.T@R):R=Ralt
+            priority=float(-d[2] if a.candidate_policy=="vertical" else g[0])
+            options.append((priority,rank,g,tcp,R,d,clearance))
+        options.sort(key=lambda x:(x[0],float(x[2][0])),reverse=True)
+        if a.rank_offset>=len(options):continue
+        _,rank,g,tcp,R,d,clearance=options[a.rank_offset]
+        gp[i]=torch.tensor(tcp,device=device);gq[i]=quat_from_matrix(torch.tensor(R,dtype=torch.float32,device=device))
+        approach[i]=torch.tensor(d,device=device);active[i]=True
+        selected[env_id]=dict(rank=rank+1,eligible_count=len(options),eligible_offset=a.rank_offset,score=float(g[0]),width_m=float(g[1]),tcp=tcp.tolist(),rotation=R.tolist(),approach=d.tolist(),finger_clearance_m=clearance)
     write(a.out/"selected_grasps.json",selected)
     failed=~active.clone();initial=pre.clone()
     targets=robot.data.joint_pos[:,ctl.arm_ids].clone()
@@ -158,14 +169,19 @@ def collect_and_grasp(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,pre,l
         # Reject gross displacement during approach to avoid counting an accidental push.
         moved=(obj.data.root_pose_w[order,:3]-initial[:,:3]).norm(dim=-1)
         failed|=moved>.025
-        ctl.command_jaws(torch.where(failed[:,None],torch.full((n,2),.04,device=device),torch.zeros((n,2),device=device)))
-        for _ in range(100):step()
-        f=forces();write(a.out/"close_contacts.json",dict(forces_n=f.cpu().tolist(),failed=failed.cpu().tolist()))
+        close_trace=[]
+        for k in range(160):
+            opening=.04*max(0.,1.-(k+1)/80.)
+            ctl.command_jaws(torch.where(failed[:,None],torch.full((n,2),.04,device=device),torch.full((n,2),opening,device=device)))
+            step()
+            if k%20==19:
+                f=forces();close_trace.append(dict(step=k+1,forces_n=f.cpu().tolist(),jaw_pos=robot.data.joint_pos[:,ctl.jaw_ids].cpu().tolist(),object_pose=obj.data.root_pose_w[order].cpu().tolist()))
+        f=forces();write(a.out/"close_contacts.json",dict(forces_n=f.cpu().tolist(),failed=failed.cpu().tolist(),approach_displacement_m=moved.cpu().tolist(),trace=close_trace,jaw_effort=a.jaw_effort))
         failed|=~(f>.1).all(1)
         lift=gp.clone();lift[:,2]+=.10
         phase("lift",lift,gq,100)
         hold_run=torch.zeros(n,dtype=torch.long,device=device);max_run=hold_run.clone()
-        rel0=None
+        rel0=None;hold_trace=[]
         for k in range(100):
             step()
             now,rot,_=ctl.tcp_pose();pose=obj.data.root_pose_w[order]
@@ -175,6 +191,8 @@ def collect_and_grasp(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,pre,l
             f=forces();ok=(dz>=.06)&(drift<.012)&(f>.1).all(1)&~failed
             hold_run=torch.where(ok,hold_run+1,torch.zeros_like(hold_run))
             max_run=torch.maximum(max_run,hold_run)
+            if k%10==9:hold_trace.append(dict(step=k+1,lift_m=dz.cpu().tolist(),relative_drift_m=drift.cpu().tolist(),forces_n=f.cpu().tolist(),jaw_pos=robot.data.joint_pos[:,ctl.jaw_ids].cpu().tolist()))
+        write(a.out/"hold_contacts.json",dict(samples=hold_trace))
     else:
         hold_run=torch.zeros(n,dtype=torch.long,device=device);max_run=hold_run.clone()
     final=obj.data.root_pose_w[order].clone()
@@ -184,7 +202,7 @@ def collect_and_grasp(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,pre,l
         e=int(ri[i]);records.append(dict(env=e,object_id=row["object_id"],before=initial[i].cpu().tolist(),after=final[i].cpu().tolist(),candidate=selected.get(e),lift_m=float(final[i,2]-initial[i,2]),hold_steps=int(hold_run[i]),max_hold_steps=int(max_run[i]),physical_success=bool(success[i]),status="PHYSICAL_GRASP_PILOT_PASS" if bool(success[i]) else "UNKNOWN_OR_FAILED" if bool(active[i]) else "NO_ELIGIBLE_CANDIDATE"))
     # Keep this diagnostic separate from formal bank. Collision audit and
     # repeatability still required before these states become training positives.
-    report=dict(status="GRASP_PILOT_PASS" if bool(success.any()) else "GRASP_PILOT_REVIEW",worlds=n,observation_ready=sum(eligible.values()),attempted=int(active.sum()),physical_success=int(success.sum()),formal_ready=False,records=records,provider=result["provider"],note="One selected candidate per environment; no negative labels; no full arm/table collision audit yet.")
+    report=dict(status="GRASP_PILOT_PASS" if bool(success.any()) else "GRASP_PILOT_REVIEW",worlds=n,observation_ready=sum(eligible.values()),attempted=int(active.sum()),physical_success=int(success.sum()),formal_ready=False,records=records,provider=result["provider"],seed=a.seed,drop_mode=a.drop_mode,jaw_effort=a.jaw_effort,note="One selected candidate per environment; no negative labels; no full arm/table collision audit yet.")
     write(a.out/"summary.json",report)
     print("RAL_M3_COMPLETE",json.dumps({k:report[k] for k in ("status","worlds","attempted","physical_success")}),flush=True)
     return 0 if bool(success.any()) else 2
