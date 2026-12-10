@@ -330,13 +330,14 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
                 online=a.online,online_perturb=a.online_perturb if a.online else None,horizon=a.horizon if a.online else None,substeps=a.substeps if a.online else None,min_positive=a.min_positive if a.online else None,hard_separation_deg=a.hard_separation_deg if a.online else None,easy_screen_count=a.easy_screen_count if a.online else None,easy_recheck_every=a.easy_recheck_every if a.online else None,drop_protocol="six_support_directions_plus_so3_v2",visual_points=a.visual_points if a.online else None,policy_lr=a.policy_lr if a.online else None,
                 grasp_controller=a.grasp_controller,grasp_control_stride=a.grasp_control_stride,collection_reset=a.collection_reset,
                 grasp_controller_revision="fast_live_endpoint_v3" if a.grasp_controller=="fast" else "legacy_v1",
+                seed_first=a.seed_first,seed_search_rounds=a.seed_search_rounds if a.seed_first else None,
                 keep_rgbd=a.keep_rgbd,checkpoint=str(a.graspnet_checkpoint.resolve()),
                 label_definition="positive=physical lift+bilateral hold; hard=bounded eligible candidates tried with physical failure only; unknown separate",
                 coordinate="local environment XYZ, WXYZ quaternion",formal_ready=False)
     cf=a.out/"collection_config.json"
     if cf.exists():
         if not a.resume:raise RuntimeError("Existing dataset; use --resume or a fresh --out")
-        old=read(cf);old.setdefault("grasp_controller","legacy");old.setdefault("grasp_control_stride",2);old.setdefault("collection_reset",False);old.setdefault("grasp_controller_revision","fast_latched_endpoint_v2" if old["grasp_controller"]=="fast" else "legacy_v1")
+        old=read(cf);old.setdefault("grasp_controller","legacy");old.setdefault("grasp_control_stride",2);old.setdefault("collection_reset",False);old.setdefault("grasp_controller_revision","fast_latched_endpoint_v2" if old["grasp_controller"]=="fast" else "legacy_v1");old.setdefault("seed_first",False);old.setdefault("seed_search_rounds",None)
         if old!=config:raise RuntimeError("Cannot resume with changed collection configuration")
     else:write(cf,config)
     # Per-round atomic commits; incomplete rounds are never counted.
@@ -365,6 +366,8 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
                     random_drop_attempts=sum(read(f).get("random_requested",n) for f in done_dir.glob("round_*.json")),stable_random_states=sum(r["source"]=="random_drop" for r in records),
                     states=len(records),positive=len(pos),hard=len(hard),unknown=len(other),
                     transitions=len(transitions),paired_hard=sum(r["source"]=="physical_reverse" for r in hard),
+                    random_reset_paired_hard=sum(tr["kind"]=="random_pose_reset" and tr.get("child_label")=="HARD_BOUNDED" for tr in transitions),
+                    stable_seed_states=sum(r["source"]=="seed_pose" for r in records),seed_search_attempts=sum(read(f).get("seed_requested",0) for f in done_dir.glob("round_*.json")),
                     object_counts=counts,pose_bin_note="approximate 2cm XYZ and quaternion-component bins; not symmetry-aware",
                     formal_ready=False,physics_world_steps_this_process=stats["physics_steps"],candidate_attempts_this_process=stats["candidate_attempts"])
         write(a.out/"summary.json",report)
@@ -623,6 +626,100 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
         write(folder/"random_pose_reset.json",dict(physical_transition=False,requested=cpu(requested),accepted=cpu(accepted),
               parent_pose=cpu(snap["pose"]),reset_pose=cpu(initial),settled_pose=cpu(after),settling=report))
         return accepted,shift,rot,report
+    def seed_placement(r,requested):
+        # Box geometry prior only: place a long axis vertically and align the
+        # narrower horizontal span with the home closing direction (world Y).
+        # Both signed faces and additional yaw offsets are searched. Neither
+        # the bounding box nor the proposed pose supplies a positive label.
+        from ral_isaac_sr5_control import quat_mul
+        h=math.sqrt(.5)
+        base=t([[1,0,0,0],[0,1,0,0],[h,h,0,0],[h,-h,0,0],[h,0,h,0],[h,0,-h,0]])
+        counts={};indices=[]
+        for row in rows:
+            oid=row["object_id"];indices.append(counts.get(oid,0));counts[oid]=counts.get(oid,0)+1
+        qs=[];face_info=[]
+        for i,row in enumerate(rows):
+            vv=quat_apply(base[:,None,:].expand(-1,8,-1),corners[i][None].expand(6,-1,-1))
+            dims=cpu(vv.amax(1)-vv.amin(1))
+            # Prefer width-compatible support orientations, then taller ones.
+            order_faces=sorted(range(6),key=lambda k:(min(dims[k][:2])>.076,-dims[k][2],min(dims[k][:2]),k))
+            ix=indices[i]+r*counts[row["object_id"]];face=order_faces[ix%6]
+            turn=(math.pi/2 if dims[face][0]<dims[face][1] else 0.)
+            turn+=[0.,math.pi/12,-math.pi/12,math.pi/2][(ix//6)%4]
+            yaw=t([math.cos(turn/2),0.,0.,math.sin(turn/2)])
+            qs.append(quat_mul(yaw,base[face]))
+            face_info.append(dict(env=envs[i],object_id=row["object_id"],face=face,yaw_rad=turn,approx_dimensions_m=dims[face],requested=bool(requested[i])))
+        q=torch.stack(qs);p=o.clone();p[:,0]+=.56
+        v=quat_apply(q[:,None].expand(-1,8,-1),corners)
+        p[:,2]=.008-v[:,:,2].amin(1)
+        initial=torch.cat((p,q),1)
+        reset(initial,settle=0);valid,report=wait_settled(requested)
+        return valid,report,face_info,initial
+    def seed_first_collect():
+        # Separate bounded search and child generation. An accepted seed is
+        # persisted once; subsequent rounds branch from its local pose without
+        # repeating the same successful grasp. All child labels are new tests.
+        seeds={};ids=sorted({row["object_id"] for row in rows})
+        round_index=0
+        def commit_seed_round(index,states,transitions,start,**extra):
+            record=dict(round=index,states=states,transitions=transitions,online_update=None,random_requested=0,
+                        wall_seconds=time.time()-start,stable_random=0,**extra)
+            write(done_dir/f"round_{index:07d}.json",record)
+        for r in range(a.seed_search_rounds):
+            requested=torch.tensor([row["object_id"] not in seeds for row in rows],dtype=torch.bool,device=device)
+            if not bool(requested.any()):break
+            start=time.time();folder=a.out/"batches"/f"seed_{r:03d}";folder.mkdir(parents=True,exist_ok=True)
+            progress_context.update(round=round_index,batch=folder.name)
+            progress("seed_search",remaining_objects=[x for x in ids if x not in seeds])
+            if case.enabled and r<a.case_rounds:case.start(folder.name,torch.where(requested)[0].cpu().tolist())
+            valid,settle,faces,initial=seed_placement(r,requested)
+            write(folder/"seed_placement.json",dict(geometry_prior_only=True,faces=faces,release_pose_local=cpu(torch.cat((initial[:,:3]-o,initial[:,3:]),1))))
+            states,_=evaluate(folder,valid,"seed_pose",[None]*n,a.seed+r*1000,settle)
+            case.close(states)
+            for b in states:
+                if b["label"]=="POSITIVE":
+                    seeds.setdefault(b["object_id"],[]).append(b)
+            commit_seed_round(round_index,states,[],start,seed_requested=int(requested.sum()),stage="seed_search")
+            round_index+=1
+            write(a.out/"seed_bank.json",dict(seeds=seeds,verified_objects=sorted(seeds),unverified_objects=[x for x in ids if x not in seeds]))
+            print("RAL_SEED_PROGRESS",json.dumps(dict(verified=sorted(seeds),unverified=[x for x in ids if x not in seeds])),flush=True)
+        if not seeds:
+            report=aggregate();report.update(status="NO_VERIFIED_SEED",verified_seed_objects=[],unverified_seed_objects=ids)
+            write(a.out/"summary.json",report)
+            return 0
+        for r in range(a.rounds):
+            start=time.time();rng=np.random.default_rng(a.seed+1000003+10007*r)
+            folder=a.out/"batches"/f"seed_child_{r:07d}";folder.mkdir(parents=True,exist_ok=True)
+            progress_context.update(round=round_index,batch=folder.name)
+            snap=snapshot();parents=[];selected=[]
+            for i,row in enumerate(rows):
+                bank=seeds.get(row["object_id"],[])
+                if not bank:
+                    parents.append(None);selected.append(None);continue
+                b=bank[(r+i)%len(bank)]
+                pose=t(b["pose_local"]);pose[:3]+=o[i]
+                snap["pose"][i]=pose;snap["joints"][i]=t(b["joint_pos"])
+                parents.append(b["state_id"]);selected.append(b)
+            if case.enabled and r<a.case_rounds:case.start(folder.name,[i for i,b in enumerate(selected) if b])
+            progress("sample_from_verified_seed",parents=sum(b is not None for b in selected))
+            ok,shift,rot,settle=random_perturb(snap,parents,folder,rng)
+            states,_=evaluate(folder,ok,"random_pose_reset",parents,a.seed+1000003+r*1000,settle)
+            case.close(states)
+            trace=read(folder/"random_pose_reset.json");by={b["env"]:b for b in states};transitions=[]
+            for i,b in enumerate(selected):
+                if b is None:continue
+                child=by.get(envs[i]);release=np.array(trace["reset_pose"][i],dtype=float);release[:3]-=o[i].cpu().numpy()
+                transitions.append(dict(parent_state_id=b["state_id"],child_state_id=child["state_id"] if child else None,
+                    object_id=b["object_id"],env=envs[i],seed_source_env=b["env"],accepted=bool(ok[i]),shift_m=float(shift[i]),
+                    rotation_rad=float(rot[i]),child_label=child["label"] if child else None,kind="random_pose_reset",physical_transition=False,
+                    trace=str((folder/"random_pose_reset.json").relative_to(a.out)),trace_env_index=i,release_pose_local=release.tolist()))
+            commit_seed_round(round_index,states,transitions,start,perturb_requested=sum(p is not None for p in parents),stage="seed_child")
+            round_index+=1
+            report=aggregate()
+            progress("seed_child_complete",positive=sum(b["label"]=="POSITIVE" for b in states),hard=sum(b["label"]=="HARD_BOUNDED" for b in states))
+        report=aggregate();report.update(status="COLLECTION_COMPLETE",verified_seed_objects=sorted(seeds),unverified_seed_objects=[x for x in ids if x not in seeds])
+        write(a.out/"summary.json",report)
+        return 0
     online=None;history=[]
     if a.online:
         from types import SimpleNamespace
@@ -646,6 +743,7 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
         else:online.screen={}
         print("RAL_ONLINE_SHARED_LOAD",dict(local_last_round=last_round,visit_start=a.online_init_round,incoming=str(a.online_init) if a.online_init else None,updates=online.updates,ppo_samples=online.samples,visual_samples=online.visual.samples),flush=True)
     try:
+        if a.seed_first:return seed_first_collect()
         if a.regression_file:
             source=read(a.regression_file)
             rec=next((b for b in source["records"] if b["env"]==0 and b["physical_success"]),None)
