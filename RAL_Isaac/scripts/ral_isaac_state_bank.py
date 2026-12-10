@@ -166,6 +166,7 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
         for name,items in (("positive_bank",pos),("hard_state_bank",hard),("unknown_bank",other),("transition_bank",transitions)):
             write(a.out/(name+".json"),dict(protocol="ral_state_bank_v1",formal_ready=False,records=items))
         report=dict(status="COLLECTING",rounds_completed=len(list(done_dir.glob("round_*.json"))),
+                    random_drop_attempts=n*len(list(done_dir.glob("round_*.json"))),stable_random_states=sum(r["source"]=="random_drop" for r in records),
                     states=len(records),positive=len(pos),hard=len(hard),unknown=len(other),
                     transitions=len(transitions),paired_hard=sum(r["source"]=="physical_reverse" for r in hard),
                     object_counts=counts,pose_bin_note="approximate 2cm XYZ and quaternion-component bins; not symmetry-aware",
@@ -317,7 +318,7 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
         states=[]
         for i,e in enumerate(envs):
             if not bool(valid[i]):continue
-            sid=f"{folder.name}_env_{e:06d}"
+            sid=f"{rows[i]['object_id']}:{a.out.name}:{a.seed}:{folder.name}:env_{e:06d}"
             physical_fail={"APPROACH_DISPLACED","NO_BILATERAL_CONTACT","LIFT_OR_HOLD_FAILED"}
             if wins[i] is not None:label="POSITIVE"
             elif len(trials[i])>=a.min_hard_attempts and len(trials[i])==len(options[i]) and all(b["status"] in physical_fail for b in trials[i]):label="HARD_BOUNDED"
