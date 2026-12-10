@@ -527,6 +527,37 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
         else:online.screen={}
         print("RAL_ONLINE_SHARED_LOAD",dict(local_last_round=last_round,visit_start=a.online_init_round,incoming=str(a.online_init) if a.online_init else None,updates=online.updates,ppo_samples=online.samples,visual_samples=online.visual.samples),flush=True)
     try:
+        if a.replay_spec:
+            spec=read(a.replay_spec)
+            if spec.get("protocol")!="ral_collection_pair_v1" or n!=1:raise ValueError("Invalid single-object pair spec")
+            if spec["manifest_sha256"]!=manifest_hash or spec["contract_sha256"]!=contract_hash:raise ValueError("Replay manifest or robot contract changed")
+            parent,child=spec["parent"],spec["child"]
+            if any(b["object_id"]!=rows[0]["object_id"] or b["asset_sha256"]!=rows[0]["source_sha256"] for b in (parent,child)):
+                raise ValueError("Replay object identity mismatch")
+            replayed=[]
+            for name,record,initial in (("A_positive",parent,parent["pose_local"]),("D_changed",child,spec["release_pose_local"])):
+                folder=a.out/"batches"/name;folder.mkdir(parents=True,exist_ok=True)
+                case.start(name,[0])
+                case.mark("replay stable positive" if name=="A_positive" else "random orientation release")
+                pose=t(initial).reshape(1,7);pose[:,:3]+=o
+                reset(pose,t(record["joint_pos"]).reshape(1,-1),settle=80)
+                ready,settle=wait_settled(allmask)
+                now=local_pose();expected=t(record["pose_local"]).reshape(1,7)
+                dp=(now[:,:3]-expected[:,:3]).norm(dim=1)
+                dr=orientation_error(now[:,3:7],expected[:,3:7]).norm(dim=1)
+                matched=ready&(dp<=.003)&(dr<=math.radians(3))
+                write(folder/"replay_pose_check.json",dict(original_state_id=record["state_id"],expected_pose_local=record["pose_local"],
+                    actual_pose_local=cpu(now),position_error_m=cpu(dp),rotation_error_rad=cpu(dr),matched=cpu(matched)))
+                # No inference or grasp when the replay misses the recorded state.
+                states,_=evaluate(folder,matched,"pair_replay",[record["state_id"]],int(record.get("graspnet_seed",spec["seed"])),settle)
+                case.close(states)
+                replayed.append(dict(phase=name,original_label=record["label"],replayed_label=states[0]["label"] if states else "REPLAY_MISMATCH",
+                    state_id=record["state_id"],matched_pose=bool(matched[0]),trials=states[0]["trials"] if states else []))
+            ok=all(b["matched_pose"] and b["original_label"]==b["replayed_label"] for b in replayed)
+            write(a.out/"pair_result.json",dict(protocol="ral_collection_pair_replay_v1",status="PAIR_REPRODUCED" if ok else "PAIR_NOT_REPRODUCED",
+                object_id=parent["object_id"],phases=replayed,training=False))
+            print("RAL_PAIR_REPLAY",json.dumps(dict(reproduced=ok,labels=[b["replayed_label"] for b in replayed])),flush=True)
+            return 0
         for r in range(a.rounds):
             commit=done_dir/f"round_{r:07d}.json"
             if commit.exists():continue
