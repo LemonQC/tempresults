@@ -200,6 +200,81 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
         result=done&~bad&((pp-gp).norm(dim=1)<.012)&(orientation_error(gq,qq).norm(dim=1)<.10)
         diag=dict(phase=name,steps=k+1,success=cpu(result),peak_error_m=cpu(peak),min_finger_z_m=cpu(min_z),peak_sampled_target_contact_n=cpu(peak_contact))
         return result,diag
+    def fast_grasp_phase(name,gp,gq,active,waypoints=80,trace=None):
+        """Sparse closed-loop path; every physical tick still checks clearance.
+
+        No state writes, no force application, same endpoint tolerance as
+        legacy. Stall/timeouts remain tracking failures, never hard labels.
+        """
+        nonlocal targets
+        case.mark(name)
+        stride=a.grasp_control_stride
+        budget={"pregrasp":640,"approach":320,"lift":320}[name]
+        p,q,_=ctl.tcp_pose()
+        # Intermediate spacing is ~15 mm / 0.10 rad, capped to the old
+        # waypoint count. Advancing still requires actual tracking.
+        length=(gp-p).norm(dim=1)
+        angle=orientation_error(gq,q).norm(dim=1)
+        count=torch.maximum(torch.ceil(length/.015),torch.ceil(angle/.10)).long().clamp(2,waypoints-1)
+        idx=torch.ones(n,dtype=torch.long,device=device)
+        age=torch.zeros_like(idx);stalled=torch.zeros_like(idx)
+        bad=~active.clone();done=torch.zeros_like(bad)
+        best=torch.full((n,),float("inf"),device=device)
+        peak=torch.zeros(n,device=device);min_z=torch.full_like(peak,1e3)
+        start=time.monotonic()
+        progress(name,active=int(active.sum()),controller="fast",stride=stride,budget=budget)
+        if not bool(active.any()):
+            return active,dict(phase=name,steps=0,success=cpu(active),controller="fast",peak_error_m=cpu(peak),min_finger_z_m=cpu(clearance(p,q)),peak_sampled_target_contact_n=cpu(peak),wall_seconds=0.)
+        q1=torch.where((q*gq).sum(1,keepdim=True)<0,-gq,gq)
+        for k in range(budget):
+            now,rot,off=ctl.tcp_pose();z=clearance(now,rot)
+            min_z=torch.minimum(min_z,torch.nan_to_num(z,nan=-1e3))
+            bad|=(~torch.isfinite(now).all(1)|~torch.isfinite(rot).all(1)|(z<-.003))&~done
+            if k%stride==0:
+                f=(idx.float()/count.float())[:,None]
+                goal=p+f*(gp-p);qr=q+f*(q1-q);qr=qr/qr.norm(dim=1,keepdim=True).clamp_min(1e-8)
+                ep=goal-now;er=orientation_error(qr,rot);pe=ep.norm(dim=1);ae=er.norm(dim=1)
+                peak=torch.maximum(peak,torch.nan_to_num(pe,nan=1e3))
+                err=pe+.10*ae
+                improved=err<best-.0003
+                best=torch.minimum(best,err)
+                stalled=torch.where(improved,torch.zeros_like(stalled),stalled+stride)
+                bad|=((stalled>=80)|(age>=120)|(pe>.10)|~torch.isfinite(err))&~done
+                reached=(pe<.006)&(ae<.05)&~bad&~done
+                done|=reached&(idx>=count)
+                advance=reached&(idx<count)
+                idx+=advance.long()
+                age=torch.where(advance,torch.zeros_like(age),age+stride)
+                best=torch.where(advance,torch.full_like(best,float("inf")),best)
+                stalled=torch.where(advance,torch.zeros_like(stalled),stalled)
+                f=(idx.float()/count.float())[:,None]
+                goal=p+f*(gp-p);qr=q+f*(q1-q);qr=qr/qr.norm(dim=1,keepdim=True).clamp_min(1e-8)
+                ep=goal-now;er=orientation_error(qr,rot)
+                j=ctl.jacobian(off);jt=j.transpose(1,2)
+                sol,info=torch.linalg.solve_ex(j@jt+.05**2*ctl.eye,torch.cat((ep*.35,er*.25),1).unsqueeze(-1))
+                dq=(jt@sol).squeeze(-1)
+                bad|=((info!=0)|~torch.isfinite(dq).all(1))&~done
+                cur=robot.data.joint_pos[:,ctl.arm_ids]
+                prop=targets+torch.nan_to_num(dq,nan=0.,posinf=0.,neginf=0.).clamp(-.008*stride,.008*stride)
+                prop=torch.maximum(torch.minimum(prop,cur+.08),cur-.08)
+                prop=torch.maximum(torch.minimum(prop,lim[...,1]),lim[...,0])
+                targets=torch.where(bad[:,None],cur,torch.where(done[:,None],targets,prop))
+                robot.set_joint_position_target(targets,joint_ids=ctl.arm_ids)
+                if bool((bad|done).all()):break
+            # Hold immediately when clearance becomes invalid between IK updates.
+            cur=robot.data.joint_pos[:,ctl.arm_ids]
+            targets=torch.where(bad[:,None],cur,targets)
+            robot.set_joint_position_target(targets,joint_ids=ctl.arm_ids)
+            physics()
+        pp,qq,_=ctl.tcp_pose()
+        result=done&~bad&((pp-gp).norm(dim=1)<.012)&(orientation_error(gq,qq).norm(dim=1)<.10)&(clearance(pp,qq)>=-.003)
+        diag=dict(phase=name,steps=k+1,success=cpu(result),controller="fast",peak_error_m=cpu(peak),min_finger_z_m=cpu(min_z),
+                  peak_sampled_target_contact_n=cpu(torch.zeros_like(peak)),wall_seconds=round(time.monotonic()-start,3),
+                  waypoint_count=cpu(count),last_waypoint=cpu(idx),stalled_steps=cpu(stalled))
+        return result,diag
+    def grasp_phase(name,gp,gq,active,waypoints):
+        if a.grasp_controller=="fast":return fast_grasp_phase(name,gp,gq,active,waypoints)
+        return phase(name,gp,gq,active,waypoints)
     def forces(mask=None):
         out=[]
         use=[True]*n if mask is None else mask.cpu().tolist()
@@ -236,13 +311,15 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
                 settle_window_s=a.settle_window_s,settle_timeout_s=a.settle_timeout_s,settle_linear_mps=a.settle_linear_mps,
                 settle_angular_radps=a.settle_angular_radps,settle_position_m=a.settle_position_m,settle_angle_deg=a.settle_angle_deg,
                 online=a.online,online_perturb=a.online_perturb if a.online else None,horizon=a.horizon if a.online else None,substeps=a.substeps if a.online else None,min_positive=a.min_positive if a.online else None,hard_separation_deg=a.hard_separation_deg if a.online else None,easy_screen_count=a.easy_screen_count if a.online else None,easy_recheck_every=a.easy_recheck_every if a.online else None,drop_protocol="six_support_directions_plus_so3_v2",visual_points=a.visual_points if a.online else None,policy_lr=a.policy_lr if a.online else None,
+                grasp_controller=a.grasp_controller,grasp_control_stride=a.grasp_control_stride,
                 keep_rgbd=a.keep_rgbd,checkpoint=str(a.graspnet_checkpoint.resolve()),
                 label_definition="positive=physical lift+bilateral hold; hard=bounded eligible candidates tried with physical failure only; unknown separate",
                 coordinate="local environment XYZ, WXYZ quaternion",formal_ready=False)
     cf=a.out/"collection_config.json"
     if cf.exists():
         if not a.resume:raise RuntimeError("Existing dataset; use --resume or a fresh --out")
-        if read(cf)!=config:raise RuntimeError("Cannot resume with changed collection configuration")
+        old=read(cf);old.setdefault("grasp_controller","legacy");old.setdefault("grasp_control_stride",2)
+        if old!=config:raise RuntimeError("Cannot resume with changed collection configuration")
     else:write(cf,config)
     # Per-round atomic commits; incomplete rounds are never counted.
     done_dir=a.out/"rounds";done_dir.mkdir(exist_ok=True)
@@ -399,9 +476,9 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
                 b=options[i][k];gp[i]=t(b["tcp"]);gq[i]=quat_from_matrix(t(b["rotation"]));direction[i]=t(b["approach"])
             stages=[]
             before=world_pose()
-            live,d=phase("pregrasp",gp-.10*direction,gq,live,100);stages.append(d)
+            live,d=grasp_phase("pregrasp",gp-.10*direction,gq,live,100);stages.append(d)
             pre_ok=live.clone()
-            live,d=phase("approach",gp,gq,live,80);stages.append(d)
+            live,d=grasp_phase("approach",gp,gq,live,80);stages.append(d)
             approach_ok=live.clone()
             moved=(world_pose()[:,:3]-before[:,:3]).norm(dim=1)
             live&=moved<=.025
@@ -414,7 +491,7 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
                 close_f=forces(live);live&=(close_f>.1).all(1);close_ok=live.clone()
                 if bool(live.any()):
                     lift=gp.clone();lift[:,2]+=.10
-                    live,d=phase("lift",lift,gq,live,90);stages.append(d);lift_ok=live.clone()
+                    live,d=grasp_phase("lift",lift,gq,live,90);stages.append(d);lift_ok=live.clone()
                     case.mark(f"candidate {k+1}: physical hold")
                     rel0=None
                     for j in range(80):
@@ -463,7 +540,7 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
                     peak_position_drift_m=settle_report["peak_position_drift_m"][i],peak_rotation_drift_rad=settle_report["peak_rotation_drift_rad"][i]),
                 successful_grasp=grasp,physical_success=bool(win),success_evidence=win,
                 trials=trials[i],eligible_count=len(options[i]),graspnet_counts=pred.get(e,{}).get("counts"),
-                archive_mode=a.archive_mode,graspnet_seed=seed,
+                archive_mode=a.archive_mode,graspnet_seed=seed,grasp_controller=a.grasp_controller,
                 observation=[v for v in obs if v["env"]==e],
                 cloud=str((folder/"clouds"/f"env_{e:06d}.npz").relative_to(a.out)) if e in refs and a.archive_mode=="full" else None,
                 views={name:str((folder/"rgbd"/f"env_{e:06d}_{name}.npz").relative_to(a.out)) for name in ("external","wrist")} if a.archive_mode=="full" and any(v["env"]==e for v in obs) else {},
