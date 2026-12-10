@@ -24,11 +24,13 @@ def main():
         print("RAL_PAIR_PATH_MISSING",str(root),flush=True)
         return 2
     groups=sorted(p for p in root.glob("group_*") if p.is_dir())
-    if (root/"rounds").is_dir():groups.insert(0,root)
-    pairs=[];round_count=0;states_count={};warnings=[]
+    if (root/"rounds").is_dir() or (root/"collection_rounds").is_dir():groups.insert(0,root)
+    pairs=[];round_count=0;collection_only_count=0;states_count={};warnings=[]
     for group in groups:
-        for f in sorted((group/"rounds").glob("round_*.json")):
-            rr=read(f);round_count+=1
+        completed={f.name:f for f in (group/"rounds").glob("round_*.json")}
+        early={f.name:f for f in (group/"collection_rounds").glob("round_*.json")}
+        for name,f in sorted({**early,**completed}.items()):
+            rr=read(f);round_count+=int(name in completed);collection_only_count+=int(name not in completed)
             by={s["state_id"]:s for s in rr["states"]}
             for b in by.values():states_count[b["label"]]=states_count.get(b["label"],0)+1
             for tr in rr["transitions"]:
@@ -36,21 +38,24 @@ def main():
                 parent=by.get(tr["parent_state_id"]);child=by.get(tr.get("child_state_id"))
                 if not parent or not child or parent["label"]!="POSITIVE" or child["label"]!="HARD_BOUNDED":continue
                 if a.object and parent["object_id"]!=a.object:continue
-                try:trace=read(group/tr["trace"]);i=tr["trace_env_index"]
-                except (OSError,KeyError,ValueError) as exc:
-                    warnings.append(f"{f}: missing or invalid release trace: {exc}");continue
-                origin=[trace["parent_pose"][i][j]-parent["pose_local"][j] for j in range(3)]
-                release=list(trace["reset_pose"][i])
-                release[:3]=[release[j]-origin[j] for j in range(3)]
+                release=tr.get("release_pose_local")
+                if release is None:
+                    try:
+                        trace=read(group/tr["trace"]);i=tr["trace_env_index"]
+                        origin=[trace["parent_pose"][i][j]-parent["pose_local"][j] for j in range(3)]
+                        release=list(trace["reset_pose"][i])
+                        release[:3]=[release[j]-origin[j] for j in range(3)]
+                    except (OSError,KeyError,ValueError,IndexError) as exc:
+                        warnings.append(f"{f}: missing or invalid release trace: {exc}");continue
                 pairs.append(dict(group=str(group.relative_to(root)),round=rr["round"],parent=parent,child=child,release_pose_local=release))
-    print("RAL_PAIR_SCAN",json.dumps(dict(root=str(root),groups=len(groups),committed_rounds=round_count,states=states_count,pairs=len(pairs),campaign_config_present=(root/"campaign_config.json").is_file(),warnings=warnings)),flush=True)
+    print("RAL_PAIR_SCAN",json.dumps(dict(root=str(root),groups=len(groups),committed_rounds=round_count,collection_only_rounds=collection_only_count,states=states_count,pairs=len(pairs),campaign_config_present=(root/"campaign_config.json").is_file(),warnings=warnings)),flush=True)
     # Prefer short demonstrations, without changing labels or candidate budget.
     pairs.sort(key=lambda b:(len(b["parent"]["trials"])+len(b["child"]["trials"]),b["round"],b["group"]))
     for i,b in enumerate(pairs):
         print("RAL_PAIR_AVAILABLE",i,b["parent"]["object_id"],b["group"],"round",b["round"],
             "positive_trials",len(b["parent"]["trials"]),"hard_trials",len(b["child"]["trials"]),flush=True)
     if not pairs:
-        print("RAL_PAIR_NONE: "+("no committed round records found" if not round_count else "no committed POSITIVE -> HARD_BOUNDED random-reset pair yet"),flush=True)
+        print("RAL_PAIR_NONE: "+("no committed round records found" if not (round_count or collection_only_count) else "no committed POSITIVE -> HARD_BOUNDED random-reset pair yet"),flush=True)
         return 0 if a.list else 2
     if a.list:return 0
     if not 0<=a.pair_index<len(pairs):raise ValueError("Invalid pair index")
