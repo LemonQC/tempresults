@@ -102,7 +102,7 @@ class DiscoveryTask(RecoveryTask):
         # starts are not recovery successes; skip manipulation on those rows.
         skipped=live&~self.initial_outside
         live=live&self.initial_outside
-        d0,_,_,_=self.measure(e.Q);reach0=self.reach();touch0=self.touch.clone()
+        d0,_,_,_=self.measure(e.Q);reach0=self.reach()
         q=e.Q[:,e.qa].clone();_,_,J=e.chain.fk(q)
         delta=torch.cat((u[:,:3]*a.pos_step,u[:,3:]*a.rot_step),1)
         W=e.t([1,1,1,.25,.25,.25]);JW=J*W[None,:,None]
@@ -144,7 +144,8 @@ class DiscoveryTask(RecoveryTask):
         # per time step and commanded motion. Critic estimates expected return.
         reward=a.shape_weight*(d0-d1).clamp(-2,2)
         reward+=.4*((reach0-self.reach())/.10).clamp(-1,1)
-        reward+=.15*(self.touch&~touch0).float()+a.proxy_bonus*first_proxy.float()
+        # Contact and broad orientation entry are diagnostics/eligibility only.
+        # No reward for merely touching the object or crossing the broad gate.
         reward-=a.step_cost+a.motion_cost*u.square().sum(1)
         reward=torch.where(invalid,-4.,reward+a.known_bonus*known.float())
         return torch.where(live,torch.nan_to_num(reward,nan=-4.),0.),done,success,invalid,timeout
@@ -370,11 +371,11 @@ def main():
     p.add_argument("--max-refs",type=int,default=256);p.add_argument("--max-reverse",type=int,default=256)
     p.add_argument("--new-drops",type=int,default=24);p.add_argument("--reserve-minutes",type=float,default=10.)
     p.add_argument("--known-pos",type=float,default=.005);p.add_argument("--known-rot",type=float,default=15.)
-    p.add_argument("--shape-weight",type=float,default=.35);p.add_argument("--proxy-bonus",type=float,default=1.)
+    p.add_argument("--shape-weight",type=float,default=.35)
     p.add_argument("--known-bonus",type=float,default=3.);p.add_argument("--actual-bonus",type=float,default=10.)
     p.add_argument("--step-cost",type=float,default=.01);p.add_argument("--motion-cost",type=float,default=.005)
     a=p.parse_args()
-    if a.resume_from or a.warmstart:p.error("orientation v2 requires fresh weights; old absolute-pose checkpoints are incompatible")
+    if a.resume_from or a.warmstart:p.error("orientation v3 requires fresh weights; old checkpoints are incompatible")
     if not (0<a.stage1_updates<a.stage2_updates) or a.min_orientation_resets<1 or not (0<a.known_rot<180):p.error("invalid orientation curriculum settings")
     if a.worker_recycle<1 or a.worker_timeout<=0:p.error("invalid worker settings")
     deadline=datetime.fromisoformat(a.until)
@@ -393,6 +394,8 @@ def main():
     a.minibatch=a.envs;a.curriculum_gate="orientation_fixed_schedule";a.seed=31
     a.reverse_fraction=1.0
     a.distance_metric="orientation_geodesic"
+    a.reward_version="orientation_simple_v3"
+    a.contact_bonus=0.0;a.proxy_bonus=0.0
     a.train_reset_mode="reverse_only"
     if not a.known_rot<a.rot_tol: p.error("known_rot must be below broad rot_tol")
     gpu_name=torch.cuda.get_device_name(torch.device(a.device))
@@ -405,7 +408,7 @@ def main():
         if cfg0["dataset_sha256"]!=base["dataset_sha256"] or cfg0["pool_sha256"]!=hashlib.sha256((a.base/"frozen_pool.npz").read_bytes()).hexdigest():
             raise RuntimeError("resume dataset/pool hash mismatch")
         source_envs=int(cfg0["settings"]["envs"]);source_minibatch=int(cfg0["settings"]["minibatch"])
-        for k in ("steps","horizon","known_pos","known_rot","shape_weight","proxy_bonus","known_bonus","actual_bonus","step_cost","motion_cost","lr","epochs"):
+        for k in ("steps","horizon","known_pos","known_rot","shape_weight","known_bonus","actual_bonus","step_cost","motion_cost","lr","epochs"):
             if cfg0["settings"].get(k)!=getattr(a,k):raise RuntimeError("resume setting mismatch: "+k)
         resume=torch.load(src/"reverse"/"policy.pt",map_location="cpu",weights_only=True)
         start_update=int(resume["update"])
@@ -433,7 +436,7 @@ def main():
         raise RuntimeError("reference leakage")
     if not np.all(z["split"][pool["eval_source_id"]]=="test"):raise RuntimeError("test manifest mismatch")
     save_npz(a.out/"frozen_pool.npz",**pool)
-    write(a.out/"config.json",dict(protocol="dynamic_orientation_cost_v2",deadline=a.until,
+    write(a.out/"config.json",dict(protocol="dynamic_orientation_cost_v3",deadline=a.until,
           pool_sha256=hashlib.sha256((a.base/"frozen_pool.npz").read_bytes()).hexdigest(),
           dataset_sha256=base["dataset_sha256"],settings={k:str(v) if isinstance(v,Path) else v for k,v in vars(a).items()}))
     torch.manual_seed(a.seed);np.random.seed(a.seed)
@@ -568,7 +571,7 @@ def main():
             last_eval=evaluate_frozen(task,net,out)
         save_npz(a.out/"dynamic_reset_pool.npz",reverse=task.reverse.detach().cpu().numpy(),
                  difficulty=task.rev_diff,random=task.random.detach().cpu().numpy())
-        summary=dict(protocol="dynamic_orientation_cost_v2",updates=completed,transitions=start_transitions+(completed-start_update)*task.n*a.steps,
+        summary=dict(protocol="dynamic_orientation_cost_v3",updates=completed,transitions=start_transitions+(completed-start_update)*task.n*a.steps,
                      segment_transitions=(completed-start_update)*task.n*a.steps,envs=task.n,minibatch=a.minibatch,
                      initial_refs=task.original_refs,final_refs=len(task.refs),reverse_pool=len(task.reverse),
                      eligible_reverse_pool=len(task.eligible),machine=a.machine,stop_reason=stop_reason,
@@ -577,7 +580,7 @@ def main():
                      verification_unknown=sum(r["grasp_success"] is None for r in verifier.rows),
                      deadline=a.until,finished_at=datetime.now().astimezone().isoformat(),
                      eval={k:v for k,v in last_eval.items() if k!="results"} if last_eval else None,
-                     limitations="Orientation-only proxy, no assumed symmetry; XYZ not a goal; physical rewards use CPU pose transfer; test never updates bank; no explicit learned graspability/cost model; reverse-only fixed curriculum; already-near does not imply graspable")
+                     limitations="No contact or broad-neighborhood reward; orientation-only proxy, no assumed symmetry; XYZ not a goal; physical rewards use CPU pose transfer; test never updates bank; no explicit learned graspability/cost model; reverse-only fixed curriculum; already-near does not imply graspable")
         write(a.out/"summary.json",summary);print("RAL_DISCOVERY_SUMMARY",json.dumps(summary),flush=True)
     except KeyboardInterrupt:
         # Existing last completed checkpoint is safer than serializing a partially updated optimizer.
