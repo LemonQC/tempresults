@@ -45,6 +45,7 @@ def inspect_scene(p):
         shape=hashlib.sha256(pts.astype("<f8").tobytes()).hexdigest()
         dims=np.ptp(obj,axis=0).tolist()
     else:
+        if typ!=int(mj.mjtGeom.mjGEOM_BOX):raise ValueError("non-mesh non-box primitive lacks exact geometry in current collector")
         dims=(2*m.geom_size[g]).tolist()
         shape=hashlib.sha256(np.r_[typ,np.round(m.geom_size[g],5)].astype("<f8").tobytes()).hexdigest()
     # Exact geometry fingerprint, not a semantic class label. Rescaled or
@@ -118,7 +119,8 @@ def prepare(a,manifest):
             command([sys.executable,"-u","scripts/ral_expanded_pool.py","--dataset",str(ds),"--out",str(pool),
                      "--envs",str(a.pool_envs),"--random-target",str(manifest["random_target"]),
                      "--reverse-target",str(manifest["reverse_target"]),"--min-refs",str(manifest["min_refs"]),
-                     "--min-eval",str(manifest["min_eval"]),"--max-batches",str(a.max_batches)])
+                     "--min-eval",str(manifest["min_eval"]),"--max-batches",str(a.max_batches),
+                     "--orientation-only","--orientation-threshold","15"])
             pr=read(pool/"pool_report.json")
             if pr["status"]!="READY":raise RuntimeError("pool not ready")
             result[oid]=dict(status="READY",split=x["split"],refs=pr["reference_count"],
@@ -161,7 +163,7 @@ def main():
     p.add_argument("--shard",choices=("owned","all"),default="owned")
     p.add_argument("--split",choices=("all","train","unseen"),default="all")
     p.add_argument("--pool-envs",type=int,default=256);p.add_argument("--batch-size",type=int,default=25)
-    p.add_argument("--max-batches",type=int,default=100)
+    p.add_argument("--max-batches",type=int,default=24)
     a=p.parse_args()
     if a.train_objects<2 or a.unseen_objects<0:p.error("need at least two train objects")
     if a.mode=="inventory":inventory(a);return 0
