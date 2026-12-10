@@ -191,10 +191,10 @@ def run_training(a,sim,robot,obj,ctl,step,contacts,ri,order,o,lo,hi,row,dt):
             if len(positives)<256:
                 positives.append(dict(pose=serial(p),grasp_offset=serial(off),grasp_quat=serial(qq),source=source))
     @torch.no_grad()
-    def setup_contact(active,random_side=True):
+    def setup_contact(active,random_side=True,margin=.024):
         mn,mx=envelope();center=(mn+mx)*.5
         sign=t(rng.choice([-1.,1.],size=n)) if random_side else torch.ones(n,device=device)
-        near=center.clone();near[:,1]=torch.where(sign>0,mn[:,1]-.045,mx[:,1]+.045)
+        near=center.clone();near[:,1]=torch.where(sign>0,mn[:,1]-margin,mx[:,1]+margin)
         near[:,2]=torch.maximum(mx[:,2]-.020,torch.full_like(center[:,2],.045))
         high=near.clone();high[:,2]=torch.maximum(mx[:,2]+.12,torch.full_like(center[:,2],.25))
         jaws(0.)
@@ -214,10 +214,11 @@ def run_training(a,sim,robot,obj,ctl,step,contacts,ri,order,o,lo,hi,row,dt):
         for rnd in range(a.pool_rounds):
             seed_states=[positives[int(x)]["pose"] for x in rng.integers(init_bank_count,size=n)]
             reset(seed_states);start=local_pose()
-            active,sign,near=setup_contact(stable())
+            active,sign,near=setup_contact(stable(),margin=.045)
             # Continuous physical perturbation of a successful-state seed.
             end=near.clone();end[:,1]+=sign*t(rng.uniform(.055,.14,n));end[:,0]+=t(rng.uniform(-.025,.025,n))
             active=phase(end,downq,active,95);active=retreat(active)
+            print("RAL_PPO_REVERSE_PHYSICS",rnd,"tracked",int(active.sum()),flush=True)
             for _ in range(160):step()
             x=local_pose();delta=(x[:,:3]-start[:,:3]).norm(dim=-1)
             rot=orientation_error(x[:,3:7],start[:,3:7]).norm(dim=-1)
@@ -238,6 +239,7 @@ def run_training(a,sim,robot,obj,ctl,step,contacts,ri,order,o,lo,hi,row,dt):
             items=pool[begin:begin+n];states=[b["pose"] for b in items]
             reset(states+[states[0]]*(n-len(states)))
             ok,_,_,_,chosen,_=verify(stable())
+            print("RAL_PPO_DIRECT_AUDIT",begin,"success",int(ok[:len(items)].sum()),"of",len(items),flush=True)
             for i,b in enumerate(items):b["direct"]=bool(ok[i]);b["direct_candidate"]=int(chosen[i])
         write(a.out/"initial_pool.json",dict(records=pool,reverse_count=sum(b["kind"]=="physical_reverse" for b in pool),direct_replay_failures=sum(not b["direct"] for b in pool)))
     collect_pool()
@@ -300,6 +302,7 @@ def run_training(a,sim,robot,obj,ctl,step,contacts,ri,order,o,lo,hi,row,dt):
                 alive&=inside;reward=torch.where(mask,reward-2.*(~alive).float(),torch.zeros_like(reward))
                 buf.append((ob,z,lp,val,reward,mask,alive.clone()))
                 last=act
+        print("RAL_PPO_ROLLOUT",upd,"valid",int(start_valid.sum()),"terminal",int(alive.sum()),flush=True)
         with torch.no_grad():
             success,before,gp,gq,selected,hold=verify(alive)
             # Physical terminal success, not orientation distance.
