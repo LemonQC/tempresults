@@ -200,11 +200,11 @@ class Online:
                         loss=-torch.minimum(ratio*adv[ix],ratio.clamp(.8,1.2)*adv[ix]).mean()+.5*(self.model.value(ob[ix])-returns[ix]).square().mean()-.001*d.entropy().sum(1).mean()
                         if not torch.isfinite(loss):raise RuntimeError("Nonfinite PPO loss")
                         self.optim.zero_grad();loss.backward();nn.utils.clip_grad_norm_(self.model.parameters(),.5);self.optim.step();losses.append(float(loss.detach()))
-                shard=self.visual.folder/f"update_{r:07d}.npz"
-                if shard.exists():shard.rename(shard.with_name(shard.stem+f".orphan_{time.time_ns()}.npz"))
-                if bool((mask&torch.stack([f["valid"].any(-1) for f in frames])).any()):
-                    vis=self.visual.train_archive(r,frames,teacher,executed,rews,mask,success,self.ids,[b["source"] if b else "inactive" for b in selected],torch.stack(supervision),terminal)
             self.updates+=1;self.samples+=len(idx)
+        shard=self.visual.folder/f"update_{r:07d}.npz"
+        if shard.exists():shard.rename(shard.with_name(shard.stem+f".orphan_{time.time_ns()}.npz"))
+        with torch.enable_grad():
+            vis=self.visual.train_archive(r,frames,teacher,executed,rews,mask,success,self.ids,[b["source"] if b else "inactive" for b in selected],torch.stack(supervision),terminal,observed=torch.stack([b[5] for b in buf]))
         rec=dict(round=r,updates=self.updates,ppo_samples=int(len(idx)),cumulative_ppo_samples=self.samples,valid_rollouts=int(ready.sum()),physical_success=int(success.sum()),
             terminal_unknown=int((ready&~known).sum()),eligible_rollouts=int(eligible.sum()),loss=float(np.mean(losses)) if losses else None,
             goal_bins={oid:len(q) for oid,(_,q) in goals.items()},**vis)
