@@ -24,6 +24,8 @@ def main():
     p.add_argument("--timeout",type=int,default=600)
     p.add_argument("--heartbeat",type=float,default=10.,help="Print worker progress every N seconds even when Isaac is silent")
     p.add_argument("--exit-grace",type=float,default=8.,help="Seconds to allow Kit to exit after complete atomic summary")
+    p.add_argument("--drop-quat",nargs=4,type=float,default=[1.,0.,0.,0.])
+    p.add_argument("--settle-window",type=float,default=0.)
     p.add_argument("--recover-completed",action="store_true",help="Import complete summaries from earlier workers in this same audit directory")
     p.add_argument("--ids",nargs="+",help="Diagnostic subset only; full corpus gate still requires every entry")
     a=p.parse_args()
@@ -37,6 +39,8 @@ def main():
     try:fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
     except BlockingIOError:raise RuntimeError("Another audit supervisor owns this output directory")
     meta=dict(manifest_sha256=sha(a.manifest),steps=a.steps,device=a.device)
+    if a.drop_quat!=[1.,0.,0.,0.] or a.settle_window!=0.:
+        meta.update(drop_quat=a.drop_quat,settle_window_s=a.settle_window)
     cp=a.out/"audit_config.json"
     if cp.exists() and read(cp)!=meta:raise RuntimeError("Audit protocol differs; use new output")
     write(cp,meta)
@@ -89,7 +93,7 @@ def main():
         folder.mkdir(parents=True)
         cmd=[sys.executable,"-u",str(worker),"--mode","assets","--manifest",str(a.manifest),
              "--out",str(folder),"--num-envs",str(len(ids)),"--steps",str(a.steps),
-             "--device",a.device,"--headless","--ids",*ids]
+             "--device",a.device,"--headless","--drop-quat",*map(str,a.drop_quat),"--settle-window",str(a.settle_window),"--ids",*ids]
         print("RAL_ISAAC_BATCH",json.dumps(dict(ids=ids,folder=str(folder))),flush=True)
         logpath=folder/"worker.log"
         started=time.monotonic()
