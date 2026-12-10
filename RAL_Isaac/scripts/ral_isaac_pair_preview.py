@@ -19,33 +19,65 @@ def main():
     p.add_argument("--device",default="cuda:0")
     p.add_argument("--fps",type=int,default=15)
     a=p.parse_args()
-    root=a.campaign.resolve();cfg=read(root/"campaign_config.json")
-    pairs=[]
-    for group in sorted(root.glob("group_*")):
+    root=a.campaign.resolve()
+    if not root.is_dir():
+        print("RAL_PAIR_PATH_MISSING",str(root),flush=True)
+        return 2
+    groups=sorted(p for p in root.glob("group_*") if p.is_dir())
+    if (root/"rounds").is_dir():groups.insert(0,root)
+    pairs=[];round_count=0;states_count={};warnings=[]
+    for group in groups:
         for f in sorted((group/"rounds").glob("round_*.json")):
-            rr=read(f);by={s["state_id"]:s for s in rr["states"]}
+            rr=read(f);round_count+=1
+            by={s["state_id"]:s for s in rr["states"]}
+            for b in by.values():states_count[b["label"]]=states_count.get(b["label"],0)+1
             for tr in rr["transitions"]:
                 if not tr.get("accepted") or tr.get("kind")!="random_pose_reset":continue
                 parent=by.get(tr["parent_state_id"]);child=by.get(tr.get("child_state_id"))
                 if not parent or not child or parent["label"]!="POSITIVE" or child["label"]!="HARD_BOUNDED":continue
                 if a.object and parent["object_id"]!=a.object:continue
-                trace=read(group/tr["trace"]);i=tr["trace_env_index"]
+                try:trace=read(group/tr["trace"]);i=tr["trace_env_index"]
+                except (OSError,KeyError,ValueError) as exc:
+                    warnings.append(f"{f}: missing or invalid release trace: {exc}");continue
                 origin=[trace["parent_pose"][i][j]-parent["pose_local"][j] for j in range(3)]
                 release=list(trace["reset_pose"][i])
                 release[:3]=[release[j]-origin[j] for j in range(3)]
-                pairs.append(dict(group=group.name,round=rr["round"],parent=parent,child=child,release_pose_local=release))
+                pairs.append(dict(group=str(group.relative_to(root)),round=rr["round"],parent=parent,child=child,release_pose_local=release))
+    print("RAL_PAIR_SCAN",json.dumps(dict(root=str(root),groups=len(groups),committed_rounds=round_count,states=states_count,pairs=len(pairs),campaign_config_present=(root/"campaign_config.json").is_file(),warnings=warnings)),flush=True)
     # Prefer short demonstrations, without changing labels or candidate budget.
     pairs.sort(key=lambda b:(len(b["parent"]["trials"])+len(b["child"]["trials"]),b["round"],b["group"]))
     for i,b in enumerate(pairs):
         print("RAL_PAIR_AVAILABLE",i,b["parent"]["object_id"],b["group"],"round",b["round"],
             "positive_trials",len(b["parent"]["trials"]),"hard_trials",len(b["child"]["trials"]),flush=True)
     if not pairs:
-        print("RAL_PAIR_NONE: no committed POSITIVE -> HARD_BOUNDED random-reset pair yet",flush=True)
+        print("RAL_PAIR_NONE: "+("no committed round records found" if not round_count else "no committed POSITIVE -> HARD_BOUNDED random-reset pair yet"),flush=True)
         return 0 if a.list else 2
     if a.list:return 0
     if not 0<=a.pair_index<len(pairs):raise ValueError("Invalid pair index")
     pair=pairs[a.pair_index]
-    group_cfg=read(root/pair["group"]/"collection_config.json")
+    group=root/pair["group"]
+    gc=group/"collection_config.json"
+    if not gc.is_file():
+        print("RAL_PAIR_REPLAY_BLOCKED: missing "+str(gc),flush=True);return 2
+    group_cfg=read(gc)
+    cp=root/"campaign_config.json"
+    if cp.is_file():cfg=read(cp)
+    else:
+        # The original launcher, if present, provides the exact source paths.
+        # Never invent a robot source or override the frozen manifest hashes.
+        cfg=dict(group_cfg)
+        launch_files=sorted(group.glob("visit_*_launch.json"))+([group/"launch.json"] if (group/"launch.json").is_file() else [])
+        for lf in launch_files:
+            command=read(lf).get("command",[])
+            for name in ("robot_urdf","manifest","contract","graspnet_python","graspnet_root","graspnet_checkpoint"):
+                flag="--"+name.replace("_","-")
+                if flag in command and command.index(flag)+1<len(command):cfg[name]=command[command.index(flag)+1]
+        required=("robot_urdf","manifest","contract","graspnet_python","graspnet_root","graspnet_checkpoint","manifest_sha256","contract_sha256")
+        missing=[k for k in required if not cfg.get(k)]
+        if missing:
+            print("RAL_PAIR_REPLAY_BLOCKED: missing campaign config and original launch settings: "+", ".join(missing),flush=True);return 2
+        if sha(Path(cfg["manifest"]))!=cfg["manifest_sha256"] or sha(Path(cfg["contract"]))!=cfg["contract_sha256"]:
+            print("RAL_PAIR_REPLAY_BLOCKED: manifest or contract hash mismatch",flush=True);return 2
     out=(a.out or root.parent/f"M4_pair_preview_{pair['parent']['object_id']}_{time.time_ns()}").resolve()
     if out.exists() and any(out.iterdir()):raise RuntimeError("Choose a fresh preview output directory")
     out.mkdir(parents=True,exist_ok=True)
