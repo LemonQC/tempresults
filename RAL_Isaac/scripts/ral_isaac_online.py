@@ -37,7 +37,9 @@ class Online:
             self.robot.data.joint_pos[:,self.ctl.arm_ids],self.robot.data.joint_vel[:,self.ctl.arm_ids],extent,last),1)
         return torch.nan_to_num(z,nan=0.,posinf=0.,neginf=0.).clamp(-10.,10.)
     def load(self,r):
-        ck=torch.load(self.ckdir/f"round_{r:07d}.pt",map_location=self.device,weights_only=False)
+        self.load_path(self.ckdir/f"round_{r:07d}.pt")
+    def load_path(self,path):
+        ck=torch.load(path,map_location=self.device,weights_only=False)
         self.model.load_state_dict(ck["model"]);self.optim.load_state_dict(ck["optimizer"]);self.visual.restore(ck)
         self.updates=ck["updates"];self.samples=ck["samples"]
     def save(self,r):
@@ -94,12 +96,13 @@ class Online:
             eligible_hard[oid]=unique_pose(separated)
             ps=unique_support(unique)
             if len(unique)>=a.min_positive and separated:status="POSE_SENSITIVE_CANDIDATE"
-            elif len(items)>=a.easy_screen_count and ps>=3 and not fail:status="NO_HARD_OBSERVED"
+            elif len(items)>=a.easy_screen_count and ps>=3 and not fail and all(b["label"]=="POSITIVE" for b in all_records.get(oid,[])):status="NO_HARD_OBSERVED"
             elif fail and not items:status="NO_POSITIVE_YET"
             else:status="DISCOVERY"
             screen[oid]=dict(status=status,positive=len(items),unique_positive_orientations=len(unique),
                 positive_support_clusters=ps,hard_bounded=len(fail),separated_hard=len(separated),
                 unique_separated_hard=len(eligible_hard[oid]),unknown=sum(b["label"] not in ("POSITIVE","HARD_BOUNDED") for b in all_records.get(oid,[])))
+        self.screen=screen
         api.write(a.out/"object_screening.json",dict(round=r,objects=screen,policy="Require positive poses plus physically failed distinct resting pose; no eligible grasp proposal is unknown, not a training negative"))
         selected=[]
         for oid in self.ids:
