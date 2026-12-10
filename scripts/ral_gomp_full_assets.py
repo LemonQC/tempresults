@@ -51,15 +51,14 @@ def official(root):
 
 def usd_mesh(p,scale):
     from pxr import Usd,UsdGeom
-    stage=Usd.Stage.Open(str(p.resolve()))
+    stage=Usd.Stage.Open(str(p.resolve()),load=Usd.Stage.LoadAll)
     if not stage:raise RuntimeError("Cannot open USD")
     root=stage.GetDefaultPrim()
     if not root:
         roots=list(stage.GetPseudoRoot().GetChildren())
         if len(roots)!=1:raise RuntimeError("No unique USD object root")
         root=roots[0]
-    # Follow upstream GOMP selection: root mesh, direct mesh child,
-    # or mesh under the geometry Xform. If neither, fail rather than substitute.
+    # Keep the already validated upstream layout path unchanged.
     prim=None
     if root.IsA(UsdGeom.Mesh):prim=root
     else:
@@ -69,28 +68,62 @@ def usd_mesh(p,scale):
                 for grand in child.GetChildren():
                     if grand.IsA(UsdGeom.Mesh):prim=grand;break
                 if prim is not None:break
-    if prim is None:raise RuntimeError("No mesh in GOMP-supported USD layout")
-    mesh=UsdGeom.Mesh(prim)
-    v=np.asarray(mesh.GetPointsAttr().Get(),dtype=np.float64)
-    counts=np.asarray(mesh.GetFaceVertexCountsAttr().Get(),dtype=int)
-    ix=np.asarray(mesh.GetFaceVertexIndicesAttr().Get(),dtype=int)
-    if counts.ndim!=1 or np.any(counts!=3) or ix.size!=3*len(counts):
-        raise RuntimeError("Expected upstream triangular mesh, not silently triangulated")
-    f=ix.reshape(-1,3)
+    if prim is not None:
+        selected=[prim];selection="upstream_layout"
+    else:
+        # Some YCB assets have nested Xforms, references or instanceable
+        # subtrees. Ordinary GetChildren()/Traverse() omit instance proxies.
+        descendants=list(Usd.PrimRange(root,Usd.TraverseInstanceProxies()))
+        meshes=[q for q in descendants if q.IsA(UsdGeom.Mesh)]
+        def visible_render(q):
+            image=UsdGeom.Imageable(q)
+            return (image.ComputeVisibility()!=UsdGeom.Tokens.invisible and
+                    image.ComputePurpose() in (UsdGeom.Tokens.default_,UsdGeom.Tokens.render))
+        render=[q for q in meshes if visible_render(q)]
+        def collision_named(q):
+            rel=str(q.GetPath()).lower().split("/")
+            return any("collision" in part or "collider" in part for part in rel)
+        selected=[q for q in render if not collision_named(q)]
+        if not selected:
+            # Never silently substitute hidden collision geometry or another
+            # object. Preserve useful composition evidence on failure.
+            summary=dict(root=str(root.GetPath()),
+                         prims=[dict(path=str(q.GetPath()),type=q.GetTypeName(),
+                                     instance=bool(q.IsInstance()),proxy=bool(q.IsInstanceProxy()))
+                                for q in descendants[:100]],
+                         mesh_paths=[str(q.GetPath()) for q in meshes],
+                         layers=[str(l.realPath) for l in stage.GetUsedLayers()])
+            raise RuntimeError("No visible native render mesh in USD subtree: "+json.dumps(summary))
+        selection="recursive_visible_mesh_instance_proxies"
     cache=UsdGeom.XformCache()
-    # Use proper USD row-vector composition; exclude root transform/scale,
-    # then apply the official scale once, as in the GOMP loader.
-    transform=cache.GetLocalToWorldTransform(prim)*cache.GetLocalToWorldTransform(root).GetInverse()
-    mat=np.asarray(transform,dtype=float)
-    v=(v@mat[:3,:3]+mat[3,:3])*scale3(scale)
-    if np.linalg.det(mat[:3,:3])<0:f=f[:,[0,2,1]]
-    if mesh.GetOrientationAttr().Get()==UsdGeom.Tokens.leftHanded:f=f[:,[0,2,1]]
+    root_inv=cache.GetLocalToWorldTransform(root).GetInverse()
+    vertices=[];faces=[];offset=0
+    for prim in selected:
+        mesh=UsdGeom.Mesh(prim)
+        v=np.asarray(mesh.GetPointsAttr().Get(),dtype=np.float64)
+        counts=np.asarray(mesh.GetFaceVertexCountsAttr().Get(),dtype=int)
+        ix=np.asarray(mesh.GetFaceVertexIndicesAttr().Get(),dtype=int)
+        if counts.ndim!=1 or np.any(counts!=3) or ix.size!=3*len(counts):
+            raise RuntimeError("Expected upstream triangular mesh: "+str(prim.GetPath()))
+        f=ix.reshape(-1,3)
+        if v.ndim!=2 or v.shape[1]!=3 or not len(v) or not len(f) or f.min()<0 or f.max()>=len(v):
+            raise RuntimeError("Invalid mesh topology: "+str(prim.GetPath()))
+        # USD uses row-vector composition. Preserve root-relative native
+        # geometry and apply the official declared scale exactly once.
+        transform=cache.GetLocalToWorldTransform(prim)*root_inv
+        mat=np.asarray(transform,dtype=float)
+        v=(v@mat[:3,:3]+mat[3,:3])*scale3(scale)
+        if np.linalg.det(mat[:3,:3])<0:f=f[:,[0,2,1]]
+        if mesh.GetOrientationAttr().Get()==UsdGeom.Tokens.leftHanded:f=f[:,[0,2,1]]
+        vertices.append(v);faces.append(f+offset);offset+=len(v)
     layers=[]
     for layer in stage.GetUsedLayers():
         path=Path(layer.realPath) if layer.realPath else None
         if path is not None and path.is_file():layers.append(sha(path))
-    return v,f,dict(mesh_prim=str(prim.GetPath()),usd_meters_per_unit=float(UsdGeom.GetStageMetersPerUnit(stage)),
-                     usd_layer_sha256=sorted(set(layers)),transform="root-relative USD transform + declared scale once")
+    return np.concatenate(vertices),np.concatenate(faces),dict(
+        mesh_prim=str(selected[0].GetPath()),mesh_prims=[str(q.GetPath()) for q in selected],
+        mesh_selection=selection,usd_meters_per_unit=float(UsdGeom.GetStageMetersPerUnit(stage)),
+        usd_layer_sha256=sorted(set(layers)),transform="root-relative USD transform + declared scale once")
 
 def extra_mesh(p,scale):
     import trimesh
@@ -292,6 +325,7 @@ def main():
     p.add_argument("--extra-list",type=Path,help="JSON list of additional real models, not required for 139-object target")
     p.add_argument("--official-only-audit",action="store_true",help="Convert/audit all 86 official assets only; never emit a reduced training manifest")
     p.add_argument("--probe",action="store_true",help="Convert only official seen ID 011 for physics check; write probe report, never a training manifest")
+    p.add_argument("--retry-failed",action="store_true",help="Reuse previously validated official scenes if source, geometry and physics still match; rebuild only missing/invalid entries")
     p.add_argument("--extra-train",type=int,default=34);p.add_argument("--extra-unseen",type=int,default=19)
     p.add_argument("--density",type=float,default=1000.,help="SR5 conversion density in kg/m^3; midpoint of upstream GOMP range")
     p.add_argument("--seed",type=int,default=421031)
@@ -329,6 +363,10 @@ def main():
         raise RuntimeError("Frozen manifest assets missing or changed: "+str(bad[:5]))
     root,base=template_xml(a.template)
     results=[];errors=[];dup=[];shape_seen={};source_seen=set()
+    prior={}
+    report_path=a.out/"asset_build_report.json"
+    if a.retry_failed and report_path.is_file():
+        prior={x["object_id"]:x for x in read(report_path).get("objects",[]) if x.get("source")=="GOMP"}
     def build(row):
         oid=row["object_id"];path=row["source_file"]
         try:
@@ -340,7 +378,28 @@ def main():
             if row["source"]!="GOMP" and (previous or source_hash in source_seen):
                 dup.append(dict(object_id=oid,duplicate_of=previous,source_path=row["source_path"]))
                 return None
-            item=make_scene(a,root,base,row,v,f)
+            item=None
+            old=prior.get(oid)
+            if old is not None:
+                try:
+                    scene=a.scenes/(oid+".xml")
+                    if (old.get("source_sha256")!=source_hash or
+                        old.get("normalized_vertex_sha256")!=fingerprint or
+                        old.get("usd_layer_sha256")!=meta.get("usd_layer_sha256") or
+                        old.get("scale")!=row["scale"] or old.get("density_kg_m3")!=a.density or
+                        old.get("scene")!=str(scene)):
+                        raise RuntimeError("Prior source or conversion configuration differs")
+                    m=mj.MjModel.from_xml_path(str(scene))
+                    b=idx(base,mj.mjtObj.mjOBJ_BODY,"target_object")
+                    check_template_physics(m,base,b)
+                    check=inspect_scene(scene)
+                    if check["geometry_sha256"]!=old["geometry_sha256"] or not np.allclose(check["dimensions_m"],size,rtol=2e-3,atol=2e-4):
+                        raise RuntimeError("Prior scene geometry differs")
+                    item=dict(old,**check)
+                    print("RAL_GOMP_ASSET_REUSED",oid,flush=True)
+                except Exception as e:
+                    print("RAL_GOMP_ASSET_REBUILD",oid,repr(e),flush=True)
+            if item is None:item=make_scene(a,root,base,row,v,f)
             item.update({k:v for k,v in row.items() if k!="source_file"})
             item.update(meta,source_sha256=source_hash,normalized_vertex_sha256=fingerprint,
                         source_dimensions_m=size.tolist(),density_kg_m3=a.density)
