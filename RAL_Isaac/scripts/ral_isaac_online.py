@@ -53,22 +53,57 @@ class Online:
         return out
     def train(self,r,records,folder,rng):
         a=self.a;api=self.api;n=self.n;dev=self.device
-        pos={};hard={}
+        pos={};hard={};all_records={}
         for b in records:
-            if b["label"]=="POSITIVE":pos.setdefault(b["object_id"],[]).append(b)
-            elif b["label"] in ("HARD_BOUNDED","NO_ELIGIBLE_CANDIDATE"):hard.setdefault(b["object_id"],[]).append(b)
-        goals={}
-        for oid,items in pos.items():
-            idx=torch.tensor([i for i,x in enumerate(self.ids) if x==oid],dtype=torch.long,device=dev)
-            if not len(idx):continue
-            unique={}
+            oid=b["object_id"];all_records.setdefault(oid,[]).append(b)
+            if b["label"]=="POSITIVE":pos.setdefault(oid,[]).append(b)
+            elif b["label"]=="HARD_BOUNDED":hard.setdefault(oid,[]).append(b)
+        goals={};eligible_hard={};screen={}
+        def support(q):
+            # World up direction expressed in object coordinates (wxyz).
+            return self.gravity(self.t(q).reshape(-1,4)).cpu().numpy()
+        def unique_pose(items,deg=12.):
+            chosen=[];threshold=math.cos(math.radians(deg)/2)
             for b in items:
-                q=np.asarray(b["pose_local"][3:7]);q=q if q[np.argmax(abs(q))]>=0 else -q
-                unique.setdefault(tuple(np.rint(q/.045).astype(int)),b)
-            goals[oid]=(idx,self.t([b["pose_local"][3:7] for b in unique.values()]))
+                q=np.asarray(b["pose_local"][3:7],dtype=float)
+                q=q/max(np.linalg.norm(q),1e-9)
+                if not any(abs(float(q@p))>=threshold for _,p in chosen):chosen.append((b,q))
+            return [b for b,_ in chosen]
+        def unique_support(items,deg=15.):
+            chosen=[];threshold=math.cos(math.radians(deg))
+            for b in items:
+                g=support(b["pose_local"][3:7])[0]
+                if not any(float(g@v)>=threshold for v in chosen):chosen.append(g)
+            return len(chosen)
+        for oid in sorted(set(self.ids)):
+            items=pos.get(oid,[]);fail=hard.get(oid,[]);unique=unique_pose(items)
+            idx=torch.tensor([i for i,x in enumerate(self.ids) if x==oid],dtype=torch.long,device=dev)
+            # A genuinely different resting orientation, not merely a new XY
+            # position or another failed trial at a known successful pose.
+            # Recompute after each discovery so that newly verified successes
+            # can invalidate earlier hard labels.
+            separated=[]
+            if unique:
+                q=self.t([b["pose_local"][3:7] for b in unique])
+                g=self.gravity(q).cpu().numpy()
+                threshold=math.cos(math.radians(a.hard_separation_deg))
+                for b in fail:
+                    h=support(b["pose_local"][3:7])[0]
+                    if float((g@h).max())<threshold:separated.append(b)
+                goals[oid]=(idx,q)
+            eligible_hard[oid]=unique_pose(separated)
+            ps=unique_support(unique)
+            if len(unique)>=a.min_positive and separated:status="POSE_SENSITIVE_CANDIDATE"
+            elif len(items)>=a.easy_screen_count and ps>=3 and not fail:status="NO_HARD_OBSERVED"
+            elif fail and not items:status="NO_POSITIVE_YET"
+            else:status="DISCOVERY"
+            screen[oid]=dict(status=status,positive=len(items),unique_positive_orientations=len(unique),
+                positive_support_clusters=ps,hard_bounded=len(fail),separated_hard=len(separated),
+                unique_separated_hard=len(eligible_hard[oid]),unknown=sum(b["label"] not in ("POSITIVE","HARD_BOUNDED") for b in all_records.get(oid,[])))
+        api.write(a.out/"object_screening.json",dict(round=r,objects=screen,policy="Require positive poses plus physically failed distinct resting pose; no eligible grasp proposal is unknown, not a training negative"))
         selected=[]
         for oid in self.ids:
-            pool=hard.get(oid,[])
+            pool=eligible_hard.get(oid,[])
             selected.append(pool[int(rng.integers(len(pool)))] if pool and oid in goals and len(goals[oid][1])>=a.min_positive else None)
         requested=torch.tensor([b is not None for b in selected],device=dev)
         if not bool(requested.any()):
@@ -83,6 +118,22 @@ class Online:
         now=api.world_pose()
         ready&=((now[:,:3]-init[:,:3]).norm(dim=1)<.003)&(orientation_error(now[:,3:7],init[:,3:7]).norm(dim=1)<math.radians(3))
         api.write(folder/"initial_settling.json",dict(settling=settle,replay_ok=ready.cpu().tolist(),state_ids=[b["state_id"] if b else None for b in selected]))
+        # Independent fresh wrist observation + physical Top-K recheck
+        # BEFORE PPO. If the original hard state is directly graspable now,
+        # it is a newly discovered positive, not a useful manipulation start.
+        audit_dir=folder.parent/(folder.name+"_direct_recheck")
+        audit,shot=api.evaluate(audit_dir,ready,"direct_recheck",[b["state_id"] if b else None for b in selected],a.seed+r*1000+991,settle)
+        audited={b["env"]:b for b in audit}
+        confirmed=torch.tensor([e in audited and audited[e]["label"]=="HARD_BOUNDED" for e in self.ri],device=dev)&ready
+        api.write(folder/"start_admission.json",dict(confirmed=confirmed.cpu().tolist(),direct_success=sum(b["label"]=="POSITIVE" for b in audit),audit_states=[b["state_id"] for b in audit]))
+        if not bool(confirmed.any()):
+            print("RAL_ONLINE_NO_CONFIRMED_HARD",r,flush=True)
+            return audit,None
+        # Replaying the same audited pre-grasp snapshot is an episode reset,
+        # followed by a fresh continuous stability check.
+        api.reset(shot["pose"],shot["joints"],settle=80);ready,_=api.wait_settled(confirmed)
+        pnow=api.world_pose()
+        ready&=((pnow[:,:3]-shot["pose"][:,:3]).norm(dim=1)<.003)&(orientation_error(pnow[:,3:7],shot["pose"][:,3:7]).norm(dim=1)<math.radians(3))
         start=api.world_pose();mn,mx=api.bounds(start);near=(mn+mx)*.5
         side=self.t(rng.choice([-1.,1.],size=n));near[:,1]=torch.where(side>0,mn[:,1]-.036,mx[:,1]+.036)
         near[:,2]=torch.maximum(mx[:,2]-.018,torch.full_like(side,.055))
@@ -94,7 +145,7 @@ class Online:
         now=api.world_pose()
         ready&=((now[:,:3]-start[:,:3]).norm(dim=1)<.008)&(orientation_error(now[:,3:7],start[:,3:7]).norm(dim=1)<.1)
         api.write(folder/"setup.json",dict(stages=[d1,d2],valid=ready.cpu().tolist()))
-        if not bool(ready.any()):print("RAL_ONLINE_SETUP_REVIEW",r,flush=True);return [],None
+        if not bool(ready.any()):print("RAL_ONLINE_SETUP_REVIEW",r,flush=True);return audit,None
         alive=ready.clone();last=torch.zeros((n,6),device=dev)
         buf=[];frames=[];teacher=[];executed=[];supervision=[]
         for k in range(a.horizon):
@@ -123,7 +174,7 @@ class Online:
         children,_=api.evaluate(folder,settled,"ppo_terminal",[b["state_id"] if b else None for b in selected],a.seed+r*1000+999,report)
         found={b["env"]:b for b in children}
         success=torch.tensor([e in found and found[e]["label"]=="POSITIVE" for e in self.ri],device=dev)&ready
-        known=torch.tensor([e in found and found[e]["label"] in ("POSITIVE","HARD_BOUNDED","NO_ELIGIBLE_CANDIDATE") for e in self.ri],device=dev)
+        known=torch.tensor([e in found and found[e]["label"] in ("POSITIVE","HARD_BOUNDED") for e in self.ri],device=dev)
         # Exclude unknown terminal execution from PPO and student updates for
         # whole episodes, rather than assigning a false grasp-negative.
         eligible=ready&(known|~buf[-1][6])
@@ -156,4 +207,4 @@ class Online:
             goal_bins={oid:len(q) for oid,(_,q) in goals.items()},**vis)
         api.write(folder/"ppo_update.json",rec)
         print("RAL_ONLINE_UPDATE",rec,flush=True)
-        return children,rec
+        return audit+children,rec
