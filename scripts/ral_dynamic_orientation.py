@@ -19,7 +19,7 @@ import numpy as np
 import torch
 from torch import nn
 import mujoco as mj
-from ral_positive_ppo import RecoveryTask,ActorCritic,load_data,pose_dist,evaluate,save_npz,duration
+from ral_positive_ppo import RecoveryTask,ActorCritic,load_data,evaluate,save_npz,duration
 from ral_reverse_bank import pose_gap
 from ral_direct_first_audit import RecordedAudit,compact
 from ral_graspnet_physical import GraspNetProvider
@@ -50,6 +50,7 @@ class DiscoveryTask(RecoveryTask):
         self.known_event=torch.zeros_like(self.all)
         self.evaluating=False
         self.initial_outside=torch.zeros_like(self.all)
+        self.initial_broad_outside=torch.zeros_like(self.all)
 
     def measure(self,q):
         # SO(3) geodesic to the verified orientation set. XYZ is diagnostic only.
@@ -93,6 +94,7 @@ class DiscoveryTask(RecoveryTask):
         self.checked.masked_fill_(mask,False)
         r=self.measure(q)[3]
         self.initial_outside.copy_(torch.where(mask,r>np.radians(self.a.known_rot),self.initial_outside))
+        self.initial_broad_outside.copy_(torch.where(mask,r>self.rotation_tol,self.initial_broad_outside))
     @torch.no_grad()
     def step(self,u,live):
         e=self.e;a=self.a
@@ -125,7 +127,7 @@ class DiscoveryTask(RecoveryTask):
         stable=still&(self.stable_hold>=int(np.ceil(.3/self.dt)))
         self.event_ready.copy_(stable&~self.checked)
         self.hold.copy_(torch.where(stable&inside,self.hold+1,torch.zeros_like(self.hold)))
-        proxy=stable&inside&(self.hold>=int(np.ceil(.3/self.dt)))
+        proxy=stable&rotated&self.initial_broad_outside&inside&(self.hold>=int(np.ceil(.3/self.dt)))
         first_proxy=proxy&~self.proxy_paid
         self.proxy_paid|=first_proxy
         self.proxy_event.copy_(first_proxy)
@@ -441,13 +443,14 @@ def main():
         task.random=task.e.t(resume_pool["random"]);task.reverse=task.e.t(resume_pool["reverse"]);task.rev_diff=resume_pool["difficulty"]
     eligible=task.refresh_reverse()
     eval_near=int((task.measure(task.e.t(task.eval_q))[3]<=np.radians(a.known_rot)).sum())
-    print("RAL_ORIENTATION_PREFLIGHT",json.dumps(dict(machine=a.machine,gpu=gpu_name,
-          refs=len(task.refs),reverse_total=len(task.reverse),reverse_eligible=eligible,
+    preflight=dict(status="READY" if eligible>=a.min_orientation_resets else "INSUFFICIENT_ORIENTATION_RESETS",
+          machine=a.machine,gpu=gpu_name,refs=len(task.refs),reverse_total=len(task.reverse),
+          reverse_eligible=eligible,required=a.min_orientation_resets,
           eval_total=len(task.eval_q),eval_initial_near=eval_near,
-          initial_angle_quantiles_deg=(np.quantile(task.rev_diff,[0,.25,.5,.75,1])*a.rot_tol).tolist())),flush=True)
+          initial_angle_quantiles_deg=(np.quantile(task.rev_diff,[0,.25,.5,.75,1])*a.rot_tol).tolist())
+    write(a.out/"orientation_preflight.json",preflight)
+    print("RAL_ORIENTATION_PREFLIGHT",json.dumps(preflight),flush=True)
     if eligible<a.min_orientation_resets:
-        write(a.out/"orientation_preflight.json",dict(status="INSUFFICIENT_ORIENTATION_RESETS",
-              eligible=eligible,required=a.min_orientation_resets,eval_initial_near=eval_near))
         raise RuntimeError("Insufficient orientation-only reverse tasks; do not silently loosen the criterion or train on already-near states.")
     task.begin_mode("reverse")
     net=ActorCritic(task.obs().shape[1]).to(task.device)
