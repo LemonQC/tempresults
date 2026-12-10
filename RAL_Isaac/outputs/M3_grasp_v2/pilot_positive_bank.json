@@ -1,0 +1,323 @@
+{
+  "protocol": "ral_m3_pilot_positive_bank_v1",
+  "formal_ready": false,
+  "positive_count": 4,
+  "records": [
+    {
+      "env": 0,
+      "object_id": "gomp_seen_005",
+      "before": [
+        0.5532978177070618,
+        0.0018135063583031297,
+        0.04095042124390602,
+        0.996360182762146,
+        -0.02115802839398384,
+        -0.0825621709227562,
+        -0.0014503587735816836
+      ],
+      "after": [
+        0.5526350140571594,
+        0.009008565917611122,
+        0.1651858389377594,
+        0.9908524751663208,
+        0.10056169331073761,
+        -0.08482807129621506,
+        0.03004927933216095
+      ],
+      "candidate": {
+        "rank": 2,
+        "eligible_count": 5,
+        "eligible_offset": 0,
+        "score": 0.5083299279212952,
+        "width_m": 0.07593369483947754,
+        "tcp": [
+          0.5737074150589714,
+          0.01182916426551398,
+          0.06364585006192945
+        ],
+        "rotation": [
+          [
+            0.081916453583642,
+            -0.9956608204561325,
+            -0.04415056914460279
+          ],
+          [
+            -0.9783498084760754,
+            -0.0887820551940686,
+            0.18694823987224027
+          ],
+          [
+            -0.19005681129276625,
+            0.02788056076756176,
+            -0.9813772142017405
+          ]
+        ],
+        "approach": [
+          -0.04415056914460279,
+          0.18694823987224027,
+          -0.9813772142017405
+        ],
+        "finger_clearance_m": 0.037235605111166144
+      },
+      "lift_m": 0.12423542141914368,
+      "hold_steps": 100,
+      "max_hold_steps": 100,
+      "physical_success": true,
+      "status": "PHYSICAL_GRASP_PILOT_PASS",
+      "job": "job_00_gomp_seen_005",
+      "pointcloud": "/home/soft/cipan/lemon/RAL_Isaac/outputs/M3_grasp_v2/job_00_gomp_seen_005/clouds/env_000000.npz",
+      "provider": {
+        "provider": "graspnet_topk_rgbd_physical_sr5_v1",
+        "checkpoint": "/home/soft/cipan/lemon/RAL_MuJoCo/third_party/graspnet-baseline/checkpoint-rs.tar",
+        "root": "/home/soft/cipan/lemon/RAL_MuJoCo/third_party/graspnet-baseline",
+        "checkpoint_sha256": "60680087c61cba2b6791614fef1519071e294f6dcaf99b3f581bb95f7c51a868",
+        "num_points": 20000,
+        "top_k": 30,
+        "collision_threshold": 0.01,
+        "voxel_size": 0.005,
+        "input": "rendered_target_segmentation",
+        "postprocess": "width_filter_nms_collision_sort"
+      },
+      "seed": 73,
+      "drop_mode": "identity",
+      "formal_ready": false
+    },
+    {
+      "env": 1,
+      "object_id": "gomp_seen_005",
+      "before": [
+        3.053297758102417,
+        0.0018133125267922878,
+        0.04095042869448662,
+        0.9963600635528564,
+        -0.021158097311854362,
+        -0.08256306499242783,
+        -0.001454594312235713
+      ],
+      "after": [
+        3.0584378242492676,
+        0.003184086177498102,
+        0.1683664470911026,
+        0.9922439455986023,
+        0.09783980995416641,
+        -0.07054869830608368,
+        0.03003624640405178
+      ],
+      "candidate": {
+        "rank": 2,
+        "eligible_count": 7,
+        "eligible_offset": 0,
+        "score": 0.5607194900512695,
+        "width_m": 0.07260294258594513,
+        "tcp": [
+          3.0701384000507876,
+          0.0057670446174322085,
+          0.06581670813812994
+        ],
+        "rotation": [
+          [
+            0.081916453583642,
+            -0.9956608204561325,
+            -0.04415056914460279
+          ],
+          [
+            -0.9783498084760754,
+            -0.0887820551940686,
+            0.18694823987224027
+          ],
+          [
+            -0.19005681129276625,
+            0.02788056076756176,
+            -0.9813772142017405
+          ]
+        ],
+        "approach": [
+          -0.04415056914460279,
+          0.18694823987224027,
+          -0.9813772142017405
+        ],
+        "finger_clearance_m": 0.03940646318736663
+      },
+      "lift_m": 0.12741601467132568,
+      "hold_steps": 100,
+      "max_hold_steps": 100,
+      "physical_success": true,
+      "status": "PHYSICAL_GRASP_PILOT_PASS",
+      "job": "job_00_gomp_seen_005",
+      "pointcloud": "/home/soft/cipan/lemon/RAL_Isaac/outputs/M3_grasp_v2/job_00_gomp_seen_005/clouds/env_000001.npz",
+      "provider": {
+        "provider": "graspnet_topk_rgbd_physical_sr5_v1",
+        "checkpoint": "/home/soft/cipan/lemon/RAL_MuJoCo/third_party/graspnet-baseline/checkpoint-rs.tar",
+        "root": "/home/soft/cipan/lemon/RAL_MuJoCo/third_party/graspnet-baseline",
+        "checkpoint_sha256": "60680087c61cba2b6791614fef1519071e294f6dcaf99b3f581bb95f7c51a868",
+        "num_points": 20000,
+        "top_k": 30,
+        "collision_threshold": 0.01,
+        "voxel_size": 0.005,
+        "input": "rendered_target_segmentation",
+        "postprocess": "width_filter_nms_collision_sort"
+      },
+      "seed": 73,
+      "drop_mode": "identity",
+      "formal_ready": false
+    },
+    {
+      "env": 2,
+      "object_id": "gomp_seen_005",
+      "before": [
+        0.5532976388931274,
+        2.5018136501312256,
+        0.040950410068035126,
+        0.9963601231575012,
+        -0.021158121526241302,
+        -0.0825643390417099,
+        -0.0014508034801110625
+      ],
+      "after": [
+        0.5525692105293274,
+        2.510896921157837,
+        0.16651161015033722,
+        0.9908430576324463,
+        0.10202872008085251,
+        -0.0834118127822876,
+        0.029369473457336426
+      ],
+      "candidate": {
+        "rank": 1,
+        "eligible_count": 9,
+        "eligible_offset": 0,
+        "score": 0.5997486114501953,
+        "width_m": 0.0758167952299118,
+        "tcp": [
+          0.5718790522228631,
+          2.513807514476915,
+          0.06461415646260958
+        ],
+        "rotation": [
+          [
+            0.081916453583642,
+            -0.9956608204561325,
+            -0.04415056914460279
+          ],
+          [
+            -0.9783498084760754,
+            -0.0887820551940686,
+            0.18694823987224027
+          ],
+          [
+            -0.19005681129276625,
+            0.02788056076756176,
+            -0.9813772142017405
+          ]
+        ],
+        "approach": [
+          -0.04415056914460279,
+          0.18694823987224027,
+          -0.9813772142017405
+        ],
+        "finger_clearance_m": 0.038203911511846274
+      },
+      "lift_m": 0.1255612075328827,
+      "hold_steps": 100,
+      "max_hold_steps": 100,
+      "physical_success": true,
+      "status": "PHYSICAL_GRASP_PILOT_PASS",
+      "job": "job_00_gomp_seen_005",
+      "pointcloud": "/home/soft/cipan/lemon/RAL_Isaac/outputs/M3_grasp_v2/job_00_gomp_seen_005/clouds/env_000002.npz",
+      "provider": {
+        "provider": "graspnet_topk_rgbd_physical_sr5_v1",
+        "checkpoint": "/home/soft/cipan/lemon/RAL_MuJoCo/third_party/graspnet-baseline/checkpoint-rs.tar",
+        "root": "/home/soft/cipan/lemon/RAL_MuJoCo/third_party/graspnet-baseline",
+        "checkpoint_sha256": "60680087c61cba2b6791614fef1519071e294f6dcaf99b3f581bb95f7c51a868",
+        "num_points": 20000,
+        "top_k": 30,
+        "collision_threshold": 0.01,
+        "voxel_size": 0.005,
+        "input": "rendered_target_segmentation",
+        "postprocess": "width_filter_nms_collision_sort"
+      },
+      "seed": 73,
+      "drop_mode": "identity",
+      "formal_ready": false
+    },
+    {
+      "env": 3,
+      "object_id": "gomp_seen_005",
+      "before": [
+        3.053297996520996,
+        2.5018134117126465,
+        0.04095042496919632,
+        0.996360182762146,
+        -0.021157896146178246,
+        -0.08256242424249649,
+        -0.0014514490030705929
+      ],
+      "after": [
+        3.060516119003296,
+        2.5105137825012207,
+        0.16883164644241333,
+        0.9942087531089783,
+        0.0040437327697873116,
+        -0.10737770795822144,
+        -0.0016392278485000134
+      ],
+      "candidate": {
+        "rank": 1,
+        "eligible_count": 9,
+        "eligible_offset": 0,
+        "score": 0.8787698745727539,
+        "width_m": 0.07524703443050385,
+        "tcp": [
+          3.073992441832735,
+          2.5107567384666347,
+          0.06259630620126644
+        ],
+        "rotation": [
+          [
+            0.0011927838204428554,
+            -0.9939336955792755,
+            -0.10997460295724348
+          ],
+          [
+            -0.9999814033508301,
+            -0.0018446386473847075,
+            0.005825770943500592
+          ],
+          [
+            -0.005993293132632971,
+            0.10996560571545855,
+            -0.9939173879058025
+          ]
+        ],
+        "approach": [
+          -0.10997460295724348,
+          0.005825770943500592,
+          -0.9939173879058025
+        ],
+        "finger_clearance_m": 0.04456543078933828
+      },
+      "lift_m": 0.1278812289237976,
+      "hold_steps": 100,
+      "max_hold_steps": 100,
+      "physical_success": true,
+      "status": "PHYSICAL_GRASP_PILOT_PASS",
+      "job": "job_00_gomp_seen_005",
+      "pointcloud": "/home/soft/cipan/lemon/RAL_Isaac/outputs/M3_grasp_v2/job_00_gomp_seen_005/clouds/env_000003.npz",
+      "provider": {
+        "provider": "graspnet_topk_rgbd_physical_sr5_v1",
+        "checkpoint": "/home/soft/cipan/lemon/RAL_MuJoCo/third_party/graspnet-baseline/checkpoint-rs.tar",
+        "root": "/home/soft/cipan/lemon/RAL_MuJoCo/third_party/graspnet-baseline",
+        "checkpoint_sha256": "60680087c61cba2b6791614fef1519071e294f6dcaf99b3f581bb95f7c51a868",
+        "num_points": 20000,
+        "top_k": 30,
+        "collision_threshold": 0.01,
+        "voxel_size": 0.005,
+        "input": "rendered_target_segmentation",
+        "postprocess": "width_filter_nms_collision_sort"
+      },
+      "seed": 73,
+      "drop_mode": "identity",
+      "formal_ready": false
+    }
+  ]
+}

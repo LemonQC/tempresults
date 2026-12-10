@@ -1,0 +1,27 @@
+{
+  "command": [
+    "/home/soft/miniconda3/envs/leisaac/bin/python",
+    "/home/soft/cipan/lemon/RAL_Isaac/scripts/ral_isaac_sr5_grasp.py",
+    "--robot-urdf",
+    "../RAL_MuJoCo/RobotSR5/source/assembled_portable.urdf",
+    "--headless",
+    "--enable_cameras",
+    "--device",
+    "cuda:0",
+    "--num-envs",
+    "4",
+    "--object-id",
+    "gomp_seen_007",
+    "--seed",
+    "74",
+    "--drop-mode",
+    "identity",
+    "--jaw-effort",
+    "35.0",
+    "--graspnet-python",
+    "/home/soft/miniconda3/envs/ral/bin/python",
+    "--out",
+    "outputs/M3_grasp_v2/job_00_gomp_seen_007",
+    "--exit-on-complete"
+  ]
+}

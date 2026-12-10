@@ -1,0 +1,108 @@
+{
+  "provider": {
+    "provider": "graspnet_topk_rgbd_physical_sr5_v1",
+    "checkpoint": "/home/soft/cipan/lemon/RAL_MuJoCo/third_party/graspnet-baseline/checkpoint-rs.tar",
+    "root": "/home/soft/cipan/lemon/RAL_MuJoCo/third_party/graspnet-baseline",
+    "checkpoint_sha256": "60680087c61cba2b6791614fef1519071e294f6dcaf99b3f581bb95f7c51a868",
+    "num_points": 20000,
+    "top_k": 30,
+    "collision_threshold": 0.01,
+    "voxel_size": 0.005,
+    "input": "rendered_target_segmentation",
+    "postprocess": "width_filter_nms_collision_sort"
+  },
+  "results": [
+    {
+      "env": 0,
+      "candidates": [],
+      "counts": {
+        "raw_count": 191,
+        "width_eligible": 109,
+        "target_eligible": 109,
+        "after_nms": 14,
+        "after_collision": 0,
+        "selected_count": 0
+      },
+      "status": "PREDICTED"
+    },
+    {
+      "env": 1,
+      "candidates": [],
+      "counts": {
+        "raw_count": 90,
+        "width_eligible": 52,
+        "target_eligible": 52,
+        "after_nms": 8,
+        "after_collision": 0,
+        "selected_count": 0
+      },
+      "status": "PREDICTED"
+    },
+    {
+      "env": 2,
+      "candidates": [
+        [
+          0.05111318081617355,
+          0.07341378927230835,
+          0.019999999552965164,
+          0.019999999552965164,
+          0.7002676725387573,
+          -0.4611632525920868,
+          -0.5449345111846924,
+          -0.4551100730895996,
+          0.29971396923065186,
+          -0.8384785652160645,
+          0.550000011920929,
+          0.8351646065711975,
+          -3.650620428174989e-08,
+          -0.07284960895776749,
+          -0.028983181342482567,
+          0.33915919065475464,
+          -1.0
+        ]
+      ],
+      "counts": {
+        "raw_count": 263,
+        "width_eligible": 140,
+        "target_eligible": 140,
+        "after_nms": 16,
+        "after_collision": 1,
+        "selected_count": 1
+      },
+      "status": "PREDICTED"
+    },
+    {
+      "env": 3,
+      "candidates": [
+        [
+          0.08881701529026031,
+          0.07232140749692917,
+          0.019999999552965164,
+          0.009999999776482582,
+          0.6916573643684387,
+          -0.3109133243560791,
+          -0.6518765687942505,
+          -0.5945671796798706,
+          0.2672693729400635,
+          -0.7583250999450684,
+          0.4099999964237213,
+          0.9120855331420898,
+          -3.986852448178979e-08,
+          -0.07931089401245117,
+          -0.02826923318207264,
+          0.3399936258792877,
+          -1.0
+        ]
+      ],
+      "counts": {
+        "raw_count": 181,
+        "width_eligible": 86,
+        "target_eligible": 86,
+        "after_nms": 17,
+        "after_collision": 1,
+        "selected_count": 1
+      },
+      "status": "PREDICTED"
+    }
+  ]
+}
