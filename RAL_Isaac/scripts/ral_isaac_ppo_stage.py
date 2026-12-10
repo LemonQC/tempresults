@@ -29,7 +29,7 @@ class ActorCritic(nn.Module):
     def logp(d,z):
         return (d.log_prob(z)-2*(math.log(2.)-z-torch.nn.functional.softplus(-2*z))).sum(-1)
 
-def run_training(a,sim,robot,obj,ctl,step,contacts,ri,order,o,lo,hi,row,dt):
+def run_training(a,sim,robot,obj,ctl,step,contacts,ri,order,o,lo,hi,row,dt,visual_cameras=None):
     torch.manual_seed(a.seed);rng=np.random.default_rng(a.seed)
     device=robot.device;n=len(ri)
     def t(x):return torch.as_tensor(x,dtype=torch.float32,device=device)
@@ -260,17 +260,24 @@ def run_training(a,sim,robot,obj,ctl,step,contacts,ri,order,o,lo,hi,row,dt):
         return torch.nan_to_num(state,nan=0.,posinf=0.,neginf=0.).clamp(-10.,10.)
     model=ActorCritic(observe(torch.zeros((n,6),device=device)).shape[1]).to(device)
     optim=torch.optim.Adam(model.parameters(),lr=3e-4)
-    first=0;history=[]
+    visual=None
+    if a.visual:
+        from ral_isaac_visual_student import VisualRollout
+        visual=VisualRollout(a,sim,robot,ctl,ri,o,visual_cameras,dt)
+    first=0;history=[];total_samples=0
     if a.resume:
         ck=torch.load(a.resume,map_location=device,weights_only=False)
         if ck["object_id"]!=row["object_id"]:raise RuntimeError("Resume object mismatch")
         model.load_state_dict(ck["model"]);optim.load_state_dict(ck["optimizer"]);first=ck["update"]+1
         positives=ck["positives"];history=ck.get("history",[])
+        total_samples=sum(x.get("ppo_samples",0) for x in history)
+        if visual is not None and "visual_model" in ck:visual.restore(ck)
     def checkpoint(update):
         ck=dict(update=update,object_id=row["object_id"],model=model.state_dict(),optimizer=optim.state_dict(),positives=positives,history=history,formal_ready=False)
+        if visual is not None:ck.update(visual.checkpoint())
         tmp=a.out/"latest.tmp";torch.save(ck,tmp);tmp.replace(a.out/"latest.pt")
         write(a.out/"online_positive_bank.json",dict(protocol="ral_m4_replay_positive_pilot_v1",formal_ready=False,records=positives))
-    write(a.out/"training_config.json",dict(object_id=row["object_id"],worlds=n,updates=a.updates,horizon=a.horizon,substeps=a.substeps,seed=a.seed,initial_bank_count=init_bank_count,reverse_fraction=.7,obs="privileged state",action="free 6DoF TCP increments",terminal="physical object-relative candidate replay; not online GraspNet",formal_ready=False))
+    write(a.out/"training_config.json",dict(object_id=row["object_id"],worlds=n,updates=a.updates,horizon=a.horizon,substeps=a.substeps,seed=a.seed,initial_bank_count=init_bank_count,reverse_fraction=.7,obs="privileged teacher; dual-view RGB-D PointNet-GRU student" if visual else "privileged state only",visual_points=a.visual_points if visual else 0,visual_archive=a.visual_archive if visual else None,action="free 6DoF TCP increments",terminal="physical object-relative candidate replay; not online GraspNet",formal_ready=False))
     for upd in range(first,a.updates):
         ts=time.time();chosen=sample_pool();reset([b["pose"] for b in chosen])
         alive,_,_=setup_contact(stable())
@@ -279,9 +286,12 @@ def run_training(a,sim,robot,obj,ctl,step,contacts,ri,order,o,lo,hi,row,dt):
         start=local_pose();base=t([b["pose"] for b in chosen]);setup_shift=(start[:,:3]-base[:,:3]).norm(dim=-1)
         alive&=setup_shift<.025;start_valid=alive.clone()
         last=torch.zeros((n,6),device=device);buf=[];touch_motion=torch.zeros(n,device=device)
+        frames=[];teacher=[];executed=[];supervision=[]
         for k in range(a.horizon):
             with torch.no_grad():
                 ob=observe(last);d=model.dist(ob);z=d.sample();act=z.tanh();lp=model.logp(d,z);val=model.value(ob)
+                if visual is not None:
+                    frames.append(visual.capture(last));teacher.append(d.mean.tanh().clone());executed.append(act.clone());supervision.append(ob.clone())
                 p,q,_=ctl.tcp_pose();prev=local_pose();old_d=distance(prev)
                 gp=p+act[:,:3]*.012
                 rv=act[:,3:]*.10;angle=rv.norm(dim=-1,keepdim=True);dq=torch.cat((torch.cos(angle/2),rv*torch.sin(angle/2)/angle.clamp_min(1e-8)),1)
@@ -303,6 +313,7 @@ def run_training(a,sim,robot,obj,ctl,step,contacts,ri,order,o,lo,hi,row,dt):
                 buf.append((ob,z,lp,val,reward,mask,alive.clone()))
                 last=act
         print("RAL_PPO_ROLLOUT",upd,"valid",int(start_valid.sum()),"terminal",int(alive.sum()),flush=True)
+        terminal_visual=visual.capture(last) if visual is not None else None
         with torch.no_grad():
             success,before,gp,gq,selected,hold=verify(alive)
             # Physical terminal success, not orientation distance.
@@ -333,6 +344,9 @@ def run_training(a,sim,robot,obj,ctl,step,contacts,ri,order,o,lo,hi,row,dt):
                  mean_return=float(rews.sum(0).mean()),physical_success=int(success.sum()),bounded_replay_rescues=int(rescue.sum()),
                  initial_direct_fail=int((direct_fail&start_valid).sum()),reverse_starts=sum(b["kind"]=="physical_reverse" for b in chosen),
                  mean_object_motion_m=float(touch_motion.mean()),bank_count=len(positives),wall_seconds=time.time()-ts)
+        total_samples+=len(idx);rec["cumulative_ppo_samples"]=total_samples
+        if visual is not None:
+            rec.update(visual.train_archive(upd,frames,teacher,executed,rews,torch.stack([b[5] for b in buf]),success,row["object_id"],[b["kind"] for b in chosen],torch.stack(supervision),terminal_visual))
         history.append(rec)
         write(a.out/"training_progress.json",dict(status="TRAINING_PILOT",formal_ready=False,latest=rec,history=history))
         with (a.out/"train.jsonl").open("a") as f:f.write(json.dumps(rec)+"\n")
