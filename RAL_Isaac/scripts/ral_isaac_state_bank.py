@@ -121,12 +121,25 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
         dr=orientation_error(p[:,3:7],snap["pose"][:,3:7]).norm(dim=1)
         dq=(robot.data.joint_pos-snap["joints"]).abs().amax(1)
         return settled&(dp<=.003)&(dr<=math.radians(3))&(dq<=.04),dp,dr,report
+    def discovery_quats(rng,r):
+        # Cover six signed principal-axis support directions, with randomized
+        # yaw; every fourth sweep includes unrestricted SO(3) samples.
+        # These are proposed drop orientations, never assumed stable or hard.
+        from ral_isaac_sr5_control import quat_mul
+        h=math.sqrt(.5)
+        base=t([[1,0,0,0],[0,1,0,0],[h,h,0,0],[h,-h,0,0],[h,0,h,0],[h,0,-h,0]])
+        replicas={};ix=[]
+        for b in rows:
+            oid=b["object_id"];j=replicas.get(oid,0);replicas[oid]=j+1;ix.append((j,r))
+        face=[(j+r*replicas[b["object_id"]])%6 for (j,r),b in zip(ix,rows)]
+        th=t(rng.uniform(-math.pi,math.pi,n))
+        yaw=torch.stack((torch.cos(th/2),torch.zeros_like(th),torch.zeros_like(th),torch.sin(th/2)),1)
+        q=quat_mul(yaw,base[torch.tensor(face,device=device)])
+        if r%4==3:
+            q=t(rng.normal(size=(n,4)));q=q/q.norm(dim=1,keepdim=True)
+        return q
     def drop(rng,r):
-        # A different physical drop every round, not copies of fixed upright states.
-        q=t(rng.normal(size=(n,4)));q=q/q.norm(dim=1,keepdim=True)
-        if r%4==0:
-            theta=t(rng.uniform(-math.pi,math.pi,n))
-            q=torch.stack((torch.cos(theta/2),torch.zeros_like(theta),torch.zeros_like(theta),torch.sin(theta/2)),1)
+        q=discovery_quats(rng,r)
         p=o.clone();p[:,0]+=.56;p[:,:2]+=t(rng.uniform(-.045,.045,(n,2)))
         x=quat_apply(q[:,None].expand(-1,8,-1),corners)
         p[:,2]=.08-x[:,:,2].amin(1)
@@ -204,7 +217,7 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
                 reference_camera="wrist",grasp_input="wrist_only_rgbd",min_down=a.min_down,candidate_policy=a.candidate_policy,infer_batch_size=a.infer_batch_size,
                 settle_window_s=a.settle_window_s,settle_timeout_s=a.settle_timeout_s,settle_linear_mps=a.settle_linear_mps,
                 settle_angular_radps=a.settle_angular_radps,settle_position_m=a.settle_position_m,settle_angle_deg=a.settle_angle_deg,
-                online=a.online,online_perturb=a.online_perturb if a.online else None,horizon=a.horizon if a.online else None,substeps=a.substeps if a.online else None,min_positive=a.min_positive if a.online else None,visual_points=a.visual_points if a.online else None,policy_lr=a.policy_lr if a.online else None,
+                online=a.online,online_perturb=a.online_perturb if a.online else None,horizon=a.horizon if a.online else None,substeps=a.substeps if a.online else None,min_positive=a.min_positive if a.online else None,hard_separation_deg=a.hard_separation_deg if a.online else None,easy_screen_count=a.easy_screen_count if a.online else None,drop_protocol="six_support_directions_plus_so3_v2",visual_points=a.visual_points if a.online else None,policy_lr=a.policy_lr if a.online else None,
                 keep_rgbd=a.keep_rgbd,checkpoint=str(a.graspnet_checkpoint.resolve()),
                 label_definition="positive=physical lift+bilateral hold; hard=bounded eligible candidates tried with physical failure only; unknown separate",
                 coordinate="local environment XYZ, WXYZ quaternion",formal_ready=False)
