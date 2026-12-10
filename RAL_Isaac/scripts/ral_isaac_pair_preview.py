@@ -98,6 +98,7 @@ def main():
     for key in ("top_k","grasp_budget","min_hard_attempts","min_down","jaw_effort","candidate_policy","settle_window_s",
                 "settle_timeout_s","settle_linear_mps","settle_angular_radps","settle_position_m","settle_angle_deg"):
         cmd.extend(["--"+key.replace("_","-"),str(group_cfg[key])])
+    cmd.extend(["--grasp-controller",group_cfg.get("grasp_controller","legacy"),"--grasp-control-stride",str(group_cfg.get("grasp_control_stride",2))])
     write(out/"launch.json",dict(command=cmd))
     print("RAL_PAIR_PREVIEW_START",str(out),flush=True)
     return subprocess.run(cmd).returncode
