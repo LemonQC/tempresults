@@ -48,6 +48,47 @@ try:
     write(a.out/"startup.json",dict(status="LAUNCHING",source=str(source),object_id=a.object_id))
 except Exception as e:
     write(a.out/"fatal.json",dict(error=repr(e)));raise
+def prepare_urdf(src):
+    """Copy local meshes under USD-safe names; preserve URDF geometry and transforms."""
+    import re, shutil, hashlib
+    import xml.etree.ElementTree as ET
+    from urllib.parse import unquote, urlparse
+    root=ET.parse(src)
+    folder=(a.out/"sanitized_robot").resolve()
+    meshes=folder/"meshes"; meshes.mkdir(parents=True,exist_ok=True)
+    records=[]
+    for mesh in root.iter("mesh"):
+        raw=mesh.get("filename")
+        if not raw: raise RuntimeError("URDF mesh has no filename")
+        if raw.startswith("package://"):
+            package,_,rel=raw[len("package://"):].partition("/")
+            candidates=[parent/package/rel for parent in src.parents]+[parent/rel for parent in src.parents if parent.name==package]
+            existing=sorted(set(x.resolve() for x in candidates if x.is_file()))
+            if len(existing)!=1: raise RuntimeError("Cannot uniquely resolve package mesh: "+raw)
+            f=existing[0]
+        else:
+            f=Path(unquote(urlparse(raw).path) if raw.startswith("file://") else raw)
+            if not f.is_absolute(): f=src.parent/f
+            f=f.resolve()
+        if not f.is_file(): raise FileNotFoundError(f)
+        stem=re.sub(r"[^A-Za-z0-9_]","_",f.stem)
+        token=hashlib.sha256(str(f).encode()).hexdigest()[:12]
+        dest=meshes/("mesh_"+token+"_"+stem+f.suffix.lower())
+        if f.suffix.lower()!=".stl":
+            raise RuntimeError("Non-STL mesh requires dependency-aware staging: "+str(f))
+        shutil.copy2(f,dest)
+        mesh.set("filename",str(dest))
+        records.append(dict(original=raw,resolved=str(f),staged=str(dest),sha256=sha(dest)))
+    dest=folder/"sr5_sanitized.urdf"
+    root.write(dest,encoding="utf-8",xml_declaration=True)
+    write(a.out/"urdf_sanitization.json",dict(source=str(src),staged=str(dest),meshes=records))
+    return dest
+try:
+    if source.suffix.lower()==".urdf":
+        source=prepare_urdf(source)
+except Exception as e:
+    import traceback
+    write(a.out/"fatal.json",dict(error=repr(e),traceback=traceback.format_exc()));raise
 launcher=AppLauncher(a); app=launcher.app
 import torch
 import numpy as np
