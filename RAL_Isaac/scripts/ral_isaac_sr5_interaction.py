@@ -76,14 +76,31 @@ def main():
         table.func(env+"/Table",table,translation=tuple(c["table"]["position"]))
     if source.suffix.lower()==".urdf":
         spawn=su.UrdfFileCfg(asset_path=str(source),fix_base=True,merge_fixed_joints=False,
-            force_usd_conversion=False,collision_from_visuals=False,
+            force_usd_conversion=True,collision_from_visuals=False,
             usd_dir=str((a.out/"converted_sr5").resolve()),usd_file_name="sr5.usd",
             joint_drive=su.UrdfFileCfg.JointDriveCfg(gains=su.UrdfFileCfg.JointDriveCfg.PDGainsCfg(stiffness=100.,damping=20.)))
     else: spawn=su.UsdFileCfg(usd_path=str(source))
     arm=[f"joint{i}" for i in range(1,7)]
     jaws=["ral_left_jaw","ral_right_jaw"]
     joints={j["name"]:j for j in c["joints"]}
-    robot=Articulation(ArticulationCfg(prim_path="/World/envs/env_.*/Robot",spawn=spawn,
+    # Spawn explicitly into concrete paths; inspect composed USD before Articulation initialization.
+    import traceback
+    diagnostics=[]
+    for i in range(n):
+        path=f"/World/envs/env_{i:06d}/Robot"
+        spawn.func(path,spawn,translation=tuple(c["base_position"]),orientation=tuple(c["base_quaternion_wxyz"]))
+        prim=stage.GetPrimAtPath(path)
+        nodes=list(Usd.PrimRange(prim,Usd.TraverseInstanceProxies())) if prim.IsValid() else []
+        roots=[str(x.GetPath()) for x in nodes if x.HasAPI(UsdPhysics.ArticulationRootAPI)]
+        bodies=[str(x.GetPath()) for x in nodes if x.HasAPI(UsdPhysics.RigidBodyAPI)]
+        js=[dict(path=str(x.GetPath()),type=str(x.GetTypeName()),body0=[str(y) for y in UsdPhysics.Joint(x).GetBody0Rel().GetTargets()],body1=[str(y) for y in UsdPhysics.Joint(x).GetBody1Rel().GetTargets()]) for x in nodes if x.IsA(UsdPhysics.Joint)]
+        diagnostics.append(dict(path=path,valid=prim.IsValid(),roots=roots,bodies=bodies,joints=js,children=[str(x.GetPath()) for x in prim.GetChildren()] if prim.IsValid() else []))
+        write(a.out/"robot_usd_diagnostics.json",dict(source=str(source),worlds=diagnostics))
+        if len(roots)!=1 or len(bodies)<8 or len(js)<8:
+            raise RuntimeError("Invalid composed robot USD; inspect robot_usd_diagnostics.json. No artificial articulation root added.")
+    suffixes={d["roots"][0].split("/Robot",1)[1] for d in diagnostics}
+    if len(suffixes)!=1: raise RuntimeError("Inconsistent articulation root suffixes")
+    robot=Articulation(ArticulationCfg(prim_path="/World/envs/env_.*/Robot"+suffixes.pop(),spawn=None,
         init_state=ArticulationCfg.InitialStateCfg(pos=tuple(c["base_position"]),rot=tuple(c["base_quaternion_wxyz"]),joint_pos={k:joints[k]["home"] for k in arm+jaws}),
         actuators={"arm":ImplicitActuatorCfg(joint_names_expr=arm,stiffness=400.,damping=40.,effort_limit_sim={k:max(abs(x) for x in joints[k]["force_range"]) for k in arm}),
                    "jaw":ImplicitActuatorCfg(joint_names_expr=jaws,stiffness=300.,damping=20.,effort_limit_sim=8.)}))
@@ -176,7 +193,8 @@ def main():
 try:
     rc=main()
 except Exception as e:
-    write(a.out/"fatal.json",dict(error=repr(e)));emit("RAL_SR5_FATAL",error=repr(e));rc=2
+    import traceback
+    write(a.out/"fatal.json",dict(error=repr(e),traceback=traceback.format_exc()));emit("RAL_SR5_FATAL",error=repr(e));rc=2
 if a.exit_on_complete and a.headless:
     sys.stdout.flush();sys.stderr.flush();os._exit(rc)
 app.close()
