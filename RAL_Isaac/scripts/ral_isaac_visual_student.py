@@ -94,7 +94,7 @@ class VisualRollout:
         keep=alive&data["valid"].any(-1)
         valid_count=int(keep.sum());dual_count=int((alive&data["valid"].all(-1)).sum())
         if observed is None:observed=alive
-        archived_count=int((observed&data["valid"].any(-1)).sum())
+        archived_count=int((observed&data["valid"].any(-1)).sum()) if self.a.visual_archive=="all" else 0
         self.samples+=valid_count;self.dual_samples+=dual_count
         losses=[]
         # Sequence chunks limit peak memory on 4090. Hidden state is carried
