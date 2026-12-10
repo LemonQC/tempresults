@@ -229,7 +229,7 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
         for k in range(budget):
             now,rot,off=ctl.tcp_pose();z=clearance(now,rot)
             min_z=torch.minimum(min_z,torch.nan_to_num(z,nan=-1e3))
-            bad|=(~torch.isfinite(now).all(1)|~torch.isfinite(rot).all(1)|(z<-.003))&~done
+            bad|=(~torch.isfinite(now).all(1)|~torch.isfinite(rot).all(1)|(z<-.003))
             if k%stride==0:
                 f=(idx.float()/count.float())[:,None]
                 goal=p+f*(gp-p);qr=q+f*(q1-q);qr=qr/qr.norm(dim=1,keepdim=True).clamp_min(1e-8)
@@ -259,8 +259,9 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
                 prop=torch.maximum(torch.minimum(prop,cur+.08),cur-.08)
                 prop=torch.maximum(torch.minimum(prop,lim[...,1]),lim[...,0])
                 targets=torch.where(bad[:,None],cur,torch.where(done[:,None],targets,prop))
-                robot.set_joint_position_target(targets,joint_ids=ctl.arm_ids)
-                if bool((bad|done).all()):break
+                if bool((bad|done).all()):
+                    robot.set_joint_position_target(targets,joint_ids=ctl.arm_ids)
+                    break
             # Hold immediately when clearance becomes invalid between IK updates.
             cur=robot.data.joint_pos[:,ctl.arm_ids]
             targets=torch.where(bad[:,None],cur,targets)
