@@ -9,7 +9,16 @@ from pathlib import Path
 import numpy as np
 import torch
 from isaaclab.utils.math import matrix_from_quat, quat_from_matrix
-from ral_isaac_manifest import write, read
+from ral_isaac_manifest import write as atomic_write, read
+
+def write(path,data):
+    # Preserve diagnostic failures explicitly as null, never fake finite data.
+    def clean(x):
+        if isinstance(x,float) and not math.isfinite(x):return None
+        if isinstance(x,list):return [clean(v) for v in x]
+        if isinstance(x,dict):return {k:clean(v) for k,v in x.items()}
+        return x
+    atomic_write(path,clean(data))
 from ral_isaac_sr5_control import orientation_error, quat_apply
 from ral_isaac_primitives import assemble
 
@@ -119,9 +128,12 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
         result=done&~bad&((pp-gp).norm(dim=1)<.012)&(orientation_error(gq,qq).norm(dim=1)<.10)
         diag=dict(phase=name,steps=k+1,success=cpu(result),peak_error_m=cpu(peak),min_finger_z_m=cpu(min_z))
         return result,diag
-    def forces():
+    def forces(mask=None):
         out=[]
+        use=[True]*n if mask is None else mask.cpu().tolist()
         for i,e in enumerate(envs):
+            if not use[i]:
+                out.append(torch.zeros(2,device=device));continue
             f=[]
             for side in ("left","right"):
                 ss=contacts[e,side];ss.update(dt,force_recompute=True);mat=ss.data.force_matrix_w
@@ -134,7 +146,7 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
                 objects=[x["object_id"] for x in rows],asset_sha256=[x["source_sha256"] for x in rows],
                 seed=a.seed,worlds=n,top_k=a.top_k,grasp_budget=a.grasp_budget,min_hard_attempts=a.min_hard_attempts,
                 reverse_per_positive=a.reverse_per_positive,jaw_effort=a.jaw_effort,width=a.width,height=a.height,
-                reference_camera=a.reference_camera,min_down=a.min_down,candidate_policy=a.candidate_policy,
+                reference_camera=a.reference_camera,min_down=a.min_down,candidate_policy=a.candidate_policy,infer_batch_size=a.infer_batch_size,
                 keep_rgbd=a.keep_rgbd,checkpoint=str(a.graspnet_checkpoint.resolve()),
                 label_definition="positive=physical lift+bilateral hold; hard=bounded eligible candidates tried with physical failure only; unknown separate",
                 coordinate="local environment XYZ, WXYZ quaternion",formal_ready=False)
@@ -181,7 +193,7 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
     env["PATH"]=str(a.graspnet_python.resolve().parent)+":"+env.get("PATH","")
     worker=Path(__file__).with_name("ral_isaac_graspnet_daemon.py").resolve()
     cmd=[str(a.graspnet_python.absolute()),str(worker),"--graspnet-root",str(a.graspnet_root.resolve()),
-         "--graspnet-checkpoint",str(a.graspnet_checkpoint.resolve()),"--graspnet-device",a.device,"--grasp-budget",str(a.grasp_budget)]
+         "--graspnet-checkpoint",str(a.graspnet_checkpoint.resolve()),"--graspnet-device",a.device,"--grasp-budget",str(a.grasp_budget),"--infer-batch-size",str(a.infer_batch_size)]
     log=(a.out/"graspnet_daemon.log").open("a")
     proc=subprocess.Popen(cmd,env=env,stdin=subprocess.PIPE,stdout=log,stderr=subprocess.STDOUT,text=True)
     def predict(folder,seed):
@@ -290,7 +302,7 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
             if bool(live.any()):
                 for j in range(160):
                     jaw(.04*max(0.,1.-(j+1)/80.),live);physics()
-                close_f=forces();live&=(close_f>.1).all(1);close_ok=live.clone()
+                close_f=forces(live);live&=(close_f>.1).all(1);close_ok=live.clone()
                 if bool(live.any()):
                     lift=gp.clone();lift[:,2]+=.10
                     live,d=phase("lift",lift,gq,live,90);stages.append(d);lift_ok=live.clone()
@@ -300,7 +312,7 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
                         from ral_isaac_sr5_control import quat_inv
                         rel=quat_apply(quat_inv(q),x[:,:3]-p)
                         if rel0 is None:rel0=rel.clone()
-                        good=live&(x[:,2]-before[:,2]>=.06)&((rel-rel0).norm(dim=1)<.012)&(forces()>.1).all(1)
+                        good=live&(x[:,2]-before[:,2]>=.06)&((rel-rel0).norm(dim=1)<.012)&(forces(live)>.1).all(1)
                         run=torch.where(good,run+1,torch.zeros_like(run))
             final=world_pose();success=live&(run>=40)
             for i in torch.where(want)[0].cpu().tolist():
@@ -380,6 +392,8 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
         for r in range(a.rounds):
             commit=done_dir/f"round_{r:07d}.json"
             if commit.exists():continue
+            import shutil
+            if shutil.disk_usage(a.out).free < 5*1024**3:raise RuntimeError("Less than 5 GiB free; stop before writing incomplete RGB-D data")
             start=time.time();rng=np.random.default_rng(a.seed+10007*r)
             valid=drop(rng,r)
             base=a.out/"batches"/f"r{r:07d}_random";base.mkdir(parents=True,exist_ok=True)
@@ -400,7 +414,8 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
                             object_id=rows[i]["object_id"],env=e,accepted=bool(ok[i]),shift_m=float(shift[i]),rotation_rad=float(rot[i]),
                             child_label=child["label"] if child else None,trace=str((folder/"physical_transition_trace.json").relative_to(a.out)),trace_env_index=i))
             write(commit,dict(round=r,states=states,transitions=transitions,wall_seconds=time.time()-start,stable_random=int(valid.sum())))
-            aggregate()
+            print("RAL_BANK_ROUND",json.dumps(dict(round=r,stable_random=int(valid.sum()),states=len(states),positive=sum(x["label"]=="POSITIVE" for x in states),hard=sum(x["label"]=="HARD_BOUNDED" for x in states),seconds=time.time()-start)),flush=True)
+            if r==0 or (r+1)%a.index_every==0 or r+1==a.rounds:aggregate()
         report=aggregate();report["status"]="COLLECTION_COMPLETE";write(a.out/"summary.json",report)
         return 0
     finally:
