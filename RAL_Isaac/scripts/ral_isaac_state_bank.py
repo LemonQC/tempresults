@@ -286,7 +286,8 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
         return read(output)
     def observe(folder,valid,snap):
         clouds=folder/"clouds";clouds.mkdir(parents=True,exist_ok=True)
-        rgbfolder=folder/"rgbd";rgbfolder.mkdir(exist_ok=True)
+        rgbfolder=folder/"rgbd"
+        if a.archive_mode=="full":rgbfolder.mkdir(exist_ok=True)
         # No stale input files from incomplete previous attempts.
         for f in clouds.glob("env_*.npz"):f.unlink()
         for _ in range(4):sim.render()
@@ -322,13 +323,15 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
                 if name=="wrist":scene.append(world[crop][::2])
                 meta=dict(points=len(pc),alignment=alignment,intrinsics=K.tolist(),position_local=(pos-o[i].cpu().numpy()).tolist(),rotation_ros=R.tolist())
                 obs.append(dict(env=e,camera=name,**meta));viewdata[name]=meta
-                payload=dict(target_points_local=(pc-o[i].cpu().numpy()).astype(np.float32),target_rgb=rgbpc,
-                             intrinsics=K,camera_position_world=pos,camera_to_world_R=R)
-                if a.keep_rgbd:payload.update(rgb=rgb,depth_m=depth,segmentation=seg,target_mask=mask)
-                np.savez_compressed(rgbfolder/f"env_{e:06d}_{name}.npz",**payload)
+                if a.archive_mode=="full":
+                    payload=dict(target_points_local=(pc-o[i].cpu().numpy()).astype(np.float32),target_rgb=rgbpc,
+                                 intrinsics=K,camera_position_world=pos,camera_to_world_R=R)
+                    if a.keep_rgbd:payload.update(rgb=rgb,depth_m=depth,segmentation=seg,target_mask=mask)
+                    np.savez_compressed(rgbfolder/f"env_{e:06d}_{name}.npz",**payload)
             if ref is not None and sum(map(len,pts))>=128 and sum(map(len,scene))>=128:
                 pos,R=ref;refs[e]=ref
-                np.savez_compressed(clouds/f"env_{e:06d}.npz",target_camera=((np.concatenate(pts)-pos)@R).astype(np.float32),
+                saver=np.savez_compressed if a.archive_mode=="full" else np.savez
+                saver(clouds/f"env_{e:06d}.npz",target_camera=((np.concatenate(pts)-pos)@R).astype(np.float32),
                     target_rgb=np.concatenate(colors),scene_camera=((np.concatenate(scene)-pos)@R).astype(np.float32),
                     camera_position_world=pos,camera_to_world_R=R,object_pose_local=cpu(snap["pose"][i]-torch.cat((o[i],t([0.,0.,0.,0.])))),
                     joint_pos=cpu(snap["joints"][i]))
@@ -355,6 +358,9 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
         snap=snapshot();refs,obs=observe(folder,valid,snap)
         case.mark("GraspNet wrist-only inference")
         prediction=predict(folder,seed) if refs else dict(provider=None,results=[])
+        # Only temporary inference inputs created by this call are removed.
+        if a.archive_mode=="key":
+            for f in (folder/"clouds").glob("env_*.npz"):f.unlink()
         pred={b["env"]:b for b in prediction["results"]}
         tcp,homeq,_=ctl.tcp_pose();homeq=homeq.clone()
         options=[];trials=[[] for _ in range(n)];wins=[None]*n
@@ -437,10 +443,12 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
                     peak_position_drift_m=settle_report["peak_position_drift_m"][i],peak_rotation_drift_rad=settle_report["peak_rotation_drift_rad"][i]),
                 successful_grasp=grasp,physical_success=bool(win),success_evidence=win,
                 trials=trials[i],eligible_count=len(options[i]),graspnet_counts=pred.get(e,{}).get("counts"),
-                cloud=str((folder/"clouds"/f"env_{e:06d}.npz").relative_to(a.out)) if e in refs else None,
-                views={name:str((folder/"rgbd"/f"env_{e:06d}_{name}.npz").relative_to(a.out)) for name in ("external","wrist")} if any(v["env"]==e for v in obs) else {},
+                archive_mode=a.archive_mode,graspnet_seed=seed,
+                observation=[v for v in obs if v["env"]==e],
+                cloud=str((folder/"clouds"/f"env_{e:06d}.npz").relative_to(a.out)) if e in refs and a.archive_mode=="full" else None,
+                views={name:str((folder/"rgbd"/f"env_{e:06d}_{name}.npz").relative_to(a.out)) for name in ("external","wrist")} if a.archive_mode=="full" and any(v["env"]==e for v in obs) else {},
                 formal_ready=False))
-        write(folder/"states.json",dict(states=states,provider=prediction["provider"]))
+        write(folder/"states.json",dict(states=states,provider=prediction["provider"],archive_mode=a.archive_mode))
         case.mark("grasp evaluation complete")
         print("RAL_BANK_BATCH",folder.name,"positive",sum(b["label"]=="POSITIVE" for b in states),"hard",sum(b["label"]=="HARD_BOUNDED" for b in states),"states",len(states),flush=True)
         return states,snap
