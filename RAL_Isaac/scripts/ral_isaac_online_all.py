@@ -30,6 +30,10 @@ def main():
     p.add_argument("--hard-separation-deg",type=float,default=15.)
     p.add_argument("--easy-screen-count",type=int,default=24)
     p.add_argument("--easy-recheck-every",type=int,default=10)
+    p.add_argument("--case-envs",type=int,default=0,help="Number of audit-video worlds per selected batch")
+    p.add_argument("--case-rounds",type=int,default=2,help="Record early discovery/perturbation rounds per group")
+    p.add_argument("--case-ppo-rounds",type=int,default=2,help="Record first admitted PPO attempts per group")
+    p.add_argument("--case-fps",type=int,default=60)
     p.add_argument("--settle-window-s",type=float,default=2.)
     p.add_argument("--settle-timeout-s",type=float,default=12.)
     p.add_argument("--min-down",type=float,default=0.)
@@ -48,6 +52,8 @@ def main():
     if min(a.group_size,a.replicas,a.rounds,a.visit_rounds,a.top_k,a.min_positive,a.easy_recheck_every,a.infer_batch_size)<1 or a.group_size*a.replicas>32 or not 1<=a.min_hard_attempts<=a.top_k<=10:
         raise ValueError("Invalid collection budget; current camera backend supports at most 32 worlds")
     if a.rounds%a.visit_rounds:raise ValueError("--rounds must be a multiple of --visit-rounds (also when extending)")
+    if min(a.case_envs,a.case_rounds,a.case_ppo_rounds)<0 or not 1<=a.case_fps<=80:raise ValueError("Invalid case recording budget")
+    if a.case_envs and not shutil.which("ffmpeg"):raise RuntimeError("ffmpeg is required for case videos")
     m=read(a.manifest)
     seen=sorted([x for x in m["objects"] if x["split"]=="train"],key=lambda x:x["object_id"])
     unseen=[x for x in m["objects"] if x["split"]=="unseen"]
@@ -67,7 +73,7 @@ def main():
             if families[k]:ids.append(families[k].pop())
     groups=[ids[i:i+a.group_size] for i in range(0,len(ids),a.group_size)]
     a.out=a.out.resolve();a.out.mkdir(parents=True,exist_ok=True)
-    cfg={k:str(v) if isinstance(v,Path) else v for k,v in vars(a).items() if k not in ("rounds","max_visits","out")}
+    cfg={k:str(v) if isinstance(v,Path) else v for k,v in vars(a).items() if k not in ("rounds","max_visits","out","case_envs","case_rounds","case_ppo_rounds","case_fps")}
     cfg.update(protocol="ral_online_all_seen_v1",manifest_sha256=sha(a.manifest),contract_sha256=sha(a.contract),
                graspnet_checkpoint_sha256=sha(Path(a.graspnet_checkpoint)),groups=groups,unseen=[x["object_id"] for x in unseen])
     cf=a.out/"campaign_config.json";lf=a.out/"schedule.json"
@@ -136,7 +142,7 @@ def main():
                  "--headless","--enable_cameras","--device",a.device,"--out",str(d),"--exit-on-complete",
                  "--seed",str(a.seed+i*1000003)]
             for flag in ("top_k","reverse_per_positive","min_hard_attempts","min_positive","hard_separation_deg","easy_screen_count","easy_recheck_every",
-                         "settle_window_s","settle_timeout_s","min_down","jaw_effort","horizon","substeps","visual_points","infer_batch_size","policy_lr","width","height"):
+                         "settle_window_s","settle_timeout_s","min_down","jaw_effort","horizon","substeps","visual_points","infer_batch_size","policy_lr","width","height","case_envs","case_rounds","case_ppo_rounds","case_fps"):
                 cmd.extend(["--"+flag.replace("_","-"),str(getattr(a,flag))])
             if incoming:cmd.extend(["--online-init",str(a.out/incoming)])
             if (d/"collection_config.json").exists():cmd.append("--resume")
