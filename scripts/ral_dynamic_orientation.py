@@ -10,6 +10,7 @@ from datetime import datetime
 import hashlib
 import json
 import math
+import shutil
 import multiprocessing as mp
 import faulthandler
 from pathlib import Path
@@ -37,7 +38,11 @@ def write(p,x):
 def checkpoint(p,net,opt,update,task):
     tmp=p.with_suffix(".tmp.pt")
     torch.save(dict(model=net.state_dict(),optimizer=opt.state_dict(),obs_dim=net.actor[0].in_features,
-                    update=update,level=task.level),tmp);tmp.replace(p)
+                    update=update,level=task.level,
+                    refs=task.refs.detach().cpu(),reverse=task.reverse.detach().cpu(),
+                    random=task.random.detach().cpu(),difficulty=torch.as_tensor(task.rev_diff),
+                    original_refs=task.original_refs,
+                    pending_refs=torch.as_tensor(np.asarray(task.new_for_resets))),tmp);tmp.replace(p)
 
 class DiscoveryTask(RecoveryTask):
     def __init__(self,a,z,cfg):
@@ -354,12 +359,42 @@ def evaluate_frozen(task,net,out):
         return rep
     finally:task.evaluating=False
 
+def continue_archive(run,start,history,evaluations,verification,cfg0):
+    archive=run/"continuation_archive"/f"update_{start:05d}_{time.time_ns()}"
+    archive.mkdir(parents=True)
+    for rel in ("config.json","summary.json","reverse/training_history.json",
+                "reverse/checkpoint_evaluations.json","verification_history.json","orientation_preflight.json"):
+        src=run/rel
+        if src.exists():
+            dst=archive/rel;dst.parent.mkdir(parents=True,exist_ok=True)
+            shutil.copy2(src,dst)
+    policy=run/"reverse"/"policy.pt"
+    if policy.exists():shutil.copy2(policy,archive/"policy.pt")
+    for p in (run/"reverse"/"checkpoints").glob("update_*"):
+        if p.is_dir() and p.name[7:].isdigit() and int(p.name[7:])>start:
+            dst=archive/"checkpoints"/p.name;dst.parent.mkdir(exist_ok=True)
+            shutil.move(str(p),str(dst))
+    for p in (run/"verified").glob("check_*"):
+        if p.is_dir() and p.name[6:].isdigit() and int(p.name[6:])>=len(verification):
+            dst=archive/"verified"/p.name;dst.parent.mkdir(exist_ok=True)
+            shutil.move(str(p),str(dst))
+    for rel in ("summary.json","reverse/eval_summary.json","reverse/eval_poses.npz","reverse/eval_trace.npz"):
+        src=run/rel
+        if src.exists():
+            dst=archive/"previous_final"/rel;dst.parent.mkdir(parents=True,exist_ok=True)
+            shutil.move(str(src),str(dst))
+    write(run/"reverse"/"training_history.json",history)
+    write(run/"reverse"/"checkpoint_evaluations.json",evaluations)
+    write(run/"verification_history.json",verification)
+    return str(archive)
+
 def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument("--base",type=Path,required=True);p.add_argument("--dataset",type=Path,required=True)
     p.add_argument("--out",type=Path,required=True);p.add_argument("--until",required=True)
     p.add_argument("--machine",required=True,choices=("4090","3090"))
     p.add_argument("--warmstart",type=Path);p.add_argument("--resume-from",type=Path)
+    p.add_argument("--continue-in-place",action="store_true",help="Resume the last committed update in --out; preserve prior history and archive uncommitted tail")
     p.add_argument("--stage1-updates",type=int,default=100)
     p.add_argument("--stage2-updates",type=int,default=250)
     p.add_argument("--min-orientation-resets",type=int,default=64)
@@ -375,7 +410,7 @@ def main():
     p.add_argument("--known-bonus",type=float,default=3.);p.add_argument("--actual-bonus",type=float,default=10.)
     p.add_argument("--step-cost",type=float,default=.01);p.add_argument("--motion-cost",type=float,default=.005)
     a=p.parse_args()
-    if a.resume_from or a.warmstart:p.error("orientation v3 requires fresh weights; old checkpoints are incompatible")
+    if a.resume_from or a.warmstart:p.error("Use --continue-in-place with the same orientation run directory")
     if not (0<a.stage1_updates<a.stage2_updates) or a.min_orientation_resets<1 or not (0<a.known_rot<180):p.error("invalid orientation curriculum settings")
     if a.worker_recycle<1 or a.worker_timeout<=0:p.error("invalid worker settings")
     deadline=datetime.fromisoformat(a.until)
@@ -401,49 +436,71 @@ def main():
     gpu_name=torch.cuda.get_device_name(torch.device(a.device))
     if a.machine not in gpu_name:raise RuntimeError(f"Machine mismatch: requested {a.machine}, actual {gpu_name}")
     a.gpu_name=gpu_name
-    resume=None;start_update=0;start_transitions=0;source_envs=None;source_minibatch=None
-    if a.resume_from:
-        src=a.resume_from
+    resume=None;start_update=0;start_transitions=0
+    oldhistory=[];old_evals=[];old_verify=[];segments=[];cfg0=None
+    reward_changed=False;elapsed_offset=0.;resume_pending=[]
+    if a.continue_in_place:
+        src=a.out
         cfg0=read(src/"config.json")
+        if cfg0.get("protocol") not in ("dynamic_orientation_cost_v2","dynamic_orientation_cost_v3"):
+            raise RuntimeError("Only orientation v2/v3 runs can continue in place; absolute-pose runs need a separate migration.")
+        old=cfg0["settings"]
+        if old.get("machine")!=a.machine:raise RuntimeError("resume machine mismatch")
         if cfg0["dataset_sha256"]!=base["dataset_sha256"] or cfg0["pool_sha256"]!=hashlib.sha256((a.base/"frozen_pool.npz").read_bytes()).hexdigest():
             raise RuntimeError("resume dataset/pool hash mismatch")
-        source_envs=int(cfg0["settings"]["envs"]);source_minibatch=int(cfg0["settings"]["minibatch"])
-        for k in ("steps","horizon","known_pos","known_rot","shape_weight","known_bonus","actual_bonus","step_cost","motion_cost","lr","epochs"):
-            if cfg0["settings"].get(k)!=getattr(a,k):raise RuntimeError("resume setting mismatch: "+k)
+        for k in ("envs","minibatch","steps","horizon","known_rot","rot_tol","shape_weight","known_bonus","actual_bonus","step_cost","motion_cost","lr","epochs","stage1_updates","stage2_updates","max_refs","max_reverse","verify_every","verify_count","eval_every","new_drops","pos_step","rot_step","servo_profile","collision_mode","deep_contact_m"):
+            if old.get(k)!=getattr(a,k):raise RuntimeError("resume setting mismatch: "+k)
+        reward_changed=cfg0["protocol"]=="dynamic_orientation_cost_v2"
         resume=torch.load(src/"reverse"/"policy.pt",map_location="cpu",weights_only=True)
         start_update=int(resume["update"])
-        if start_update<1 or start_update>=a.updates:raise RuntimeError("invalid resume update")
-        oldhistory=read(src/"reverse"/"training_history.json")
-        match=[r for r in oldhistory if int(r["update"])+1==start_update]
-        if len(match)!=1:raise RuntimeError("resume checkpoint/history mismatch")
-        start_transitions=int(match[0]["transitions"])
-        if source_envs!=a.envs or source_minibatch!=a.minibatch:
-            print("RAL_RESUME_BATCH_CHANGE",json.dumps(dict(old_envs=source_envs,new_envs=a.envs,old_minibatch=source_minibatch,new_minibatch=a.minibatch,start_transitions=start_transitions)),flush=True)
-        with np.load(src/"positive_bank.npz",allow_pickle=False) as f:resume_bank={k:f[k].copy() for k in f.files}
-        with np.load(src/"dynamic_reset_pool.npz",allow_pickle=False) as f:resume_pool={k:f[k].copy() for k in f.files}
-        if str(resume_bank["signature"].item())!=str(z["signature"].item()) or len(resume_bank["refs"])!=match[0]["bank_size"]:
-            raise RuntimeError("bank/checkpoint mismatch; preserve source and recover a matching snapshot")
+        if start_update<1 or start_update>=a.updates:raise RuntimeError("No completed checkpoint or target --updates already reached")
+        all_history=read(src/"reverse"/"training_history.json")
+        oldhistory=[row for row in all_history if int(row["update"])<start_update]
+        if len(oldhistory)!=start_update or any(int(row["update"])!=j for j,row in enumerate(oldhistory)):
+            raise RuntimeError("resume checkpoint/history mismatch")
+        last=oldhistory[-1];start_transitions=int(last["transitions"]);elapsed_offset=float(last["elapsed_s"])
+        ep=src/"reverse"/"checkpoint_evaluations.json";vp=src/"verification_history.json"
+        old_evals=[x for x in (read(ep) if ep.exists() else []) if int(x["update"])<=start_update]
+        old_verify=[x for x in (read(vp) if vp.exists() else []) if int(x["update"])<=start_update]
+        segments=cfg0.get("continuation_segments",[])
+        if all(k in resume for k in ("refs","reverse","random","difficulty","original_refs")):
+            resume_bank=dict(refs=resume["refs"].numpy(),original_count=int(resume["original_refs"]))
+            resume_pool={k:resume[k].numpy() for k in ("random","reverse","difficulty")}
+            if "pending_refs" in resume:resume_pending=list(resume["pending_refs"].numpy())
+        else:
+            # Legacy v2/v3 checkpoints did not embed the bank. Only use a
+            # matching saved bank; fail closed on an interrupted bank update.
+            with np.load(src/"positive_bank.npz",allow_pickle=False) as f:
+                if str(f["signature"].item())!=str(z["signature"].item()):raise RuntimeError("bank signature mismatch")
+                resume_bank={k:f[k].copy() for k in f.files}
+            with np.load(src/"dynamic_reset_pool.npz",allow_pickle=False) as f:resume_pool={k:f[k].copy() for k in f.files}
+            if any(int(x["update"])>=start_update and int(x.get("new_references",0)) for x in all_history):
+                raise RuntimeError("Legacy checkpoint has later bank mutations; do not overwrite run")
+        if len(resume_bank["refs"])!=int(last["bank_size"]):
+            raise RuntimeError("bank/checkpoint mismatch; preserve source")
         if any(not np.isfinite(resume_pool[k]).all() or not len(resume_pool[k]) for k in ("random","reverse","difficulty")):
             raise RuntimeError("invalid resumed pool")
-        if len(resume_pool["reverse"])!=len(resume_pool["difficulty"]):raise RuntimeError("pool difficulty mismatch")
-        print("RAL_RESUME_SOURCE",str(src),"update",start_update,"bank",len(resume_bank["refs"]),"pool",len(resume_pool["reverse"]),flush=True)
-    a.out.mkdir(parents=True,exist_ok=False)
-    out=a.out/"reverse";out.mkdir()
+        if not np.isfinite(resume_bank["refs"]).all() or len(resume_pool["reverse"])!=len(resume_pool["difficulty"]):
+            raise RuntimeError("invalid reference bank or pool difficulty")
+        print("RAL_CONTINUE_SOURCE",json.dumps(dict(machine=a.machine,update=start_update,
+              bank=len(resume_bank["refs"]),reverse_pool=len(resume_pool["reverse"]),reward_changed=reward_changed,
+              previous_history=len(all_history),retained_history=len(oldhistory))),flush=True)
+    else:
+        a.out.mkdir(parents=True,exist_ok=False)
+    out=a.out/"reverse";out.mkdir(exist_ok=a.continue_in_place)
     with np.load(a.base/"frozen_pool.npz",allow_pickle=False) as f:pool={k:f[k].copy() for k in f.files}
     if str(pool["signature"].item())!=str(z["signature"].item()) or str(pool["scene"].item())!=str(z["scene"].item()):
         raise RuntimeError("pool identity mismatch")
     if not np.all((z["split"][pool["ref_source_id"]]=="train")&(z["labels"][pool["ref_source_id"]]==1)):
         raise RuntimeError("reference leakage")
     if not np.all(z["split"][pool["eval_source_id"]]=="test"):raise RuntimeError("test manifest mismatch")
-    save_npz(a.out/"frozen_pool.npz",**pool)
-    write(a.out/"config.json",dict(protocol="dynamic_orientation_cost_v3",deadline=a.until,
-          pool_sha256=hashlib.sha256((a.base/"frozen_pool.npz").read_bytes()).hexdigest(),
-          dataset_sha256=base["dataset_sha256"],settings={k:str(v) if isinstance(v,Path) else v for k,v in vars(a).items()}))
+    if not a.continue_in_place:save_npz(a.out/"frozen_pool.npz",**pool)
     torch.manual_seed(a.seed);np.random.seed(a.seed)
     task=DiscoveryTask(a,z,cfg);task.install(pool);task.original_refs=len(task.refs);task.new_for_resets=[]
     if resume is not None:
         task.refs=task.e.t(resume_bank["refs"]);task.original_refs=int(resume_bank["original_count"])
         task.random=task.e.t(resume_pool["random"]);task.reverse=task.e.t(resume_pool["reverse"]);task.rev_diff=resume_pool["difficulty"]
+        task.new_for_resets=list(resume_pending)
     eligible=task.refresh_reverse()
     eval_near=int((task.measure(task.e.t(task.eval_q))[3]<=np.radians(a.known_rot)).sum())
     preflight=dict(status="READY" if eligible>=a.min_orientation_resets else "INSUFFICIENT_ORIENTATION_RESETS",
@@ -451,32 +508,50 @@ def main():
           reverse_eligible=eligible,required=a.min_orientation_resets,
           eval_total=len(task.eval_q),eval_initial_near=eval_near,
           initial_angle_quantiles_deg=(np.quantile(task.rev_diff,[0,.25,.5,.75,1])*a.rot_tol).tolist())
-    write(a.out/"orientation_preflight.json",preflight)
+    if not a.continue_in_place:write(a.out/"orientation_preflight.json",preflight)
     print("RAL_ORIENTATION_PREFLIGHT",json.dumps(preflight),flush=True)
     if eligible<a.min_orientation_resets:
         raise RuntimeError("Insufficient orientation-only reverse tasks; do not silently loosen the criterion or train on already-near states.")
     task.begin_mode("reverse")
     net=ActorCritic(task.obs().shape[1]).to(task.device)
-    if a.warmstart:
-        old=torch.load(a.warmstart,map_location=task.device,weights_only=True)["model"]
-        # Actor warm-start, critic restarts because reward semantics changed.
-        net.load_state_dict({k:v for k,v in old.items() if k.startswith("actor.") or k=="logstd"},strict=False)
-        print("RAL_DISCOVERY_WARMSTART",str(a.warmstart),flush=True)
     opt=torch.optim.Adam(net.parameters(),lr=a.lr,eps=1e-5)
     if resume is not None:
-        net.load_state_dict(resume["model"]);opt.load_state_dict(resume["optimizer"])
+        if int(resume["obs_dim"])!=net.actor[0].in_features:raise RuntimeError("obs dimension mismatch")
+        if reward_changed:
+            # Actor and exploration scale survive; critic and Adam are fresh
+            # because value targets changed. No old reward returns are replayed.
+            actor={k:v for k,v in resume["model"].items() if k.startswith("actor.") or k=="logstd"}
+            net.load_state_dict(actor,strict=False)
+        else:
+            net.load_state_dict(resume["model"]);opt.load_state_dict(resume["optimizer"])
+        task.level=int(resume["level"])
         task.rng=np.random.default_rng(a.seed+109+start_update);task.restart(task.all)
         torch.manual_seed(a.seed+start_update)
+        archive=continue_archive(a.out,start_update,oldhistory,old_evals,old_verify,cfg0)
+        segments=list(segments)+[dict(start_after_update=start_update,from_protocol=cfg0["protocol"],
+              to_protocol="dynamic_orientation_cost_v3",reward_changed=reward_changed,
+              actor_restored=True,critic_restored=not reward_changed,optimizer_restored=not reward_changed,
+              archive=archive,at=datetime.now().astimezone().isoformat())]
+        print("RAL_CONTINUE_READY",json.dumps(segments[-1]),flush=True)
+    write(a.out/"config.json",dict(protocol="dynamic_orientation_cost_v3",deadline=a.until,
+          pool_sha256=hashlib.sha256((a.base/"frozen_pool.npz").read_bytes()).hexdigest(),
+          dataset_sha256=base["dataset_sha256"],continuation_segments=segments,
+          settings={k:str(v) if isinstance(v,Path) else v for k,v in vars(a).items()}))
+    write(a.out/"orientation_preflight.json",preflight)
     verifier=Verifier(a,z,cfg,a.out)
-    recent=deque(maxlen=100);history=[];evaluations=[];rolling=deque(maxlen=10)
+    verifier.rows=list(old_verify)
+    for k in range(max(0,len(old_verify)-512),len(old_verify)):
+        vp=a.out/"verified"/f"check_{k:05d}"/"candidate_qpos.npy"
+        if vp.exists():verifier.checked.append(np.load(vp,allow_pickle=False))
+    recent=deque(maxlen=100);history=list(oldhistory);evaluations=list(old_evals);rolling=deque(maxlen=10)
     running=torch.zeros(task.n,device=task.device);started=time.time()
     completed=start_update;last_eval=None;stop_reason="BUDGET_OR_DEADLINE"
-    if resume is not None:
-        write(a.out/"resume_source.json",dict(source=str(a.resume_from),checkpoint_update=start_update,checkpoint_transitions=start_transitions,source_envs=source_envs,new_envs=a.envs,source_minibatch=source_minibatch,new_minibatch=a.minibatch,source_history_last_update=int(oldhistory[-1]["update"])+1,bank_size=len(task.refs),reverse_pool=len(task.reverse),note="Model and optimizer restored; new reset states/RNG; discarded partial rollout and uncommitted verification. Source evidence retained separately."))
-        checkpoint(out/"policy.pt",net,opt,start_update,task)
-        save_npz(a.out/"dynamic_reset_pool.npz",reverse=task.reverse.detach().cpu().numpy(),difficulty=task.rev_diff,random=task.random.detach().cpu().numpy())
     save_npz(a.out/"positive_bank.npz",refs=task.refs.detach().cpu().numpy(),original_count=np.array(task.original_refs),
              scene=z["scene"],signature=z["signature"])
+    save_npz(a.out/"dynamic_reset_pool.npz",reverse=task.reverse.detach().cpu().numpy(),difficulty=task.rev_diff,
+             random=task.random.detach().cpu().numpy())
+    # Commit the restored actor/critic and exact bank together before rollout.
+    if resume is not None:checkpoint(out/"policy.pt",net,opt,start_update,task)
     try:
         for update in range(start_update+1,a.updates+1):
             if time.time()>=stop:break
@@ -541,9 +616,9 @@ def main():
                      proxy_neighborhood_events=proxies,actual_grasp_success=actualn,actual_grasp_checks=checks,
                      bank_size=len(task.refs),new_references=added,reverse_pool=len(task.reverse),
                      interrupted_training_episodes=interrupted,curriculum_level=task.level,
-                     eligible_reverse_pool=len(task.eligible),machine=a.machine,
+                     eligible_reverse_pool=len(task.eligible),machine=a.machine,reward_version=a.reward_version,
                      mean_episode_reward=float(np.mean(recent)) if recent else None,mean_loss=float(np.mean(losses)),
-                     elapsed_s=time.time()-started,rolling_steps_per_second=task.n*a.steps/max(1e-6,float(np.mean(rolling))),
+                     elapsed_s=elapsed_offset+time.time()-started,rolling_steps_per_second=task.n*a.steps/max(1e-6,float(np.mean(rolling))),
                      eta_both_training_s=min(max(0,stop-time.time()),max(0,a.updates-update)*float(np.mean(rolling))),overall_training_progress=update/a.updates)
             history.append(row);write(out/"training_history.json",history)
             print("RAL_DISCOVERY_PPO",json.dumps(row),flush=True)
@@ -551,7 +626,7 @@ def main():
                   f"remaining={duration(row['eta_both_training_s'])} refs={len(task.refs)} checks={len(verifier.rows)} "
                   f"actual={sum(r['grasp_success'] is True for r in verifier.rows)} known={knownn}/{ep} touch={touches}/{ep}",flush=True)
             if update%a.eval_every==0 and time.time()<stop-60:
-                folder=out/"checkpoints"/f"update_{update:05d}";folder.mkdir(parents=True)
+                folder=out/"checkpoints"/f"update_{update:05d}";folder.mkdir(parents=True,exist_ok=False)
                 checkpoint(folder/"policy.pt",net,opt,update,task)
                 rep=evaluate_frozen(task,net,folder)
                 item=dict(update=update,transitions=row["transitions"],bank_size=len(task.refs),
