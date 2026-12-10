@@ -209,7 +209,7 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
         nonlocal targets
         case.mark(name)
         stride=a.grasp_control_stride
-        budget={"pregrasp":640,"approach":320,"lift":320}[name]
+        budget={"pregrasp":960,"approach":480,"lift":1200}[name]
         p,q,_=ctl.tcp_pose()
         # Intermediate spacing is ~15 mm / 0.10 rad, capped to the old
         # waypoint count. Advancing still requires actual tracking.
@@ -237,9 +237,11 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
                 peak=torch.maximum(peak,torch.nan_to_num(pe,nan=1e3))
                 err=pe+.10*ae
                 improved=err<best-.0003
-                best=torch.minimum(best,err)
+                # Compare with last significant improvement, not the previous
+                # minimum: slow but cumulative progress must reset the timer.
+                best=torch.where(improved,err,best)
                 stalled=torch.where(improved,torch.zeros_like(stalled),stalled+stride)
-                bad|=((stalled>=80)|(age>=120)|(pe>.10)|~torch.isfinite(err))&~done
+                bad|=((stalled>=160)|(age>=240)|(pe>.10)|~torch.isfinite(err))&~done
                 reached=(pe<.006)&(ae<.05)&~bad&~done
                 done|=reached&(idx>=count)
                 advance=reached&(idx<count)
@@ -271,7 +273,12 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
         result=done&~bad&((pp-gp).norm(dim=1)<.012)&(orientation_error(gq,qq).norm(dim=1)<.10)&(clearance(pp,qq)>=-.003)
         diag=dict(phase=name,steps=k+1,success=cpu(result),controller="fast",peak_error_m=cpu(peak),min_finger_z_m=cpu(min_z),
                   peak_sampled_target_contact_n=cpu(torch.zeros_like(peak)),wall_seconds=round(time.monotonic()-start,3),
-                  waypoint_count=cpu(count),last_waypoint=cpu(idx),stalled_steps=cpu(stalled))
+                  waypoint_count=cpu(count),last_waypoint=cpu(idx),stalled_steps=cpu(stalled),
+                  bad=cpu(bad),done=cpu(done),final_position_error_m=cpu((pp-gp).norm(dim=1)),
+                  final_rotation_error_rad=cpu(orientation_error(gq,qq).norm(dim=1)),
+                  final_joint_pos=cpu(robot.data.joint_pos[:,ctl.arm_ids]),
+                  joint_limit_margin_rad=cpu(torch.minimum(robot.data.joint_pos[:,ctl.arm_ids]-lim[...,0],lim[...,1]-robot.data.joint_pos[:,ctl.arm_ids]).amin(1)),
+                  target_local=cpu(gp-o),target_quaternion=cpu(gq),actual_local=cpu(pp-o),actual_quaternion=cpu(qq))
         return result,diag
     def grasp_phase(name,gp,gq,active,waypoints):
         if a.grasp_controller=="fast":return fast_grasp_phase(name,gp,gq,active,waypoints)
@@ -440,7 +447,7 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
             options.append(dict(rank=rank+1,score=float(g[0]),width_m=float(g[1]),tcp=p.tolist(),rotation=R.tolist(),approach=d.tolist(),finger_clearance_m=z))
         options.sort(key=lambda b:(-b["approach"][2] if a.candidate_policy=="vertical" else b["score"],b["score"]),reverse=True)
         return options[:a.top_k]
-    def evaluate(folder,valid,kind,parent_ids,seed,settle_report):
+    def evaluate(folder,valid,kind,parent_ids,seed,settle_report,regression_candidate=None):
         folder.mkdir(parents=True,exist_ok=True)
         progress_context["batch"]=folder.name
         progress("observe",stable_worlds=int(valid.sum()))
@@ -451,7 +458,8 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
         case.mark("GraspNet wrist-only inference")
         progress("graspnet_inference",wrist_eligible=len(refs))
         infer_start=time.monotonic()
-        prediction=predict(folder,seed) if refs else dict(provider=None,results=[])
+        prediction=(dict(provider=dict(mode="recorded_m3_candidate_regression_only"),results=[]) if regression_candidate is not None
+                    else predict(folder,seed) if refs else dict(provider=None,results=[]))
         progress("graspnet_complete",inference_seconds=round(time.monotonic()-infer_start,2))
         # Only temporary inference inputs created by this call are removed.
         if a.archive_mode=="key":
@@ -461,7 +469,10 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
         options=[];trials=[[] for _ in range(n)];wins=[None]*n
         for i,e in enumerate(envs):
             options.append(options_for(i,pred.get(e,{}),refs[e],homeq[i]) if e in refs else [])
-        write(folder/"eligible_candidates.json",dict(options={str(e):v for e,v in zip(envs,options)},top_k=a.top_k))
+        if regression_candidate is not None:
+            if n!=1:raise RuntimeError("Regression must use exactly one world")
+            options=[[regression_candidate]] if bool(valid[0]) else [[]]
+        write(folder/"eligible_candidates.json",dict(options={str(e):v for e,v in zip(envs,options)},top_k=a.top_k,regression_only=regression_candidate is not None))
         for k in range(max((len(x) for x in options),default=0)):
             want=torch.tensor([bool(valid[i]) and wins[i] is None and k<len(options[i]) for i in range(n)],device=device)
             if not bool(want.any()):break
@@ -625,6 +636,27 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
         else:online.screen={}
         print("RAL_ONLINE_SHARED_LOAD",dict(local_last_round=last_round,visit_start=a.online_init_round,incoming=str(a.online_init) if a.online_init else None,updates=online.updates,ppo_samples=online.samples,visual_samples=online.visual.samples),flush=True)
     try:
+        if a.regression_file:
+            source=read(a.regression_file)
+            rec=next((b for b in source["records"] if b["env"]==0 and b["physical_success"]),None)
+            if rec is None or rec["object_id"]!=rows[0]["object_id"]:raise ValueError("Regression needs the matching M3 successful env-0 record")
+            candidate=dict(rec["candidate"])
+            # env 0 of the M3 record has origin [0,0,0]. No target/pose editing.
+            candidate["tcp"]=(np.array(candidate["tcp"])+o[0].cpu().numpy()).tolist()
+            initial=t(rec["before"]).reshape(1,7);initial[:,:3]+=o
+            folder=a.out/"batches"/"known_positive";folder.mkdir(parents=True,exist_ok=True)
+            case.start("known_positive",[0])
+            reset(initial,settle=0);ready,settle=wait_settled(allmask)
+            p=world_pose();dp=(p[:,:3]-initial[:,:3]).norm(dim=1);dr=orientation_error(p[:,3:7],initial[:,3:7]).norm(dim=1)
+            ready&=(dp<=.003)&(dr<=math.radians(3))
+            states,_=evaluate(folder,ready,"controller_regression",[None],a.seed,settle,regression_candidate=candidate)
+            case.close(states)
+            ok=bool(states and states[0]["physical_success"])
+            write(a.out/"regression_result.json",dict(status="REGRESSION_PASS" if ok else "REGRESSION_FAIL",controller=a.grasp_controller,
+                original_file=str(a.regression_file.resolve()),object_id=rec["object_id"],pose_match=bool(ready[0]),
+                position_error_m=cpu(dp),rotation_error_rad=cpu(dr),states=states,training=False,graspnet_rerun=False))
+            print("RAL_CONTROLLER_REGRESSION",a.grasp_controller,"PASS" if ok else "FAIL",flush=True)
+            return 0 if ok else 2
         if a.replay_spec:
             spec=read(a.replay_spec)
             if spec.get("protocol")!="ral_collection_pair_v1" or n!=1:raise ValueError("Invalid single-object pair spec")
