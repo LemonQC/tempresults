@@ -41,7 +41,7 @@ def checkpoint(p,net,opt,update,task):
                     update=update,level=task.level,
                     refs=task.refs.detach().cpu(),reverse=task.reverse.detach().cpu(),
                     random=task.random.detach().cpu(),difficulty=torch.as_tensor(task.rev_diff),
-                    original_refs=task.original_refs,
+                    original_refs=task.original_refs,reward_version=task.a.reward_version,
                     pending_refs=torch.as_tensor(np.asarray(task.new_for_resets))),tmp);tmp.replace(p)
 
 class DiscoveryTask(RecoveryTask):
@@ -395,6 +395,7 @@ def main():
     p.add_argument("--machine",required=True,choices=("4090","3090"))
     p.add_argument("--warmstart",type=Path);p.add_argument("--resume-from",type=Path)
     p.add_argument("--continue-in-place",action="store_true",help="Resume the last committed update in --out; preserve prior history and archive uncommitted tail")
+    p.add_argument("--migrate-absolute",action="store_true",help="Explicitly transfer the old absolute-pose actor and bank to the orientation-only objective")
     p.add_argument("--stage1-updates",type=int,default=100)
     p.add_argument("--stage2-updates",type=int,default=250)
     p.add_argument("--min-orientation-resets",type=int,default=64)
@@ -410,7 +411,8 @@ def main():
     p.add_argument("--known-bonus",type=float,default=3.);p.add_argument("--actual-bonus",type=float,default=10.)
     p.add_argument("--step-cost",type=float,default=.01);p.add_argument("--motion-cost",type=float,default=.005)
     a=p.parse_args()
-    if a.resume_from or a.warmstart:p.error("Use --continue-in-place with the same orientation run directory")
+    if a.resume_from or a.warmstart:p.error("Use --continue-in-place with the same run directory")
+    if a.migrate_absolute and not a.continue_in_place:p.error("--migrate-absolute requires --continue-in-place")
     if not (0<a.stage1_updates<a.stage2_updates) or a.min_orientation_resets<1 or not (0<a.known_rot<180):p.error("invalid orientation curriculum settings")
     if a.worker_recycle<1 or a.worker_timeout<=0:p.error("invalid worker settings")
     deadline=datetime.fromisoformat(a.until)
@@ -438,29 +440,35 @@ def main():
     a.gpu_name=gpu_name
     resume=None;start_update=0;start_transitions=0
     oldhistory=[];old_evals=[];old_verify=[];segments=[];cfg0=None
-    reward_changed=False;elapsed_offset=0.;resume_pending=[]
+    reward_changed=False;elapsed_offset=0.;resume_pending=[];curriculum_origin=0
     if a.continue_in_place:
         src=a.out
         cfg0=read(src/"config.json")
-        if cfg0.get("protocol") not in ("dynamic_orientation_cost_v2","dynamic_orientation_cost_v3"):
-            raise RuntimeError("Only orientation v2/v3 runs can continue in place; absolute-pose runs need a separate migration.")
+        protocol=cfg0.get("protocol");absolute=protocol=="dynamic_positive_cost_v1"
+        if protocol not in ("dynamic_orientation_cost_v2","dynamic_orientation_cost_v3","dynamic_positive_cost_v1") or (absolute and not a.migrate_absolute):
+            raise RuntimeError("Absolute-pose migration requires explicit --migrate-absolute; other protocols unsupported.")
         old=cfg0["settings"]
-        if old.get("machine")!=a.machine:raise RuntimeError("resume machine mismatch")
+        if (not absolute or old.get("machine") is not None) and old.get("machine")!=a.machine:raise RuntimeError("resume machine mismatch")
         if cfg0["dataset_sha256"]!=base["dataset_sha256"] or cfg0["pool_sha256"]!=hashlib.sha256((a.base/"frozen_pool.npz").read_bytes()).hexdigest():
             raise RuntimeError("resume dataset/pool hash mismatch")
-        for k in ("envs","minibatch","steps","horizon","known_rot","rot_tol","shape_weight","known_bonus","actual_bonus","step_cost","motion_cost","lr","epochs","stage1_updates","stage2_updates","max_refs","max_reverse","verify_every","verify_count","eval_every","new_drops","pos_step","rot_step","servo_profile","collision_mode","deep_contact_m"):
+        shared=("envs","minibatch","steps","horizon","rot_tol","shape_weight","known_bonus","actual_bonus","step_cost","motion_cost","lr","epochs","max_refs","max_reverse","verify_every","verify_count","eval_every","new_drops","pos_step","rot_step","servo_profile","collision_mode","deep_contact_m")
+        for k in shared+(() if absolute else ("known_rot","stage1_updates","stage2_updates")):
             if old.get(k)!=getattr(a,k):raise RuntimeError("resume setting mismatch: "+k)
-        reward_changed=cfg0["protocol"]=="dynamic_orientation_cost_v2"
         resume=torch.load(src/"reverse"/"policy.pt",map_location="cpu",weights_only=True)
+        reward_changed=absolute or resume.get("reward_version", "orientation_simple_v3" if protocol=="dynamic_orientation_cost_v3" else "orientation_v2")!=a.reward_version
         start_update=int(resume["update"])
+        curriculum_origin=start_update if absolute else int(cfg0.get("curriculum_origin_update",0))
         if start_update<1 or start_update>=a.updates:raise RuntimeError("No completed checkpoint or target --updates already reached")
         all_history=read(src/"reverse"/"training_history.json")
         oldhistory=[row for row in all_history if int(row["update"])<start_update]
         if len(oldhistory)!=start_update or any(int(row["update"])!=j for j,row in enumerate(oldhistory)):
             raise RuntimeError("resume checkpoint/history mismatch")
+        old_reward="absolute_pose_v1" if absolute else "orientation_v2" if protocol=="dynamic_orientation_cost_v2" else "orientation_simple_v3"
+        for row in oldhistory:row.setdefault("reward_version",old_reward)
         last=oldhistory[-1];start_transitions=int(last["transitions"]);elapsed_offset=float(last["elapsed_s"])
         ep=src/"reverse"/"checkpoint_evaluations.json";vp=src/"verification_history.json"
         old_evals=[x for x in (read(ep) if ep.exists() else []) if int(x["update"])<=start_update]
+        for row in old_evals:row.setdefault("distance_metric","absolute_xyz_SO3" if absolute else "SO3_geodesic_over_rot_tol")
         old_verify=[x for x in (read(vp) if vp.exists() else []) if int(x["update"])<=start_update]
         segments=cfg0.get("continuation_segments",[])
         if all(k in resume for k in ("refs","reverse","random","difficulty","original_refs")):
@@ -524,7 +532,7 @@ def main():
             net.load_state_dict(actor,strict=False)
         else:
             net.load_state_dict(resume["model"]);opt.load_state_dict(resume["optimizer"])
-        task.level=int(resume["level"])
+        task.level=0 if absolute else int(resume["level"])
         task.rng=np.random.default_rng(a.seed+109+start_update);task.restart(task.all)
         torch.manual_seed(a.seed+start_update)
         archive=continue_archive(a.out,start_update,oldhistory,old_evals,old_verify,cfg0)
@@ -535,7 +543,7 @@ def main():
         print("RAL_CONTINUE_READY",json.dumps(segments[-1]),flush=True)
     write(a.out/"config.json",dict(protocol="dynamic_orientation_cost_v3",deadline=a.until,
           pool_sha256=hashlib.sha256((a.base/"frozen_pool.npz").read_bytes()).hexdigest(),
-          dataset_sha256=base["dataset_sha256"],continuation_segments=segments,
+          dataset_sha256=base["dataset_sha256"],continuation_segments=segments,curriculum_origin_update=curriculum_origin,
           settings={k:str(v) if isinstance(v,Path) else v for k,v in vars(a).items()}))
     write(a.out/"orientation_preflight.json",preflight)
     verifier=Verifier(a,z,cfg,a.out)
@@ -557,7 +565,8 @@ def main():
             if time.time()>=stop:break
             if len(task.eligible)<a.min_orientation_resets:
                 stop_reason="ORIENTATION_POOL_COVERED";break
-            level=0 if update<=a.stage1_updates else 1 if update<=a.stage2_updates else 2
+            curriculum_update=update-curriculum_origin
+            level=0 if curriculum_update<=a.stage1_updates else 1 if curriculum_update<=a.stage2_updates else 2
             if level!=task.level:
                 task.level=level;task.restart(task.all);running.zero_()
                 print("RAL_ORIENTATION_CURRICULUM",json.dumps(dict(update=update,level=level,eligible=len(task.eligible))),flush=True)
