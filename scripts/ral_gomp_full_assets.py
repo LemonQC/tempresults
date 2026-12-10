@@ -1,0 +1,330 @@
+#!/usr/bin/env python3
+"""Build a full official GOMP object manifest plus genuine additional meshes.
+Preserves every official split entry, its native mesh and declared scale.
+Uses a separate SR5 scene namespace; never changes m3 scenes or old training.
+GraspNet non-YCB IDs are optional extension candidates, not invented assets.
+Requires pxr (USD Python bindings), numpy, mujoco and trimesh for extra meshes.
+"""
+import argparse
+import copy
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import tempfile
+import xml.etree.ElementTree as ET
+import numpy as np
+import mujoco as mj
+from ral_multi_prepare import inspect_scene, write, read
+
+PROTOCOL="ral_multi_manifest_v1"
+OFFICIAL_COUNTS={"seen":66,"unseen":20}
+GRASPNET_NON_YCB=tuple(i for i in range(33,88) if i not in (45,71))
+
+def sha(p):return hashlib.sha256(Path(p).read_bytes()).hexdigest()
+def scale3(x):
+    a=np.asarray(x,dtype=float)
+    if a.ndim==0:a=np.repeat(a,3)
+    if a.shape!=(3,) or not np.isfinite(a).all() or np.any(a<=0):raise ValueError("Invalid scale")
+    return a
+
+def official(root):
+    rows=[];hashes={}
+    for split,n in OFFICIAL_COUNTS.items():
+        p=root/(split+".json");entries=read(p);hashes[split]=sha(p)
+        if not isinstance(entries,list) or len(entries)!=n:
+            raise RuntimeError(f"Unexpected official {split} list length: {len(entries)} vs {n}; verify source")
+        ids=set()
+        for j,e in enumerate(entries):
+            i=int(e.get("id",j))
+            if i in ids:raise RuntimeError("Duplicate official ID")
+            ids.add(i)
+            raw=e["usd_path"];prefix="data/GOMP_USD/"
+            if not raw.startswith(prefix):raise RuntimeError("Unexpected GOMP path: "+raw)
+            rel=Path(raw[len(prefix):])
+            if rel.is_absolute() or ".." in rel.parts:raise RuntimeError("Invalid source path")
+            rows.append(dict(object_id=f"gomp_{split}_{i:03d}",split="train" if split=="seen" else "unseen",
+                             source="GOMP",official_split=split,official_id=i,source_path=raw,
+                             source_file=root/rel,scale=scale3(e["scale"]).tolist()))
+    return rows,hashes
+
+def usd_mesh(p,scale):
+    from pxr import Usd,UsdGeom
+    stage=Usd.Stage.Open(str(p.resolve()))
+    if not stage:raise RuntimeError("Cannot open USD")
+    root=stage.GetDefaultPrim()
+    if not root:
+        roots=list(stage.GetPseudoRoot().GetChildren())
+        if len(roots)!=1:raise RuntimeError("No unique USD object root")
+        root=roots[0]
+    # Follow upstream GOMP selection: root mesh, direct mesh child,
+    # or mesh under the geometry Xform. If neither, fail rather than substitute.
+    prim=None
+    if root.IsA(UsdGeom.Mesh):prim=root
+    else:
+        for child in root.GetChildren():
+            if child.IsA(UsdGeom.Mesh):prim=child;break
+            if child.GetName()=="geometry":
+                for grand in child.GetChildren():
+                    if grand.IsA(UsdGeom.Mesh):prim=grand;break
+                if prim is not None:break
+    if prim is None:raise RuntimeError("No mesh in GOMP-supported USD layout")
+    mesh=UsdGeom.Mesh(prim)
+    v=np.asarray(mesh.GetPointsAttr().Get(),dtype=np.float64)
+    counts=np.asarray(mesh.GetFaceVertexCountsAttr().Get(),dtype=int)
+    ix=np.asarray(mesh.GetFaceVertexIndicesAttr().Get(),dtype=int)
+    if counts.ndim!=1 or np.any(counts!=3) or ix.size!=3*len(counts):
+        raise RuntimeError("Expected upstream triangular mesh, not silently triangulated")
+    f=ix.reshape(-1,3)
+    cache=UsdGeom.XformCache()
+    # Use proper USD row-vector composition; exclude root transform/scale,
+    # then apply the official scale once, as in the GOMP loader.
+    transform=cache.GetLocalToWorldTransform(prim)*cache.GetLocalToWorldTransform(root).GetInverse()
+    mat=np.asarray(transform,dtype=float)
+    v=(v@mat[:3,:3]+mat[3,:3])*scale3(scale)
+    if np.linalg.det(mat[:3,:3])<0:f=f[:,[0,2,1]]
+    if mesh.GetOrientationAttr().Get()==UsdGeom.Tokens.leftHanded:f=f[:,[0,2,1]]
+    layers=[]
+    for layer in stage.GetUsedLayers():
+        path=Path(layer.realPath) if layer.realPath else None
+        if path is not None and path.is_file():layers.append(sha(path))
+    return v,f,dict(mesh_prim=str(prim.GetPath()),usd_meters_per_unit=float(UsdGeom.GetStageMetersPerUnit(stage)),
+                     usd_layer_sha256=sorted(set(layers)),transform="root-relative USD transform + declared scale once")
+
+def extra_mesh(p,scale):
+    import trimesh
+    m=trimesh.load(str(p),force="mesh",process=False)
+    if not isinstance(m,trimesh.Trimesh):raise RuntimeError("Expected one mesh")
+    return np.asarray(m.vertices,float)*scale3(scale),np.asarray(m.faces,int),dict(transform="mesh native units times declared scale")
+
+def validate_mesh(v,f):
+    if v.ndim!=2 or v.shape[1]!=3 or f.ndim!=2 or f.shape[1]!=3 or len(v)<4 or not len(f):
+        raise RuntimeError("Invalid triangular geometry")
+    if not np.isfinite(v).all() or f.min()<0 or f.max()>=len(v):raise RuntimeError("Invalid mesh values")
+    size=np.ptp(v,axis=0)
+    if min(size)<=1e-5 or max(size)>1.0:raise RuntimeError(f"Suspicious object dimensions in meters: {size.tolist()}")
+    # The same mesh at a different translation/scale is not a new object.
+    q=(v-(v.min(0)+v.max(0))*.5)/max(size)
+    sig=hashlib.sha256(np.unique(np.round(q,6),axis=0).astype("<f8").tobytes()).hexdigest()
+    return size,sig
+
+def write_obj(p,v,f):
+    p.parent.mkdir(parents=True,exist_ok=True)
+    tmp=p.with_suffix(".tmp")
+    with tmp.open("w") as out:
+        out.write("# Native asset geometry in meters; no size normalization\n")
+        np.savetxt(out,v,fmt="v %.9g %.9g %.9g")
+        np.savetxt(out,f+1,fmt="f %d %d %d")
+    tmp.replace(p)
+
+def template_xml(p):
+    # Flatten includes using native MuJoCo XML save; write in same scene dir
+    # so relative robot meshes and textures retain their resolution.
+    m=mj.MjModel.from_xml_path(str(p))
+    with tempfile.NamedTemporaryFile(suffix=".xml",dir=p.parent,delete=False) as t:tmp=Path(t.name)
+    try:
+        mj.mj_saveLastXML(str(tmp),m)
+        root=ET.parse(tmp).getroot()
+    finally:tmp.unlink(missing_ok=True)
+    return root,m
+
+def idx(m,kind,name):
+    i=mj.mj_name2id(m,kind,name)
+    if i<0:raise RuntimeError("Missing template entity: "+name)
+    return i
+
+def make_scene(a,root,base,row,v,f):
+    oid=row["object_id"]
+    scene=a.scenes/(oid+".xml")
+    mesh=a.mesh_dir/(oid+".obj")
+    write_obj(mesh,v,f)
+    xml=copy.deepcopy(root)
+    body=xml.find(".//body[@name='target_object']")
+    if body is None:raise RuntimeError("Template missing target_object")
+    geom=body.find("geom[@name='target_geom']")
+    if geom is None:raise RuntimeError("Template missing target_geom")
+    # Native SR5 model and camera settings stay frozen. Only target body changes.
+    if len(body.findall("geom"))!=1:raise RuntimeError("Template needs one target geom")
+    asset=xml.find("asset")
+    if asset is None:asset=ET.SubElement(xml,"asset")
+    oldmesh=geom.get("mesh")
+    for k in ("mesh","size","pos","quat","axisangle","euler","xyaxes","zaxis","fromto","mass","density","material","hfield"):
+        geom.attrib.pop(k,None)
+    meshname="ral_gomp_native_"+oid
+    ET.SubElement(asset,"mesh",name=meshname,file=str(mesh.resolve()),scale="1 1 1")
+    geom.attrib.update(type="mesh",mesh=meshname,rgba="0.55 0.64 0.73 1",density=str(a.density))
+    if oldmesh and not any(g.get("mesh")==oldmesh for g in xml.iter("geom")):
+        for g in list(asset):
+            if g.tag=="mesh" and g.get("name")==oldmesh:asset.remove(g)
+    for i in list(body.findall("inertial")):body.remove(i)
+    compiler=xml.find("compiler")
+    if compiler is None:compiler=ET.SubElement(xml,"compiler")
+    if compiler.get("inertiafromgeom")=="false":compiler.set("inertiafromgeom","auto")
+    # Use home pose and original workspace XY; lift the native object above
+    # the table without rescaling or altering its support geometry.
+    b=idx(base,mj.mjtObj.mjOBJ_BODY,"target_object")
+    free=int(base.jnt_qposadr[base.body_jntadr[b]])
+    table=idx(base,mj.mjtObj.mjOBJ_GEOM,"tabletop")
+    key=idx(base,mj.mjtObj.mjOBJ_KEY,"home")
+    d=mj.MjData(base);mj.mj_resetDataKeyframe(base,d,key);mj.mj_forward(base,d)
+    table_z=float(d.geom_xpos[table,2]+base.geom_size[table,2])
+    initial=np.asarray(d.qpos[free:free+7],float).copy()
+    initial[2]=table_z-float(v[:,2].min())+.02;initial[3:]=[1.,0.,0.,0.]
+    body.set("pos"," ".join(f"{x:.12g}" for x in initial[:3]))
+    for k in ("quat","axisangle","euler","xyaxes","zaxis"):body.attrib.pop(k,None)
+    body.set("quat","1 0 0 0")
+    for k in xml.findall(".//keyframe/key"):
+        q=np.fromstring(k.get("qpos",""),sep=" ")
+        if q.size==0:continue
+        if q.size!=base.nq:raise RuntimeError("Unexpected keyframe qpos dimension")
+        q[free:free+7]=initial;k.set("qpos"," ".join(f"{x:.12g}" for x in q))
+    # A failed conversion must never become an accepted scene.
+    tmp=scene.with_name(scene.stem+".partial.xml")
+    ET.ElementTree(xml).write(tmp,encoding="utf-8",xml_declaration=True)
+    try:
+        m=mj.MjModel.from_xml_path(str(tmp))
+        if m.nq!=base.nq or m.nv!=base.nv or m.nu!=base.nu or m.nbody!=base.nbody:
+            raise RuntimeError("SR5 topology changed")
+        keep=np.arange(m.nbody)!=b
+        if not np.allclose(m.body_mass[keep],base.body_mass[keep],rtol=2e-4,atol=1e-7):
+            raise RuntimeError("Robot/table masses changed during conversion")
+        item=inspect_scene(tmp)
+        expected=np.ptp(v,axis=0)
+        if not np.allclose(item["dimensions_m"],expected,rtol=2e-3,atol=2e-4):
+            raise RuntimeError(f"Compiled geometry scale mismatch: {item['dimensions_m']} vs {expected.tolist()}")
+        if not np.isfinite(item["mass_kg"]) or item["mass_kg"]<=0:raise RuntimeError("Invalid compiled mass")
+        tmp.replace(scene)
+    finally:tmp.unlink(missing_ok=True)
+    item.update(scene=str(scene),object_id=oid)
+    return item
+
+def extra_candidates(a):
+    rows=[]
+    if a.graspnet_models:
+        base=a.graspnet_models
+        if (base/"models").is_dir():base=base/"models"
+        for i in GRASPNET_NON_YCB:
+            parent=base/f"{i:03d}"
+            p=parent/"nontextured.ply"
+            if not p.is_file():p=parent/"textured.obj"
+            rows.append(dict(object_id=f"extra_graspnet_{i:03d}",source="GraspNet-1Billion",source_id=i,
+                             source_file=p,source_path=f"GraspNet-1Billion/models/{i:03d}/{p.name}",scale=[1.,1.,1.]))
+    if a.extra_list:
+        # Additional genuine assets supplied with explicit unique source IDs,
+        # scale and path. No procedural geometry or scaled replicas.
+        for e in read(a.extra_list):
+            oid=e["object_id"]
+            if not re.fullmatch(r"extra_[A-Za-z0-9_-]+",oid):raise RuntimeError("Bad extra object ID")
+            rows.append(dict(object_id=oid,source=e["source"],source_id=e["source_id"],
+                             source_path=e["path"],source_file=Path(e["path"]),scale=scale3(e.get("scale",1.)).tolist()))
+    if len({r["object_id"] for r in rows})!=len(rows):raise RuntimeError("Duplicate extra object ID")
+    return rows
+
+def main():
+    p=argparse.ArgumentParser(description=__doc__)
+    p.add_argument("--gomp-usd",type=Path,default=Path("data/GOMP_USD"))
+    p.add_argument("--template",type=Path,default=Path("scenes/m3_seen_011.xml"))
+    p.add_argument("--scenes",type=Path,default=Path("scenes"))
+    p.add_argument("--mesh-dir",type=Path,default=Path("assets/ral_gomp_native_meshes"))
+    p.add_argument("--out",type=Path,default=Path("outputs/ral_gomp_full_v1"))
+    p.add_argument("--graspnet-models",type=Path,help="Existing GraspNet models directory or dataset root")
+    p.add_argument("--extra-list",type=Path,help="JSON list of additional real models, not required for 139-object target")
+    p.add_argument("--extra-train",type=int,default=34);p.add_argument("--extra-unseen",type=int,default=19)
+    p.add_argument("--density",type=float,default=1000.,help="SR5 conversion density in kg/m^3; midpoint of upstream GOMP range")
+    p.add_argument("--seed",type=int,default=421031)
+    p.add_argument("--drops",type=int,default=160);p.add_argument("--eval-drops",type=int,default=40)
+    p.add_argument("--random-target",type=int,default=128);p.add_argument("--reverse-target",type=int,default=256)
+    p.add_argument("--min-refs",type=int,default=8);p.add_argument("--min-eval",type=int,default=12)
+    a=p.parse_args()
+    if min(a.extra_train,a.extra_unseen,a.drops,a.eval_drops,a.random_target,a.reverse_target,a.min_refs,a.min_eval)<1 or a.density<=0:
+        p.error("Both splits must exceed GOMP; positive budgets required")
+    from pxr import Usd  # fail early if missing
+    official_rows,hashes=official(a.gomp_usd)
+    # Record missing legacy IDs, but do NOT rely on their filename provenance.
+    legacy={}
+    for split in ("seen","unseen"):
+        ids={r["official_id"] for r in official_rows if r["official_split"]==split}
+        existing={int(x.stem.rsplit("_",1)[1]) for x in a.scenes.glob(f"m3_{split}_*.xml") if x.stem.rsplit("_",1)[1].isdigit()}
+        legacy[split]=dict(official=len(ids),legacy_candidates=len(existing),missing_legacy_ids=sorted(ids-existing))
+    print("RAL_GOMP_LEGACY",json.dumps(legacy),flush=True)
+    # Never overwrite an already-frozen experiment with different inputs.
+    a.out.mkdir(parents=True,exist_ok=True);a.scenes.mkdir(parents=True,exist_ok=True)
+    manifest_path=a.out/"manifest.json"
+    if manifest_path.exists():
+        old=read(manifest_path)
+        if old.get("official_list_sha256")!=hashes:raise RuntimeError("Frozen GOMP lists changed")
+        if old.get("asset_protocol")!="official_gomp_full_plus_real_v1":raise RuntimeError("Existing manifest protocol mismatch")
+        if old.get("extra_train")!=a.extra_train or old.get("extra_unseen")!=a.extra_unseen or old.get("density")!=a.density:
+            raise RuntimeError("Existing frozen manifest differs; do not overwrite")
+        bad=[]
+        for item in old["objects"]:
+            try:
+                if inspect_scene(Path(item["scene"]))["geometry_sha256"]!=item["geometry_sha256"]:raise RuntimeError("geometry mismatch")
+            except Exception as e:bad.append(dict(object_id=item["object_id"],error=str(e)))
+        if not bad:
+            print("RAL_GOMP_FULL_ALREADY_READY",len(old["objects"]),flush=True);return 0
+        raise RuntimeError("Frozen manifest assets missing or changed: "+str(bad[:5]))
+    root,base=template_xml(a.template)
+    results=[];errors=[];dup=[];shape_seen={};source_seen=set()
+    def build(row):
+        oid=row["object_id"];path=row["source_file"]
+        try:
+            if not path.is_file():raise FileNotFoundError(path)
+            v,f,meta=usd_mesh(path,row["scale"]) if path.suffix.lower() in (".usd",".usda",".usdc") else extra_mesh(path,row["scale"])
+            size,fingerprint=validate_mesh(v,f)
+            source_hash=sha(path)
+            previous=shape_seen.get(fingerprint)
+            if row["source"]!="GOMP" and (previous or source_hash in source_seen):
+                dup.append(dict(object_id=oid,duplicate_of=previous,source_path=row["source_path"]))
+                return None
+            item=make_scene(a,root,base,row,v,f)
+            item.update({k:v for k,v in row.items() if k!="source_file"})
+            item.update(meta,source_sha256=source_hash,normalized_vertex_sha256=fingerprint,
+                        source_dimensions_m=size.tolist(),density_kg_m3=a.density)
+            if previous:dup.append(dict(object_id=oid,duplicate_of=previous,official_retained=True))
+            shape_seen.setdefault(fingerprint,oid);source_seen.add(source_hash)
+            print("RAL_GOMP_ASSET_READY",oid,flush=True);return item
+        except Exception as e:
+            errors.append(dict(object_id=oid,source=row["source"],source_path=row["source_path"],error=repr(e)))
+            print("RAL_GOMP_ASSET_FAILED",oid,repr(e),flush=True);return None
+    for row in official_rows:
+        item=build(row)
+        if item is not None:results.append(item)
+    # Fixed extra splits independent of grasp labels. Sort hashed source IDs
+    # before assigning split; exact source/shape duplicates never count.
+    candidates=extra_candidates(a)
+    candidates.sort(key=lambda x:hashlib.sha256(f"{a.seed}:{x['object_id']}".encode()).hexdigest())
+    extras=[]
+    for row in candidates:
+        item=build(row)
+        if item is not None:extras.append(item)
+    extra_need=a.extra_train+a.extra_unseen
+    selected=extras[:extra_need]
+    for j,item in enumerate(selected):item["split"]="train" if j<a.extra_train else "unseen"
+    rows=results+selected
+    report=dict(protocol="official_gomp_asset_build_v1",legacy=legacy,official_expected=OFFICIAL_COUNTS,
+                official_ready=sum(x["source"]=="GOMP" for x in rows),extra_candidates=len(candidates),
+                extra_ready=len(extras),extra_required=extra_need,errors=errors,duplicates=dup,
+                objects=rows,unused_extra_ids=[x["object_id"] for x in extras[extra_need:]],
+                status="READY" if len(results)==sum(OFFICIAL_COUNTS.values()) and len(extras)>=extra_need else "INCOMPLETE")
+    write(a.out/"asset_build_report.json",report)
+    if report["status"]!="READY":
+        raise RuntimeError(f"Full corpus incomplete: GOMP {len(results)}/86, extras {len(extras)}/{extra_need}; see asset_build_report.json. No reduced training manifest emitted.")
+    # Interleave within each split for balanced two-machine collection; keep
+    # original split and official IDs, do not downselect GOMP entries.
+    rows=sorted(rows,key=lambda x:(x["split"],x["source"]!="GOMP",x["object_id"]))
+    for j,item in enumerate(rows):item.update(index=j,collection_seed=a.seed+104729*j,owner="4090" if j%2==0 else "3090")
+    manifest=dict(protocol=PROTOCOL,asset_protocol="official_gomp_full_plus_real_v1",
+                  official_list_sha256=hashes,official_counts=OFFICIAL_COUNTS,
+                  train_objects=sum(x["split"]=="train" for x in rows),
+                  unseen_objects=sum(x["split"]=="unseen" for x in rows),
+                  extra_train=a.extra_train,extra_unseen=a.extra_unseen,density=a.density,
+                  drops=a.drops,eval_drops=a.eval_drops,random_target=a.random_target,reverse_target=a.reverse_target,
+                  min_refs=a.min_refs,min_eval=a.min_eval,seed=a.seed,objects=rows,
+                  unseen_protocol="No policy training on unseen objects; separate verified support/calibration positives. Not zero-shot.",
+                  limitations="Native USD mesh and declared scale retained; MuJoCo convex collision and uniform density approximate Isaac physics. Exact geometry/source hash is not semantic duplicate proof.")
+    write(manifest_path,manifest)
+    print("RAL_GOMP_FULL_READY",json.dumps(dict(train=manifest["train_objects"],unseen=manifest["unseen_objects"],official=86,extras=extra_need)),flush=True)
+    return 0
+if __name__=="__main__":raise SystemExit(main())
