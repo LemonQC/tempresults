@@ -12,7 +12,7 @@ from ral_isaac_manifest import read,write,sha
 def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument("--out",type=Path,required=True)
-    p.add_argument("--manifest",type=Path,default=Path("outputs/I1_gomp/manifest.json"))
+    p.add_argument("--manifest",type=Path,default=(Path(__file__).resolve().parent.parent/"assets"/"gomp_manifest.json"))
     p.add_argument("--contract",type=Path,default=Path("assets/sr5_contract.json"))
     p.add_argument("--robot-urdf",default="../RAL_MuJoCo/RobotSR5/source/assembled_portable.urdf")
     p.add_argument("--graspnet-python",default=str(Path.home()/"miniconda3/envs/ral/bin/python"))
