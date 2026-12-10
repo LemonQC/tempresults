@@ -113,6 +113,8 @@ class Online:
             print("RAL_ONLINE_WARMUP",r,"positive",sum(map(len,pos.values())),"difficult",sum(map(len,hard.values())),flush=True)
             return [],None
         folder.mkdir(parents=True,exist_ok=True)
+        if api.case.enabled and len(list(api.case.root.glob("*_direct_recheck/video_metadata.json")))<a.case_ppo_rounds:
+            api.case.start(folder.name+"_direct_recheck",torch.where(requested)[0].cpu().tolist())
         init=api.world_pose()
         for i,b in enumerate(selected):
             if b:
@@ -126,6 +128,7 @@ class Online:
         # it is a newly discovered positive, not a useful manipulation start.
         audit_dir=folder.parent/(folder.name+"_direct_recheck")
         audit,shot=api.evaluate(audit_dir,ready,"direct_recheck",[b["state_id"] if b else None for b in selected],a.seed+r*1000+991,settle)
+        api.case.close(audit)
         audited={b["env"]:b for b in audit}
         confirmed=torch.tensor([e in audited and audited[e]["label"]=="HARD_BOUNDED" for e in self.ri],device=dev)&ready
         api.write(folder/"start_admission.json",dict(confirmed=confirmed.cpu().tolist(),direct_success=sum(b["label"]=="POSITIVE" for b in audit),audit_states=[b["state_id"] for b in audit]))
@@ -134,6 +137,8 @@ class Online:
             return audit,None
         # Replaying the same audited pre-grasp snapshot is an episode reset,
         # followed by a fresh continuous stability check.
+        if api.case.enabled and len(list(api.case.root.glob("*_ppo/video_metadata.json")))<a.case_ppo_rounds:
+            api.case.start(folder.name,torch.where(confirmed)[0].cpu().tolist())
         api.reset(shot["pose"],shot["joints"],settle=80);ready,_=api.wait_settled(confirmed)
         pnow=api.world_pose()
         ready&=((pnow[:,:3]-shot["pose"][:,:3]).norm(dim=1)<.003)&(orientation_error(pnow[:,3:7],shot["pose"][:,3:7]).norm(dim=1)<math.radians(3))
@@ -152,6 +157,7 @@ class Online:
         alive=ready.clone();last=torch.zeros((n,6),device=dev)
         buf=[];frames=[];teacher=[];executed=[];supervision=[]
         for k in range(a.horizon):
+            api.case.mark(f"PPO action {k+1}/{a.horizon}")
             with torch.no_grad():
                 ob=self.obs(last);d=self.model.dist(ob);z=d.sample();act=z.tanh();lp=self.model.logp(d,z);val=self.model.value(ob)
                 frames.append(self.visual.capture(last));teacher.append(d.mean.tanh().clone());executed.append(act.clone());supervision.append(ob.clone())
@@ -175,6 +181,7 @@ class Online:
         terminal=self.visual.capture(last)
         api.write(folder/"terminal_retreat.json",dict(stages=[dr,dh],settling=report))
         children,_=api.evaluate(folder,settled,"ppo_terminal",[b["state_id"] if b else None for b in selected],a.seed+r*1000+999,report)
+        api.case.close(children)
         found={b["env"]:b for b in children}
         success=torch.tensor([e in found and found[e]["label"]=="POSITIVE" for e in self.ri],device=dev)&ready
         known=torch.tensor([e in found and found[e]["label"] in ("POSITIVE","HARD_BOUNDED") for e in self.ri],device=dev)
