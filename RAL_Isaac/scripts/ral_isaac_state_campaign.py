@@ -18,7 +18,13 @@ p.add_argument("--group-size",type=int,default=8)
 p.add_argument("--replicas",type=int,default=2)
 p.add_argument("--rounds",type=int,default=20)
 p.add_argument("--reverse-per-positive",type=int,default=2)
-p.add_argument("--top-k",type=int,default=8)
+p.add_argument("--top-k",type=int,default=10)
+p.add_argument("--settle-window-s",type=float,default=2.)
+p.add_argument("--settle-timeout-s",type=float,default=12.)
+p.add_argument("--settle-linear-mps",type=float,default=.01)
+p.add_argument("--settle-angular-radps",type=float,default=.08)
+p.add_argument("--settle-position-m",type=float,default=.002)
+p.add_argument("--settle-angle-deg",type=float,default=2.)
 p.add_argument("--min-hard-attempts",type=int,default=2)
 p.add_argument("--infer-batch-size",type=int,default=2)
 p.add_argument("--min-down",type=float,default=.25)
@@ -33,6 +39,8 @@ p.add_argument("--points-only",action="store_true")
 p.add_argument("--retry-fatal",action="store_true")
 a=p.parse_args()
 if min(a.group_size,a.replicas,a.rounds,a.top_k,a.min_hard_attempts,a.infer_batch_size)<1 or a.group_size*a.replicas>32:raise ValueError("Invalid batch budget")
+if not 1<=a.top_k<=10 or a.min_hard_attempts>a.top_k:raise ValueError("Use at most ten candidates")
+if not (a.settle_timeout_s>=a.settle_window_s>=.5 and min(a.settle_linear_mps,a.settle_angular_radps,a.settle_position_m,a.settle_angle_deg)>0):raise ValueError("Invalid settling protocol")
 manifest=read(a.manifest)
 seen=[x["object_id"] for x in manifest["objects"] if x["split"]=="train"]
 ids=a.objects or seen
@@ -44,7 +52,9 @@ a.out.mkdir(parents=True,exist_ok=True)
 config=dict(protocol="ral_state_campaign_v1",manifest_sha256=sha(a.manifest),contract_sha256=sha(a.contract),objects=ids,
             skipped=a.skip_asset,groups=groups,replicas=a.replicas,seed=a.seed,top_k=a.top_k,min_hard_attempts=a.min_hard_attempts,
             reverse_per_positive=a.reverse_per_positive,infer_batch_size=a.infer_batch_size,min_down=a.min_down,jaw_effort=a.jaw_effort,
-            width=a.width,height=a.height,keep_rgbd=not a.points_only,robot_urdf=str(Path(a.robot_urdf).resolve()))
+            width=a.width,height=a.height,keep_rgbd=not a.points_only,robot_urdf=str(Path(a.robot_urdf).resolve()),
+            grasp_input="wrist_only_rgbd",candidate_policy="score",settle_window_s=a.settle_window_s,settle_timeout_s=a.settle_timeout_s,
+            settle_linear_mps=a.settle_linear_mps,settle_angular_radps=a.settle_angular_radps,settle_position_m=a.settle_position_m,settle_angle_deg=a.settle_angle_deg)
 cf=a.out/"campaign_config.json"
 if cf.exists() and read(cf)!=config:raise RuntimeError("Campaign settings changed; use a new output directory")
 write(cf,config)
@@ -105,6 +115,8 @@ for i,group in enumerate(groups):
          "--min-hard-attempts",str(a.min_hard_attempts),"--reverse-per-positive",str(a.reverse_per_positive),
          "--infer-batch-size",str(a.infer_batch_size),"--min-down",str(a.min_down),"--jaw-effort",str(a.jaw_effort),
          "--width",str(a.width),"--height",str(a.height),"--seed",str(a.seed+i*1000003),"--graspnet-python",a.graspnet_python,
+         "--reference-camera","wrist","--candidate-policy","score","--settle-window-s",str(a.settle_window_s),"--settle-timeout-s",str(a.settle_timeout_s),
+         "--settle-linear-mps",str(a.settle_linear_mps),"--settle-angular-radps",str(a.settle_angular_radps),"--settle-position-m",str(a.settle_position_m),"--settle-angle-deg",str(a.settle_angle_deg),
          "--headless","--enable_cameras","--device",a.device,"--out",str(d),"--exit-on-complete"]
     if (d/"collection_config.json").exists():cmd.append("--resume")
     if a.points_only:cmd.append("--points-only")
