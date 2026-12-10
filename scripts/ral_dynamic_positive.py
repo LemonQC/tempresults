@@ -345,13 +345,14 @@ def main():
     for k,v in base["settings"].items():
         if not hasattr(a,k):setattr(a,k,v)
     a.minibatch=a.envs;a.curriculum_gate="cohort";a.seed=31
-    resume=None;start_update=0
+    resume=None;start_update=0;start_transitions=0;source_envs=None;source_minibatch=None
     if a.resume_from:
         src=a.resume_from
         cfg0=read(src/"config.json")
         if cfg0["dataset_sha256"]!=base["dataset_sha256"] or cfg0["pool_sha256"]!=hashlib.sha256((a.base/"frozen_pool.npz").read_bytes()).hexdigest():
             raise RuntimeError("resume dataset/pool hash mismatch")
-        for k in ("envs","steps","horizon","known_pos","known_rot","shape_weight","proxy_bonus","known_bonus","actual_bonus","step_cost","motion_cost","lr","epochs","minibatch"):
+        source_envs=int(cfg0["settings"]["envs"]);source_minibatch=int(cfg0["settings"]["minibatch"])
+        for k in ("steps","horizon","known_pos","known_rot","shape_weight","proxy_bonus","known_bonus","actual_bonus","step_cost","motion_cost","lr","epochs"):
             if cfg0["settings"].get(k)!=getattr(a,k):raise RuntimeError("resume setting mismatch: "+k)
         resume=torch.load(src/"reverse"/"policy.pt",map_location="cpu",weights_only=True)
         start_update=int(resume["update"])
@@ -359,6 +360,9 @@ def main():
         oldhistory=read(src/"reverse"/"training_history.json")
         match=[r for r in oldhistory if int(r["update"])+1==start_update]
         if len(match)!=1:raise RuntimeError("resume checkpoint/history mismatch")
+        start_transitions=int(match[0]["transitions"])
+        if source_envs!=a.envs or source_minibatch!=a.minibatch:
+            print("RAL_RESUME_BATCH_CHANGE",json.dumps(dict(old_envs=source_envs,new_envs=a.envs,old_minibatch=source_minibatch,new_minibatch=a.minibatch,start_transitions=start_transitions)),flush=True)
         with np.load(src/"positive_bank.npz",allow_pickle=False) as f:resume_bank={k:f[k].copy() for k in f.files}
         with np.load(src/"dynamic_reset_pool.npz",allow_pickle=False) as f:resume_pool={k:f[k].copy() for k in f.files}
         if str(resume_bank["signature"].item())!=str(z["signature"].item()) or len(resume_bank["refs"])!=match[0]["bank_size"]:
@@ -403,7 +407,7 @@ def main():
     running=torch.zeros(task.n,device=task.device);started=time.time()
     completed=start_update;last_eval=None
     if resume is not None:
-        write(a.out/"resume_source.json",dict(source=str(a.resume_from),checkpoint_update=start_update,source_history_last_update=int(oldhistory[-1]["update"])+1,bank_size=len(task.refs),reverse_pool=len(task.reverse),note="Model and optimizer restored; new reset states/RNG; discarded partial rollout and uncommitted verification. Source evidence retained separately."))
+        write(a.out/"resume_source.json",dict(source=str(a.resume_from),checkpoint_update=start_update,checkpoint_transitions=start_transitions,source_envs=source_envs,new_envs=a.envs,source_minibatch=source_minibatch,new_minibatch=a.minibatch,source_history_last_update=int(oldhistory[-1]["update"])+1,bank_size=len(task.refs),reverse_pool=len(task.reverse),note="Model and optimizer restored; new reset states/RNG; discarded partial rollout and uncommitted verification. Source evidence retained separately."))
         checkpoint(out/"policy.pt",net,opt,start_update,task)
         save_npz(a.out/"dynamic_reset_pool.npz",reverse=task.reverse.detach().cpu().numpy(),difficulty=task.rev_diff,random=task.random.detach().cpu().numpy())
     save_npz(a.out/"positive_bank.npz",refs=task.refs.detach().cpu().numpy(),original_count=np.array(task.original_refs),
@@ -458,7 +462,8 @@ def main():
                 interrupted=int((task.age>0).sum());task.restart(task.all);running.zero_()
             completed=update
             rolling.append(time.time()-tick)
-            row=dict(mode="reverse",update=update-1,transitions=update*task.n*a.steps,
+            row=dict(mode="reverse",update=update-1,transitions=start_transitions+(update-start_update)*task.n*a.steps,
+                     segment_transitions=(update-start_update)*task.n*a.steps,envs=task.n,minibatch=a.minibatch,
                      episodes=ep,episodes_touched=touches,invalid=badn,proxy_recovered=knownn,
                      proxy_neighborhood_events=proxies,actual_grasp_success=actualn,actual_grasp_checks=checks,
                      bank_size=len(task.refs),new_references=added,reverse_pool=len(task.reverse),
@@ -491,9 +496,10 @@ def main():
             last_eval=evaluate_frozen(task,net,out)
         save_npz(a.out/"dynamic_reset_pool.npz",reverse=task.reverse.detach().cpu().numpy(),
                  difficulty=task.rev_diff,random=task.random.detach().cpu().numpy())
-        summary=dict(protocol="dynamic_positive_cost_v1",updates=completed,transitions=completed*task.n*a.steps,
+        summary=dict(protocol="dynamic_positive_cost_v1",updates=completed,transitions=start_transitions+(completed-start_update)*task.n*a.steps,
+                     segment_transitions=(completed-start_update)*task.n*a.steps,envs=task.n,minibatch=a.minibatch,
                      initial_refs=task.original_refs,final_refs=len(task.refs),reverse_pool=len(task.reverse),
-                     resume_update=start_update,segment_updates=completed-start_update,
+                     resume_update=start_update,resume_transitions=start_transitions,segment_updates=completed-start_update,
                      verification_checks=len(verifier.rows),actual_verified_success=sum(r["grasp_success"] is True for r in verifier.rows),
                      verification_unknown=sum(r["grasp_success"] is None for r in verifier.rows),
                      deadline=a.until,finished_at=datetime.now().astimezone().isoformat(),
