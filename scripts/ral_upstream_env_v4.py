@@ -40,6 +40,23 @@ class JointEnv:
             return 0
         m.actuator_forcelimited[ja]=1; m.actuator_forcerange[ja,0]=np.maximum(m.actuator_forcerange[ja,0],-8.); m.actuator_forcerange[ja,1]=np.minimum(m.actuator_forcerange[ja,1],8.)
         self.gm=mjw.put_model(m)
+        # Older CUDA drivers cannot capture conditional graph nodes (CUDA 12.4+).
+        # Keep ordinary graph capture and all native physics settings unchanged.
+        conditional_supported=getattr(wp,"is_conditional_graph_supported",None)
+        if conditional_supported is None:
+            conditional_supported=getattr(wp.context,"is_conditional_graph_supported",None)
+        if conditional_supported is not None and not conditional_supported():
+            self.gm.opt.graph_conditional=False
+            print("RAL_GRAPH_COMPAT graph_conditional=False (driver/toolkit lacks support)",flush=True)
+        elif conditional_supported is None:
+            # Older Warp releases may not expose a public capability query.
+            # Honor explicit compatibility override below.
+            pass
+        import os
+        if os.environ.get("RAL_DISABLE_CONDITIONAL_GRAPH","0")=="1":
+            self.gm.opt.graph_conditional=False
+            print("RAL_GRAPH_COMPAT graph_conditional=False (explicit override)",flush=True)
+        print("RAL_GRAPH_MODE",dict(graph_conditional=bool(self.gm.opt.graph_conditional),outer_graph=not a.no_graph),flush=True)
         # MJWarp 3.5.0.1 nconmax and nccdmax are PER WORLD. Never multiply by nworld here.
         contact_per_world=max(128,int(d.ncon)+1,int(self.gm.nxn_geom_pair_filtered.shape[0])+1)
         self.gd=gd=mjw.put_data(m,d,nworld=self.n,nconmax=contact_per_world,nccdmax=contact_per_world,njmax=512)
