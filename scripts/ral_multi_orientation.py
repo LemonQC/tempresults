@@ -138,7 +138,7 @@ def train(cli,manifest):
                    stage1_updates=cli.stage1_updates,stage2_updates=cli.stage2_updates,
                    seed=cli.seed,points=POINTS,verify_every=cli.verify_every,verify_count=cli.verify_count,
                    max_refs_per_object=cli.max_refs_per_object,max_reverse_per_object=cli.max_reverse_per_object,
-                   new_drops=cli.new_drops,eval_every=cli.eval_every,expand_every=cli.expand_every,
+                   max_checks_per_object=cli.max_checks_per_object,new_drops=cli.new_drops,eval_every=cli.eval_every,expand_every=cli.expand_every,
                    min_eligible=cli.min_eligible,machine=cli.machine)
     if cli.resume:
         if not ckpt.exists():raise RuntimeError("No committed multi-object checkpoint")
@@ -211,6 +211,7 @@ def train(cli,manifest):
                      verification={g["obj"]["object_id"]:g["verifier"].rows for g in groups})
         atomic_ckpt(ckpt,payload);exports()
     exports()
+    if resume is None:commit(0)
     total_worlds=sum(g["task"].n for g in groups);rolling=deque(maxlen=10);completed=start
     try:
         for update in range(start+1,cli.updates+1):
