@@ -1,0 +1,133 @@
+{
+  "stages": [
+    {
+      "phase": "pregrasp",
+      "steps": 328,
+      "success": [
+        true
+      ],
+      "peak_error_m": [
+        0.007438982836902142
+      ],
+      "min_finger_z_m": [
+        0.1385197788476944
+      ],
+      "peak_sampled_target_contact_n": [
+        0.0
+      ]
+    },
+    {
+      "phase": "approach",
+      "steps": 288,
+      "success": [
+        true
+      ],
+      "peak_error_m": [
+        0.011626145802438259
+      ],
+      "min_finger_z_m": [
+        0.03788319230079651
+      ],
+      "peak_sampled_target_contact_n": [
+        0.0
+      ]
+    },
+    {
+      "phase": "lift",
+      "steps": 944,
+      "success": [
+        true
+      ],
+      "peak_error_m": [
+        0.009536154568195343
+      ],
+      "min_finger_z_m": [
+        0.022264618426561356
+      ],
+      "peak_sampled_target_contact_n": [
+        0.0
+      ]
+    }
+  ],
+  "replay_settling": {
+    "requested": [
+      true
+    ],
+    "accepted": [
+      true
+    ],
+    "elapsed_physics_steps": 160,
+    "elapsed_sim_seconds": 2.0,
+    "required_steps": 160,
+    "continuous_steps": [
+      160
+    ],
+    "peak_linear_mps": [
+      0.000439943018136546
+    ],
+    "peak_angular_radps": [
+      0.013039745390415192
+    ],
+    "peak_position_drift_m": [
+      3.167510271850915e-07
+    ],
+    "peak_rotation_drift_rad": [
+      8.344213711097836e-06
+    ],
+    "window_s": 2.0,
+    "timeout_s": 12.0,
+    "env_ids": [
+      0
+    ]
+  },
+  "trials": {
+    "0": {
+      "candidate": {
+        "rank": 2,
+        "eligible_count": 5,
+        "eligible_offset": 0,
+        "score": 0.5083299279212952,
+        "width_m": 0.07593369483947754,
+        "tcp": [
+          0.5737074150589714,
+          0.01182916426551398,
+          0.06364585006192945
+        ],
+        "rotation": [
+          [
+            0.081916453583642,
+            -0.9956608204561325,
+            -0.04415056914460279
+          ],
+          [
+            -0.9783498084760754,
+            -0.0887820551940686,
+            0.18694823987224027
+          ],
+          [
+            -0.19005681129276625,
+            0.02788056076756176,
+            -0.9813772142017405
+          ]
+        ],
+        "approach": [
+          -0.04415056914460279,
+          0.18694823987224027,
+          -0.9813772142017405
+        ],
+        "finger_clearance_m": 0.037235605111166144
+      },
+      "status": "PHYSICAL_GRASP_SUCCESS",
+      "physical_success": true,
+      "reset_position_error_m": 8.382711413901234e-09,
+      "reset_rotation_error_rad": 2.5034130430867663e-06,
+      "approach_displacement_m": 3.90295262775453e-09,
+      "close_forces_n": [
+        30.832551956176758,
+        17.807117462158203
+      ],
+      "lift_m": 0.12336757779121399,
+      "hold_steps": 80
+    }
+  }
+}
