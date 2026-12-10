@@ -152,18 +152,23 @@ def make_scene(a,root,base,row,v,f):
     for k in ("mesh","size","pos","quat","axisangle","euler","xyaxes","zaxis","fromto","mass","density","material","hfield"):
         geom.attrib.pop(k,None)
     meshname="ral_gomp_native_"+oid
-    ET.SubElement(asset,"mesh",name=meshname,file=str(mesh.resolve()),scale="1 1 1")
+    compiler=xml.find("compiler")
+    if compiler is None:compiler=ET.SubElement(xml,"compiler")
+    mesh_base=Path(compiler.get("meshdir",compiler.get("assetdir",".")))
+    if not mesh_base.is_absolute():mesh_base=scene.parent/mesh_base
+    mesh_rel=os.path.relpath(mesh.resolve(),mesh_base.resolve())
+    compiler.set("strippath","false")
+    ET.SubElement(asset,"mesh",name=meshname,file=mesh_rel,scale="1 1 1")
     geom.attrib.update(type="mesh",mesh=meshname,rgba="0.55 0.64 0.73 1",density=str(a.density))
     if oldmesh and not any(g.get("mesh")==oldmesh for g in xml.iter("geom")):
         for g in list(asset):
             if g.tag=="mesh" and g.get("name")==oldmesh:asset.remove(g)
     for i in list(body.findall("inertial")):body.remove(i)
-    compiler=xml.find("compiler")
-    if compiler is None:compiler=ET.SubElement(xml,"compiler")
     if compiler.get("inertiafromgeom")=="false":compiler.set("inertiafromgeom","auto")
     # Use home pose and original workspace XY; lift the native object above
     # the table without rescaling or altering its support geometry.
     b=idx(base,mj.mjtObj.mjOBJ_BODY,"target_object")
+    if base.body_parentid[b]!=0:raise RuntimeError("Expected top-level free target body")
     free=int(base.jnt_qposadr[base.body_jntadr[b]])
     table=idx(base,mj.mjtObj.mjOBJ_GEOM,"tabletop")
     key=idx(base,mj.mjtObj.mjOBJ_KEY,"home")
@@ -230,6 +235,7 @@ def main():
     p.add_argument("--out",type=Path,default=Path("outputs/ral_gomp_full_v1"))
     p.add_argument("--graspnet-models",type=Path,help="Existing GraspNet models directory or dataset root")
     p.add_argument("--extra-list",type=Path,help="JSON list of additional real models, not required for 139-object target")
+    p.add_argument("--official-only-audit",action="store_true",help="Convert/audit all 86 official assets only; never emit a reduced training manifest")
     p.add_argument("--extra-train",type=int,default=34);p.add_argument("--extra-unseen",type=int,default=19)
     p.add_argument("--density",type=float,default=1000.,help="SR5 conversion density in kg/m^3; midpoint of upstream GOMP range")
     p.add_argument("--seed",type=int,default=421031)
@@ -255,7 +261,7 @@ def main():
         old=read(manifest_path)
         if old.get("official_list_sha256")!=hashes:raise RuntimeError("Frozen GOMP lists changed")
         if old.get("asset_protocol")!="official_gomp_full_plus_real_v1":raise RuntimeError("Existing manifest protocol mismatch")
-        if old.get("extra_train")!=a.extra_train or old.get("extra_unseen")!=a.extra_unseen or old.get("density")!=a.density:
+        if any(old.get(k)!=getattr(a,k) for k in ("extra_train","extra_unseen","density","seed","drops","eval_drops","random_target","reverse_target","min_refs","min_eval")):
             raise RuntimeError("Existing frozen manifest differs; do not overwrite")
         bad=[]
         for item in old["objects"]:
@@ -293,7 +299,7 @@ def main():
         if item is not None:results.append(item)
     # Fixed extra splits independent of grasp labels. Sort hashed source IDs
     # before assigning split; exact source/shape duplicates never count.
-    candidates=extra_candidates(a)
+    candidates=[] if a.official_only_audit else extra_candidates(a)
     candidates.sort(key=lambda x:hashlib.sha256(f"{a.seed}:{x['object_id']}".encode()).hexdigest())
     extras=[]
     for row in candidates:
@@ -308,6 +314,11 @@ def main():
                 extra_ready=len(extras),extra_required=extra_need,errors=errors,duplicates=dup,
                 objects=rows,unused_extra_ids=[x["object_id"] for x in extras[extra_need:]],
                 status="READY" if len(results)==sum(OFFICIAL_COUNTS.values()) and len(extras)>=extra_need else "INCOMPLETE")
+    if a.official_only_audit:
+        report["status"]="OFFICIAL_READY_NO_TRAINING_MANIFEST" if len(results)==sum(OFFICIAL_COUNTS.values()) else "OFFICIAL_INCOMPLETE"
+        write(a.out/"asset_build_report.json",report)
+        print("RAL_GOMP_OFFICIAL_AUDIT",report["status"],len(results),flush=True)
+        return 0 if len(results)==sum(OFFICIAL_COUNTS.values()) else 2
     write(a.out/"asset_build_report.json",report)
     if report["status"]!="READY":
         raise RuntimeError(f"Full corpus incomplete: GOMP {len(results)}/86, extras {len(extras)}/{extra_need}; see asset_build_report.json. No reduced training manifest emitted.")
