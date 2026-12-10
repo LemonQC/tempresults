@@ -182,6 +182,20 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
                 f.append(mat.norm(dim=-1).max())
             out.append(torch.stack(f))
         return torch.stack(out)
+    def servo(gp,gq,active,steps):
+        nonlocal targets
+        for _ in range(steps):
+            p,q,off=ctl.tcp_pose();ep=gp-p;er=orientation_error(gq,q)
+            j=ctl.jacobian(off);jt=j.transpose(1,2)
+            solution,info=torch.linalg.solve_ex(j@jt+.05**2*ctl.eye,torch.cat((ep*.20,er*.15),1).unsqueeze(-1))
+            dq=(jt@solution).squeeze(-1);cur=robot.data.joint_pos[:,ctl.arm_ids]
+            active=active&torch.isfinite(dq).all(1)&(info==0)&(clearance(p,q)>-.003)
+            proposed=targets+torch.nan_to_num(dq,nan=0.,posinf=0.,neginf=0.).clamp(-.008,.008)
+            proposed=torch.maximum(torch.minimum(proposed,cur+.08),cur-.08)
+            proposed=torch.maximum(torch.minimum(proposed,lim[...,1]),lim[...,0])
+            targets=torch.where(active[:,None],proposed,cur)
+            robot.set_joint_position_target(targets,joint_ids=ctl.arm_ids);physics()
+        return active
     # Immutable collection settings; resumption may extend rounds only.
     config=dict(protocol="ral_state_bank_v1",manifest_sha256=manifest_hash,contract_sha256=contract_hash,
                 objects=[x["object_id"] for x in rows],asset_sha256=[x["source_sha256"] for x in rows],
@@ -190,6 +204,7 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
                 reference_camera="wrist",grasp_input="wrist_only_rgbd",min_down=a.min_down,candidate_policy=a.candidate_policy,infer_batch_size=a.infer_batch_size,
                 settle_window_s=a.settle_window_s,settle_timeout_s=a.settle_timeout_s,settle_linear_mps=a.settle_linear_mps,
                 settle_angular_radps=a.settle_angular_radps,settle_position_m=a.settle_position_m,settle_angle_deg=a.settle_angle_deg,
+                online=a.online,online_perturb=a.online_perturb if a.online else None,horizon=a.horizon if a.online else None,substeps=a.substeps if a.online else None,min_positive=a.min_positive if a.online else None,visual_points=a.visual_points if a.online else None,policy_lr=a.policy_lr if a.online else None,
                 keep_rgbd=a.keep_rgbd,checkpoint=str(a.graspnet_checkpoint.resolve()),
                 label_definition="positive=physical lift+bilateral hold; hard=bounded eligible candidates tried with physical failure only; unknown separate",
                 coordinate="local environment XYZ, WXYZ quaternion",formal_ready=False)
@@ -437,6 +452,35 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
             direction=cpu(d),sampled_target_contact_peak_n=cpu(contact_peak),start_tcp_local=cpu(near-o),end_tcp_local=cpu(end-o),shift_m=cpu(shift),rotation_rad=cpu(rot),accepted=cpu(ok),
             object_pose_w_before=cpu(p0),object_pose_w_after=cpu(p1)))
         return ok,shift,rot,settle_report
+    def random_perturb(snap,parents,folder,rng):
+        requested=torch.tensor([p is not None for p in parents],device=device)
+        # A randomized pose reset is an initialization distribution, NOT a
+        # physical reverse trajectory. Preserve parent provenance only.
+        q=t(rng.normal(size=(n,4)));q=q/q.norm(dim=1,keepdim=True)
+        p=snap["pose"][:,:3].clone()
+        p[:,:2]+=t(rng.uniform(-.035,.035,(n,2)))
+        x=quat_apply(q[:,None].expand(-1,8,-1),corners)
+        p[:,2]=.08-x[:,:,2].amin(1)
+        initial=torch.cat((p,q),1)
+        reset(initial,settle=80);settled,report=wait_settled(requested)
+        after=world_pose()
+        shift=(after[:,:3]-snap["pose"][:,:3]).norm(dim=1)
+        rot=orientation_error(after[:,3:7],snap["pose"][:,3:7]).norm(dim=1)
+        accepted=settled&(rot>.12)
+        write(folder/"random_pose_reset.json",dict(physical_transition=False,requested=cpu(requested),accepted=cpu(accepted),
+              parent_pose=cpu(snap["pose"]),reset_pose=cpu(initial),settled_pose=cpu(after),settling=report))
+        return accepted,shift,rot,report
+    online=None;history=[]
+    if a.online:
+        from types import SimpleNamespace
+        from ral_isaac_online import Online
+        api=SimpleNamespace(world_pose=world_pose,local_pose=local_pose,velocity=lambda:obj.data.root_vel_w[order].clone(),
+            bounds=bounds,clearance=clearance,reset=reset,wait_settled=wait_settled,phase=phase,servo=servo,jaw=jaw,
+            physics=physics,down=down,home_p=home_p,evaluate=evaluate,write=write)
+        online=Online(a,sim,robot,ctl,ri,o,cameras,dt,rows,corners,api)
+        committed=sorted(done_dir.glob("round_*.json"))
+        for f in committed:history.extend(read(f)["states"])
+        if committed:online.load(int(committed[-1].stem.split("_")[-1]))
     try:
         for r in range(a.rounds):
             commit=done_dir/f"round_{r:07d}.json"
@@ -453,16 +497,28 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
             if any(parents):
                 for b in range(a.reverse_per_positive):
                     folder=a.out/"batches"/f"r{r:07d}_reverse{b:03d}";folder.mkdir(parents=True,exist_ok=True)
-                    ok,shift,rot,child_settle=perturb(snap,parents,folder,rng)
-                    children,_=evaluate(folder,ok,"physical_reverse",parents,a.seed+r*1000+b+1,child_settle)
+                    use_reset=a.online and a.online_perturb=="reset"
+                    method=random_perturb if use_reset else perturb
+                    kind="random_pose_reset" if use_reset else "physical_reverse"
+                    ok,shift,rot,child_settle=method(snap,parents,folder,rng)
+                    children,_=evaluate(folder,ok,kind,parents,a.seed+r*1000+b+1,child_settle)
                     states.extend(children);child_by={s["env"]:s for s in children}
                     for i,e in enumerate(envs):
                         if parents[i] is None:continue
                         child=child_by.get(e)
                         transitions.append(dict(parent_state_id=parents[i],child_state_id=child["state_id"] if child else None,
                             object_id=rows[i]["object_id"],env=e,accepted=bool(ok[i]),shift_m=float(shift[i]),rotation_rad=float(rot[i]),
-                            child_label=child["label"] if child else None,trace=str((folder/"physical_transition_trace.json").relative_to(a.out)),trace_env_index=i))
-            write(commit,dict(round=r,states=states,transitions=transitions,wall_seconds=time.time()-start,stable_random=int(valid.sum())))
+                            child_label=child["label"] if child else None,kind=kind,physical_transition=not use_reset,trace=str((folder/("random_pose_reset.json" if use_reset else "physical_transition_trace.json")).relative_to(a.out)),trace_env_index=i))
+            online_result=None
+            if online is not None:
+                folder=a.out/"batches"/f"r{r:07d}_ppo"
+                children,online_result=online.train(r,history+states,folder,rng)
+                states.extend(children);online.save(r)
+            write(commit,dict(round=r,states=states,transitions=transitions,online_update=online_result,wall_seconds=time.time()-start,stable_random=int(valid.sum())))
+            if online is not None:
+                history.extend(states)
+                write(a.out/"online_progress.json",dict(round=r,updates=online.updates,cumulative_ppo_samples=online.samples,
+                    cumulative_visual_samples=online.visual.samples,latest=online_result,formal_ready=False))
             print("RAL_BANK_ROUND",json.dumps(dict(round=r,stable_random=int(valid.sum()),states=len(states),positive=sum(x["label"]=="POSITIVE" for x in states),hard=sum(x["label"]=="HARD_BOUNDED" for x in states),seconds=time.time()-start)),flush=True)
             if r==0 or (r+1)%a.index_every==0 or r+1==a.rounds:aggregate()
         report=aggregate();report["status"]="COLLECTION_COMPLETE";write(a.out/"summary.json",report)
