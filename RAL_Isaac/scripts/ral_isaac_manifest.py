@@ -65,12 +65,18 @@ def build(root,extra=None):
                 note="Official object IDs/scales unchanged. Extra source hashes prevent byte-identical duplicates only; geometric identity needs separate audit.")
 def main():
     p=argparse.ArgumentParser(description=__doc__)
-    p.add_argument("--gomp-usd",type=Path,default=Path("data/GOMP_USD"))
+    p.add_argument("--gomp-usd",type=Path,default=Path("../RAL_MuJoCo/data/GOMP_USD"))
     p.add_argument("--extra-list",type=Path)
-    p.add_argument("--out",type=Path,default=Path("outputs/isaac_native_v1/manifest.json"))
+    p.add_argument("--out",type=Path,default=(Path(__file__).resolve().parent.parent/"assets"/"gomp_manifest.json"))
     p.add_argument("--formal",action="store_true",help="Require at least 100 train and 39 unseen objects")
     a=p.parse_args();m=build(a.gomp_usd,a.extra_list)
-    write(a.out,m);print("RAL_ISAAC_MANIFEST",json.dumps({k:v for k,v in m.items() if k!="objects"}),flush=True)
+    if m["missing"]:
+        print("RAL_MANIFEST_MISSING",json.dumps(m["missing"]),flush=True);return 2
+    if a.out.exists():
+        old=read(a.out)
+        if old!=m:raise RuntimeError("Refusing to overwrite a different frozen manifest; specify a new --out and verify asset hashes")
+    else:write(a.out,m)
+    print("RAL_ISAAC_MANIFEST",json.dumps({k:v for k,v in m.items() if k!="objects"}),flush=True)
     if m["missing"]:return 2
     if a.formal and (m["counts"]["train"]<100 or m["counts"]["unseen"]<39):return 2
     return 0
