@@ -7,6 +7,8 @@ import argparse
 import json
 from pathlib import Path
 import subprocess
+import os
+import signal
 import sys
 import time
 from ral_isaac_manifest import read,write,sha
@@ -19,9 +21,10 @@ def main():
     p.add_argument("--steps",type=int,default=240)
     p.add_argument("--device",default="cuda:0")
     p.add_argument("--timeout",type=int,default=600)
+    p.add_argument("--heartbeat",type=float,default=10.,help="Print worker progress every N seconds even when Isaac is silent")
     p.add_argument("--ids",nargs="+",help="Diagnostic subset only; full corpus gate still requires every entry")
     a=p.parse_args()
-    if min(a.batch_size,a.steps,a.timeout)<1:p.error("Positive budgets required")
+    if min(a.batch_size,a.steps,a.timeout,a.heartbeat)<=0:p.error("Positive budgets required")
     m=read(a.manifest);all_ids=[x["object_id"] for x in m["objects"]]
     if len(set(all_ids))!=len(all_ids):raise RuntimeError("Duplicate manifest IDs")
     wanted=all_ids if not a.ids else [x for x in all_ids if x in set(a.ids)]
@@ -49,9 +52,57 @@ def main():
              "--out",str(folder),"--num-envs",str(len(ids)),"--steps",str(a.steps),
              "--device",a.device,"--headless","--ids",*ids]
         print("RAL_ISAAC_BATCH",json.dumps(dict(ids=ids,folder=str(folder))),flush=True)
-        with (folder/"worker.log").open("w") as log:
-            try:r=subprocess.run(cmd,stdout=log,stderr=subprocess.STDOUT,timeout=a.timeout);rc=r.returncode
-            except subprocess.TimeoutExpired:rc="TIMEOUT"
+        logpath=folder/"worker.log"
+        started=time.monotonic()
+        def stop(proc):
+            if proc.poll() is not None:return
+            try:os.killpg(proc.pid,signal.SIGTERM)
+            except ProcessLookupError:return
+            try:proc.wait(timeout=10)
+            except subprocess.TimeoutExpired:
+                try:os.killpg(proc.pid,signal.SIGKILL)
+                except ProcessLookupError:pass
+                proc.wait()
+        with logpath.open("wb") as log, logpath.open("rb") as reader:
+            proc=subprocess.Popen(cmd,stdout=log,stderr=subprocess.STDOUT,start_new_session=True)
+            print("RAL_ISAAC_WORKER_STARTED",json.dumps(dict(pid=proc.pid,log=str(logpath))),flush=True)
+            last_print=started;last_line="";last_output=started
+            def drain():
+                nonlocal last_line,last_output
+                for line in reader.readlines():
+                    line=line.decode("utf-8",errors="replace").rstrip()
+                    if not line:continue
+                    last_line=line[-400:];last_output=time.monotonic()
+                    if line.startswith("RAL_ISAAC_"):
+                        print(line,flush=True)
+            try:
+                while proc.poll() is None:
+                    drain();now=time.monotonic()
+                    if now-last_print>=a.heartbeat:
+                        startup=folder/"startup.json"
+                        phase="STARTING"
+                        if startup.is_file():
+                            try:phase=read(startup).get("status",phase)
+                            except (OSError,ValueError):pass
+                        progress=folder/"asset_audit.json";spawned=0;failed=0
+                        if progress.is_file():
+                            try:
+                                rows=read(progress)
+                                spawned=sum(x.get("status") in ("SPAWNED","PHYSICS_PASS") for x in rows)
+                                failed=sum(x.get("status","").endswith("FAILED") for x in rows)
+                            except (OSError,ValueError):pass
+                        print("RAL_ISAAC_HEARTBEAT",json.dumps(dict(pid=proc.pid,elapsed_s=round(now-started,1),
+                            silent_s=round(now-last_output,1),phase=phase,spawned=spawned,failed=failed,total=len(ids),
+                            last_log_line=last_line),ensure_ascii=False),flush=True)
+                        last_print=now
+                    if now-started>=a.timeout:
+                        stop(proc);rc="TIMEOUT";break
+                    time.sleep(.5)
+                else:rc=proc.returncode
+                drain()
+            except BaseException:
+                stop(proc);raise
+        print("RAL_ISAAC_WORKER_EXIT",json.dumps(dict(returncode=rc,elapsed_s=round(time.monotonic()-started,1),log=str(logpath))),flush=True)
         summary=folder/"summary.json";complete=False
         if summary.is_file():
             rows=read(summary)["objects"]
@@ -60,6 +111,13 @@ def main():
                 for row in rows:results[row["object_id"]]=dict(row,log=str(folder/"worker.log"),returncode=rc)
                 save()
         if complete:return
+        # A failure before the simulation app is ready is not attributable to
+        # an object. Avoid recursively launching 31 workers for a broken runtime.
+        startup=folder/"startup.json"
+        phase=read(startup).get("status") if startup.is_file() else None
+        if phase!="APP_READY":
+            save()
+            raise RuntimeError("Isaac worker did not reach APP_READY; inspect "+str(logpath))
         if len(ids)>1:
             mid=len(ids)//2
             run(ids[:mid]);run(ids[mid:])
