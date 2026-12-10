@@ -220,6 +220,8 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
         age=torch.zeros_like(idx);stalled=torch.zeros_like(idx)
         bad=~active.clone();done=torch.zeros_like(bad)
         best=torch.full((n,),float("inf"),device=device)
+        ever_reached=torch.zeros_like(bad)
+        reacquire_count=torch.zeros_like(idx)
         peak=torch.zeros(n,device=device);min_z=torch.full_like(peak,1e3)
         start=time.monotonic()
         progress(name,active=int(active.sum()),controller="fast",stride=stride,budget=budget)
@@ -236,31 +238,38 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
                 ep=goal-now;er=orientation_error(qr,rot);pe=ep.norm(dim=1);ae=er.norm(dim=1)
                 peak=torch.maximum(peak,torch.nan_to_num(pe,nan=1e3))
                 err=pe+.10*ae
-                improved=err<best-.0003
-                # Compare with last significant improvement, not the previous
-                # minimum: slow but cumulative progress must reset the timer.
+                # Completion is a live condition, not a latched exemption from
+                # control. A world at its endpoint continues Cartesian feedback
+                # while other worlds move, and must reacquire if it drifts.
+                at_endpoint=idx>=count
+                within=(pe<.006)&(ae<.05)&~bad
+                reacquire=done&~within&~bad
+                reacquire_count+=reacquire.long()
+                done=at_endpoint&within
+                ever_reached|=done
+                improved=(err<best-.0003)|reacquire
                 best=torch.where(improved,err,best)
-                stalled=torch.where(improved,torch.zeros_like(stalled),stalled+stride)
+                stalled=torch.where(improved|done,torch.zeros_like(stalled),stalled+stride)
+                age=torch.where(reacquire|done,torch.zeros_like(age),age)
                 bad|=((stalled>=160)|(age>=240)|(pe>.10)|~torch.isfinite(err))&~done
-                reached=(pe<.006)&(ae<.05)&~bad&~done
-                done|=reached&(idx>=count)
+                reached=within&~bad
                 advance=reached&(idx<count)
                 idx+=advance.long()
-                age=torch.where(advance,torch.zeros_like(age),age+stride)
-                best=torch.where(advance,torch.full_like(best,float("inf")),best)
-                stalled=torch.where(advance,torch.zeros_like(stalled),stalled)
+                age=torch.where(advance|done,torch.zeros_like(age),age+stride)
+                best=torch.where(advance|done,torch.full_like(best,float("inf")),best)
+                stalled=torch.where(advance|done,torch.zeros_like(stalled),stalled)
                 f=(idx.float()/count.float())[:,None]
                 goal=p+f*(gp-p);qr=q+f*(q1-q);qr=qr/qr.norm(dim=1,keepdim=True).clamp_min(1e-8)
                 ep=goal-now;er=orientation_error(qr,rot)
                 j=ctl.jacobian(off);jt=j.transpose(1,2)
                 sol,info=torch.linalg.solve_ex(j@jt+.05**2*ctl.eye,torch.cat((ep*.35,er*.25),1).unsqueeze(-1))
                 dq=(jt@sol).squeeze(-1)
-                bad|=((info!=0)|~torch.isfinite(dq).all(1))&~done
+                bad|=(info!=0)|~torch.isfinite(dq).all(1)
                 cur=robot.data.joint_pos[:,ctl.arm_ids]
                 prop=targets+torch.nan_to_num(dq,nan=0.,posinf=0.,neginf=0.).clamp(-.008*stride,.008*stride)
                 prop=torch.maximum(torch.minimum(prop,cur+.08),cur-.08)
                 prop=torch.maximum(torch.minimum(prop,lim[...,1]),lim[...,0])
-                targets=torch.where(bad[:,None],cur,torch.where(done[:,None],targets,prop))
+                targets=torch.where(bad[:,None],cur,prop)
                 if bool((bad|done).all()):
                     robot.set_joint_position_target(targets,joint_ids=ctl.arm_ids)
                     break
@@ -274,7 +283,7 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
         diag=dict(phase=name,steps=k+1,success=cpu(result),controller="fast",peak_error_m=cpu(peak),min_finger_z_m=cpu(min_z),
                   peak_sampled_target_contact_n=cpu(torch.zeros_like(peak)),wall_seconds=round(time.monotonic()-start,3),
                   waypoint_count=cpu(count),last_waypoint=cpu(idx),stalled_steps=cpu(stalled),
-                  bad=cpu(bad),done=cpu(done),final_position_error_m=cpu((pp-gp).norm(dim=1)),
+                  bad=cpu(bad),done=cpu(done),ever_reached_endpoint=cpu(ever_reached),endpoint_reacquisitions=cpu(reacquire_count),final_position_error_m=cpu((pp-gp).norm(dim=1)),
                   final_rotation_error_rad=cpu(orientation_error(gq,qq).norm(dim=1)),
                   final_joint_pos=cpu(robot.data.joint_pos[:,ctl.arm_ids]),
                   joint_limit_margin_rad=cpu(torch.minimum(robot.data.joint_pos[:,ctl.arm_ids]-lim[...,0],lim[...,1]-robot.data.joint_pos[:,ctl.arm_ids]).amin(1)),
@@ -320,13 +329,14 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
                 settle_angular_radps=a.settle_angular_radps,settle_position_m=a.settle_position_m,settle_angle_deg=a.settle_angle_deg,
                 online=a.online,online_perturb=a.online_perturb if a.online else None,horizon=a.horizon if a.online else None,substeps=a.substeps if a.online else None,min_positive=a.min_positive if a.online else None,hard_separation_deg=a.hard_separation_deg if a.online else None,easy_screen_count=a.easy_screen_count if a.online else None,easy_recheck_every=a.easy_recheck_every if a.online else None,drop_protocol="six_support_directions_plus_so3_v2",visual_points=a.visual_points if a.online else None,policy_lr=a.policy_lr if a.online else None,
                 grasp_controller=a.grasp_controller,grasp_control_stride=a.grasp_control_stride,collection_reset=a.collection_reset,
+                grasp_controller_revision="fast_live_endpoint_v3" if a.grasp_controller=="fast" else "legacy_v1",
                 keep_rgbd=a.keep_rgbd,checkpoint=str(a.graspnet_checkpoint.resolve()),
                 label_definition="positive=physical lift+bilateral hold; hard=bounded eligible candidates tried with physical failure only; unknown separate",
                 coordinate="local environment XYZ, WXYZ quaternion",formal_ready=False)
     cf=a.out/"collection_config.json"
     if cf.exists():
         if not a.resume:raise RuntimeError("Existing dataset; use --resume or a fresh --out")
-        old=read(cf);old.setdefault("grasp_controller","legacy");old.setdefault("grasp_control_stride",2);old.setdefault("collection_reset",False)
+        old=read(cf);old.setdefault("grasp_controller","legacy");old.setdefault("grasp_control_stride",2);old.setdefault("collection_reset",False);old.setdefault("grasp_controller_revision","fast_latched_endpoint_v2" if old["grasp_controller"]=="fast" else "legacy_v1")
         if old!=config:raise RuntimeError("Cannot resume with changed collection configuration")
     else:write(cf,config)
     # Per-round atomic commits; incomplete rounds are never counted.
