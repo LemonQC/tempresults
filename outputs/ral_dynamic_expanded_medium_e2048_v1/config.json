@@ -1,15 +1,35 @@
 {
-  "protocol": "dynamic_positive_cost_v1",
+  "protocol": "dynamic_orientation_cost_v3",
   "deadline": "2026-12-31T23:59:59+08:00",
   "pool_sha256": "13cb9927cacda676c2ae9f5338271def9852e79bf8ce242b264a8849f4c1aa72",
   "dataset_sha256": "5f2ac795374184ecf8d90044438e3cc8a35018e6a596daaeab3f19d7778e4c52",
+  "continuation_segments": [
+    {
+      "start_after_update": 45,
+      "from_protocol": "dynamic_orientation_cost_v3",
+      "to_protocol": "dynamic_orientation_cost_v3",
+      "reward_changed": false,
+      "actor_restored": true,
+      "critic_restored": true,
+      "optimizer_restored": true,
+      "archive": "outputs/ral_dynamic_expanded_medium_e2048_v1/continuation_archive/update_00045_1796886648725497645",
+      "at": "2026-12-10T15:10:48.727802+08:00"
+    }
+  ],
+  "curriculum_origin_update": 0,
   "settings": {
     "base": "outputs/ral_expanded_pool_medium_e2048_v1",
     "dataset": "outputs/ral_expanded_medium_v1/m3_seen_011/dataset.npz",
     "out": "outputs/ral_dynamic_expanded_medium_e2048_v1",
     "until": "2026-12-31T23:59:59+08:00",
-    "warmstart": "outputs/ral_positive_long_m3_seen_011_e2048_u250_v10_mb2048/reverse/policy.pt",
+    "machine": "4090",
+    "warmstart": null,
     "resume_from": null,
+    "continue_in_place": true,
+    "migrate_absolute": true,
+    "stage1_updates": 100,
+    "stage2_updates": 250,
+    "min_orientation_resets": 64,
     "worker_timeout": 240.0,
     "worker_recycle": 20,
     "envs": 2048,
@@ -23,9 +43,8 @@
     "new_drops": 24,
     "reserve_minutes": 10.0,
     "known_pos": 0.005,
-    "known_rot": 5.0,
+    "known_rot": 15.0,
     "shape_weight": 0.35,
-    "proxy_bonus": 1.0,
     "known_bonus": 3.0,
     "actual_bonus": 10.0,
     "step_cost": 0.01,
@@ -45,7 +64,7 @@
     "pos_tol": 0.025,
     "rot_tol": 20.0,
     "near_height": 0.055,
-    "reverse_fraction": 0.7,
+    "reverse_fraction": 1.0,
     "curriculum_window": 80,
     "advance_rate": 0.6,
     "pos_step": 0.03,
@@ -54,6 +73,12 @@
     "collision_mode": "interaction",
     "deep_contact_m": 0.008,
     "no_graph": false,
-    "curriculum_gate": "cohort"
+    "curriculum_gate": "orientation_fixed_schedule",
+    "distance_metric": "orientation_geodesic",
+    "reward_version": "orientation_simple_v3",
+    "contact_bonus": 0.0,
+    "proxy_bonus": 0.0,
+    "train_reset_mode": "reverse_only",
+    "gpu_name": "NVIDIA GeForce RTX 4090"
   }
 }
