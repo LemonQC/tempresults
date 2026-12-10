@@ -465,11 +465,11 @@ def main():
                      interrupted_training_episodes=interrupted,curriculum_level=task.level,
                      mean_episode_reward=float(np.mean(recent)) if recent else None,mean_loss=float(np.mean(losses)),
                      elapsed_s=time.time()-started,rolling_steps_per_second=task.n*a.steps/max(1e-6,float(np.mean(rolling))),
-                     eta_both_training_s=max(0,stop-time.time()),overall_training_progress=min(1.,(time.time()-started)/max(1.,stop-started)))
+                     eta_both_training_s=min(max(0,stop-time.time()),max(0,a.updates-update)*float(np.mean(rolling))),overall_training_progress=update/a.updates)
             history.append(row);write(out/"training_history.json",history)
             print("RAL_DISCOVERY_PPO",json.dumps(row),flush=True)
             print(f"RAL_PROGRESS update={update} steps={row['transitions']:,} SPS={row['rolling_steps_per_second']:.0f} "
-                  f"remaining={duration(stop-time.time())} refs={len(task.refs)} checks={len(verifier.rows)} "
+                  f"remaining={duration(row['eta_both_training_s'])} refs={len(task.refs)} checks={len(verifier.rows)} "
                   f"actual={sum(r['grasp_success'] is True for r in verifier.rows)} known={knownn}/{ep} touch={touches}/{ep}",flush=True)
             if update%a.eval_every==0 and time.time()<stop-60:
                 folder=out/"checkpoints"/f"update_{update:05d}";folder.mkdir(parents=True)
