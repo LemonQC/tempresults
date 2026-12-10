@@ -36,8 +36,11 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
     finger=t([[x,y,z] for x in (-.052,.052) for y in (-.012,.012) for z in (-.0385,.0165)])
     home_p=o+t([.56,0.,.30])
     stats=dict(physics_steps=0,candidate_attempts=0)
+    from ral_isaac_case_video import CaseVideo
+    case=CaseVideo(a,sim,cameras,envs,rows,dt)
     def physics():
         step();stats["physics_steps"]+=n
+        case.step()
     def world_pose():return obj.data.root_pose_w[order].clone()
     def local_pose():
         x=world_pose();x[:,:3]-=o;return x
@@ -58,6 +61,7 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
         under gravity and dynamics while waiting for the slower worlds.
         Any velocity or pose-drift violation restarts that world's window.
         """
+        case.mark("wait for continuous stability")
         required=int(math.ceil(a.settle_window_s/dt))
         budget=int(math.ceil(a.settle_timeout_s/dt))
         streak=torch.zeros(n,dtype=torch.long,device=device)
@@ -102,6 +106,7 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
     def reset(pose,joints=None,settle=160):
         # Explicit branch/episode reset, never a manipulation action.
         nonlocal targets
+        case.mark("episode reset (not a physical action)")
         joints=qhome.clone() if joints is None else joints.clone()
         x=obj.data.root_pose_w.clone();x[order]=pose
         robot.reset();obj.reset()
@@ -147,6 +152,7 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
         return wait_settled(allmask if requested is None else requested)
     def phase(name,gp,gq,active,waypoints=80,trace=None):
         nonlocal targets
+        case.mark(name)
         p,q,_=ctl.tcp_pose();tr=assemble([(p.clone(),q.clone()),(gp,gq)],[waypoints])
         idx=torch.zeros(n,dtype=torch.long,device=device);age=torch.zeros_like(idx);ids=torch.arange(n,device=device)
         bad=~active.clone();done=torch.zeros_like(bad)
@@ -345,7 +351,9 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
         folder.mkdir(parents=True,exist_ok=True)
         write(folder/"settling.json",settle_report)
         if not bool((~valid|torch.tensor(settle_report["accepted"],device=device,dtype=torch.bool)).all()):raise RuntimeError("Unsettled state reached grasp evaluator")
+        case.mark("stable: capture wrist and external RGB-D")
         snap=snapshot();refs,obs=observe(folder,valid,snap)
+        case.mark("GraspNet wrist-only inference")
         prediction=predict(folder,seed) if refs else dict(provider=None,results=[])
         pred={b["env"]:b for b in prediction["results"]}
         tcp,homeq,_=ctl.tcp_pose();homeq=homeq.clone()
@@ -356,7 +364,9 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
         for k in range(max((len(x) for x in options),default=0)):
             want=torch.tensor([bool(valid[i]) and wins[i] is None and k<len(options[i]) for i in range(n)],device=device)
             if not bool(want.any()):break
+            case.mark(f"candidate {k+1}: restore initial state")
             replay,dp,dr,replay_settle=restore(snap,want)
+            case.mark(f"candidate {k+1}: physical execution")
             live=want&replay
             gp,gq,_=ctl.tcp_pose();gp=gp.clone();gq=gq.clone()
             direction=torch.zeros_like(gp);direction[:,2]=-1.
@@ -373,12 +383,14 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
             close_ok=torch.zeros_like(live);lift_ok=torch.zeros_like(live);run=torch.zeros(n,dtype=torch.long,device=device)
             close_f=torch.zeros((n,2),device=device)
             if bool(live.any()):
+                case.mark(f"candidate {k+1}: close fingers")
                 for j in range(160):
                     jaw(.04*max(0.,1.-(j+1)/80.),live);physics()
                 close_f=forces(live);live&=(close_f>.1).all(1);close_ok=live.clone()
                 if bool(live.any()):
                     lift=gp.clone();lift[:,2]+=.10
                     live,d=phase("lift",lift,gq,live,90);stages.append(d);lift_ok=live.clone()
+                    case.mark(f"candidate {k+1}: physical hold")
                     rel0=None
                     for j in range(80):
                         physics();p,q,_=ctl.tcp_pose();x=world_pose()
@@ -429,6 +441,7 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
                 views={name:str((folder/"rgbd"/f"env_{e:06d}_{name}.npz").relative_to(a.out)) for name in ("external","wrist")} if any(v["env"]==e for v in obs) else {},
                 formal_ready=False))
         write(folder/"states.json",dict(states=states,provider=prediction["provider"]))
+        case.mark("grasp evaluation complete")
         print("RAL_BANK_BATCH",folder.name,"positive",sum(b["label"]=="POSITIVE" for b in states),"hard",sum(b["label"]=="HARD_BOUNDED" for b in states),"states",len(states),flush=True)
         return states,snap
     def perturb(parent_snap,parents,folder,rng):
@@ -489,7 +502,7 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
         from ral_isaac_online import Online
         api=SimpleNamespace(world_pose=world_pose,local_pose=local_pose,velocity=lambda:obj.data.root_vel_w[order].clone(),
             bounds=bounds,clearance=clearance,reset=reset,wait_settled=wait_settled,phase=phase,servo=servo,jaw=jaw,
-            physics=physics,down=down,home_p=home_p,evaluate=evaluate,write=write)
+            physics=physics,down=down,home_p=home_p,evaluate=evaluate,write=write,case=case)
         online=Online(a,sim,robot,ctl,ri,o,cameras,dt,rows,corners,api)
         committed=sorted(done_dir.glob("round_*.json"))
         for f in committed:history.extend(read(f)["states"])
@@ -515,10 +528,16 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
             requested=allmask.clone()
             if online is not None and r%a.easy_recheck_every!=0:
                 requested=torch.tensor([online.screen.get(row["object_id"],{}).get("status")!="NO_HARD_OBSERVED" for row in rows],dtype=torch.bool,device=device)
+            if case.enabled and r<a.case_rounds:
+                indices=[i for i in range(n) if bool(requested[i])]
+                off=(r*a.case_envs)%max(len(indices),1)
+                case.start(f"r{r:07d}_random",indices[off:]+indices[:off])
             valid,settle_report=drop(rng,r,requested)
             print("RAL_DISCOVERY_MASK",dict(round=r,requested=int(requested.sum()),settled=int(valid.sum()),easy_skipped=n-int(requested.sum())),flush=True)
             base=a.out/"batches"/f"r{r:07d}_random";base.mkdir(parents=True,exist_ok=True)
             random_states,snap=evaluate(base,valid,"random_drop",[None]*n,a.seed+r*1000,settle_report)
+            recorded=[i for i in case.writers]
+            case.close(random_states)
             states=list(random_states);transitions=[]
             by={s["env"]:s["state_id"] for s in random_states if s["label"]=="POSITIVE"}
             parents=[by.get(e) for e in envs]
@@ -528,8 +547,12 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
                     use_reset=a.online and a.online_perturb=="reset"
                     method=random_perturb if use_reset else perturb
                     kind="random_pose_reset" if use_reset else "physical_reverse"
+                    if case.enabled and r<a.case_rounds and b==0:
+                        indices=[i for i in recorded if parents[i] is not None]+[i for i in range(n) if parents[i] is not None]
+                        case.start(folder.name,indices)
                     ok,shift,rot,child_settle=method(snap,parents,folder,rng)
                     children,_=evaluate(folder,ok,kind,parents,a.seed+r*1000+b+1,child_settle)
+                    case.close(children)
                     states.extend(children);child_by={s["env"]:s for s in children}
                     for i,e in enumerate(envs):
                         if parents[i] is None:continue
@@ -541,6 +564,7 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
             if online is not None:
                 folder=a.out/"batches"/f"r{r:07d}_ppo"
                 children,online_result=online.train(r,history+states,folder,rng)
+                case.close(children)
                 states.extend(children);online.save(r)
             write(commit,dict(round=r,states=states,transitions=transitions,online_update=online_result,random_requested=int(requested.sum()),wall_seconds=time.time()-start,stable_random=int(valid.sum())))
             if online is not None:
@@ -552,7 +576,9 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
         report=aggregate();report["status"]="COLLECTION_COMPLETE";write(a.out/"summary.json",report)
         return 0
     finally:
-        if proc.poll() is None:
-            try:proc.stdin.write('{"stop":true}\n');proc.stdin.flush();proc.wait(timeout=10)
-            except Exception:proc.kill();proc.wait()
-        log.close()
+        try:case.close(reason="interrupted_or_finished")
+        finally:
+            if proc.poll() is None:
+                try:proc.stdin.write('{"stop":true}\n');proc.stdin.flush();proc.wait(timeout=10)
+                except Exception:proc.kill();proc.wait()
+            log.close()
