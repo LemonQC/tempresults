@@ -1,0 +1,276 @@
+{
+  "protocol": "ral_sr5_calibrated_contract_v1",
+  "scene": "/home/soft/cipan/lemon/RAL_MuJoCo/scenes/m3_seen_011.xml",
+  "scene_sha256": "2973babda2bf9f95bc8ada554311099029f37511b43fed7315c8dd714a36d911",
+  "joints": [
+    {
+      "name": "joint1",
+      "home": -0.2453100898,
+      "range": [
+        -6.2832,
+        6.2832
+      ],
+      "actuator_ctrlrange": [
+        -6.2832,
+        6.2832
+      ],
+      "force_range": [
+        -113.0,
+        113.0
+      ],
+      "kp": 4000.0,
+      "joint_damping": 120.0,
+      "body": "xMateSR5_link1"
+    },
+    {
+      "name": "joint2",
+      "home": 0.3330773295,
+      "range": [
+        -2.7925,
+        2.618
+      ],
+      "actuator_ctrlrange": [
+        -2.7925,
+        2.618
+      ],
+      "force_range": [
+        -113.0,
+        113.0
+      ],
+      "kp": 4000.0,
+      "joint_damping": 120.0,
+      "body": "xMateSR5_link2"
+    },
+    {
+      "name": "joint3",
+      "home": -1.799243391,
+      "range": [
+        -2.9671,
+        2.4435
+      ],
+      "actuator_ctrlrange": [
+        -2.9671,
+        2.4435
+      ],
+      "force_range": [
+        -70.0,
+        70.0
+      ],
+      "kp": 4000.0,
+      "joint_damping": 120.0,
+      "body": "xMateSR5_link3"
+    },
+    {
+      "name": "joint4",
+      "home": 0.0,
+      "range": [
+        -6.2832,
+        6.2832
+      ],
+      "actuator_ctrlrange": [
+        -6.2832,
+        6.2832
+      ],
+      "force_range": [
+        -25.0,
+        25.0
+      ],
+      "kp": 4000.0,
+      "joint_damping": 120.0,
+      "body": "xMateSR5_link4"
+    },
+    {
+      "name": "joint5",
+      "home": -1.009271933,
+      "range": [
+        -6.2832,
+        6.2832
+      ],
+      "actuator_ctrlrange": [
+        -6.2832,
+        6.2832
+      ],
+      "force_range": [
+        -25.0,
+        25.0
+      ],
+      "kp": 4000.0,
+      "joint_damping": 120.0,
+      "body": "xMateSR5_link5"
+    },
+    {
+      "name": "joint6",
+      "home": 2.896282564,
+      "range": [
+        -6.2832,
+        6.2832
+      ],
+      "actuator_ctrlrange": [
+        -6.2832,
+        6.2832
+      ],
+      "force_range": [
+        -19.0,
+        19.0
+      ],
+      "kp": 4000.0,
+      "joint_damping": 120.0,
+      "body": "xMateSR5_link6"
+    },
+    {
+      "name": "ral_left_jaw",
+      "home": 0.04,
+      "range": [
+        0.0,
+        0.04
+      ],
+      "actuator_ctrlrange": [
+        0.0,
+        0.04
+      ],
+      "force_range": [
+        -140.0,
+        140.0
+      ],
+      "kp": 8000.0,
+      "joint_damping": 0.0,
+      "body": "ral_left_finger"
+    },
+    {
+      "name": "ral_right_jaw",
+      "home": 0.04,
+      "range": [
+        0.0,
+        0.04
+      ],
+      "actuator_ctrlrange": [
+        0.0,
+        0.04
+      ],
+      "force_range": [
+        -140.0,
+        140.0
+      ],
+      "kp": 8000.0,
+      "joint_damping": 0.0,
+      "body": "ral_right_finger"
+    }
+  ],
+  "base_position": [
+    0.0,
+    0.0,
+    0.0
+  ],
+  "base_quaternion_wxyz": [
+    1.0,
+    0.0,
+    0.0,
+    0.0
+  ],
+  "tcp": {
+    "parent": "ral_tcp",
+    "local_position": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "local_quaternion_wxyz": [
+      1.0,
+      0.0,
+      0.0,
+      0.0
+    ],
+    "home_world_position": [
+      0.5599999999853295,
+      3.017193561210512e-11,
+      0.2999999999651243
+    ],
+    "home_world_rotation": [
+      [
+        -2.1020635232608722e-10,
+        -0.9999999999999997,
+        8.710496532126426e-11
+      ],
+      [
+        -0.9999999999999997,
+        2.1020635232312177e-10,
+        -2.180694186391231e-11
+      ],
+      [
+        2.1806941845602292e-11,
+        -8.710496532584824e-11,
+        -0.9999999999999998
+      ]
+    ]
+  },
+  "table": {
+    "position": [
+      0.65,
+      0.0,
+      -0.025
+    ],
+    "half_size": [
+      0.5,
+      0.4,
+      0.025
+    ],
+    "rotation": [
+      [
+        1.0,
+        0.0,
+        0.0
+      ],
+      [
+        0.0,
+        1.0,
+        0.0
+      ],
+      [
+        0.0,
+        0.0,
+        1.0
+      ]
+    ]
+  },
+  "target_home_position": [
+    0.56,
+    0.0,
+    0.046
+  ],
+  "cameras": [
+    {
+      "name": "wrist",
+      "parent": "ral_optical",
+      "local_position": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "local_quaternion_wxyz": [
+        0.0,
+        1.0,
+        0.0,
+        0.0
+      ],
+      "fovy_deg": 58.0
+    },
+    {
+      "name": "external",
+      "parent": "external_camera_mount",
+      "local_position": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "local_quaternion_wxyz": [
+        1.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "fovy_deg": 58.0
+    }
+  ],
+  "urdf_candidates": [],
+  "note": "MuJoCo physical/controller reference; imported Isaac joint frames, drives, collision and camera convention must be checked, not assumed equivalent."
+}
