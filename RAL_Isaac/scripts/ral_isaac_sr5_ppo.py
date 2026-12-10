@@ -35,6 +35,11 @@ p.add_argument("--substeps",type=int,default=32)
 p.add_argument("--pool-rounds",type=int,default=1)
 p.add_argument("--resume",type=Path)
 p.add_argument("--checkpoint-every",type=int,default=5)
+p.add_argument("--visual",action="store_true")
+p.add_argument("--visual-points",type=int,default=512)
+p.add_argument("--visual-width",type=int,default=320)
+p.add_argument("--visual-height",type=int,default=240)
+p.add_argument("--visual-archive",choices=["all","none"],default="all")
 AppLauncher.add_app_launcher_args(p)
 a=p.parse_args()
 a.out.mkdir(parents=True,exist_ok=True)
@@ -65,6 +70,8 @@ try:
     if not 2<=a.num_envs<=128: raise ValueError("Use 2..128 training worlds")
     if min(a.updates,a.horizon,a.substeps,a.pool_rounds,a.checkpoint_every)<1: raise ValueError("Invalid training settings")
     if not a.bank.is_file(): raise FileNotFoundError(a.bank)
+    if a.visual and not a.enable_cameras: raise ValueError("Visual PPO requires --enable_cameras")
+    if a.visual and a.num_envs>16: raise ValueError("Current per-world camera pilot supports at most 16 worlds; tiled renderer required for larger visual batches")
     if a.rank_offset<0: raise ValueError("Rank offset must be nonnegative")
     if not 0<a.jaw_effort<=140 or not 0<=a.min_down<=1: raise ValueError("Invalid grasp pilot settings")
     if c["protocol"]!="ral_sr5_calibrated_contract_v1": raise ValueError("Wrong contract")
@@ -187,9 +194,20 @@ def main():
     if not np.isfinite([lo,hi]).all() or np.min(hi-lo)<=0: raise RuntimeError("Bad bounds")
     # No camera render in privileged-state training pilot. Keep bilateral
     # filtered contact sensors for actual grasp verification.
-    contacts={}
+    contacts={};visual_cameras={}
     for i in range(n):
         env=f"/World/envs/env_{i:06d}"
+        if a.visual:
+            z=2**-.5
+            ext_R=torch.tensor([[0.,z,-z],[1.,0.,0.],[0.,-z,-z]],device=a.device)
+            ext_q=tuple(quat_from_matrix(ext_R).cpu().tolist())
+            camera_spawn=su.PinholeCameraCfg(focal_length=18.,horizontal_aperture=2*18.*math.tan(math.radians(58.)/2)*a.visual_width/a.visual_height,clipping_range=(.03,3.))
+            for name,path,pos,rot,conv in [
+                ("external",env+"/ExternalCamera",(1.26,0.,.7205),ext_q,"ros"),
+                ("wrist",env+"/Robot/ral_optical/WristCamera",(0.,0.,0.),(0.,1.,0.,0.),"opengl")]:
+                visual_cameras[i,name]=Camera(CameraCfg(prim_path=path,update_period=0.,width=a.visual_width,height=a.visual_height,
+                    data_types=["rgb","distance_to_image_plane","instance_id_segmentation_fast"],colorize_instance_id_segmentation=False,update_latest_camera_pose=True,
+                    spawn=camera_spawn,offset=CameraCfg.OffsetCfg(pos=pos,rot=rot,convention=conv)))
         target=stage.GetPrimAtPath(env+"/Object")
         bodies=[str(x.GetPath()) for x in Usd.PrimRange(target,Usd.TraverseInstanceProxies()) if x.HasAPI(UsdPhysics.RigidBodyAPI)]
         if len(bodies)!=1: raise RuntimeError("Expected one object rigid body")
@@ -246,7 +264,7 @@ def main():
         raise RuntimeError("Jacobian finite difference check failed; inspect jacobian_check.json")
     ctl.reset()
     from ral_isaac_ppo_stage import run_training
-    return run_training(a,sim,robot,obj,ctl,step,contacts,ri,order,o,lo,hi,row,DT)
+    return run_training(a,sim,robot,obj,ctl,step,contacts,ri,order,o,lo,hi,row,DT,visual_cameras=visual_cameras)
 
 try:
     rc=main()
