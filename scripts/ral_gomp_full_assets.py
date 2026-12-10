@@ -134,6 +134,65 @@ def idx(m,kind,name):
     if i<0:raise RuntimeError("Missing template entity: "+name)
     return i
 
+def fmt(x):
+    return " ".join(format(float(v),".17g") for v in np.atleast_1d(x))
+
+def pin_template_inertials(xml,base,target):
+    """Use compiled SR5 body masses and inertial frames verbatim.
+    A model-wide settotalmass or inertiafromgeom=true can otherwise change
+    robot mass whenever the target mesh/density changes. Do not relax the gate.
+    """
+    compiler=xml.find("compiler")
+    if compiler is None:compiler=ET.SubElement(xml,"compiler")
+    compiler.set("inertiafromgeom","auto")
+    compiler.set("settotalmass","-1")
+    # Compiled body inertials already include any original minimum mass/inertia
+    # corrections. Do not apply those globally for a second time.
+    compiler.set("boundmass","0")
+    compiler.set("boundinertia","0")
+    bodies=list(xml.findall(".//worldbody//body"))
+    if len(bodies)!=base.nbody-1:
+        raise RuntimeError(f"Flattened XML body count mismatch: {len(bodies)} vs {base.nbody-1}")
+    for j,body in enumerate(bodies,1):
+        name=mj.mj_id2name(base,mj.mjtObj.mjOBJ_BODY,j)
+        if (name or "")!=(body.get("name") or ""):
+            raise RuntimeError(f"Flattened body order mismatch: id={j} native={name} xml={body.get('name')}")
+        for old in list(body.findall("inertial")):body.remove(old)
+        if j==target:continue
+        # Explicit zero inertial also preserves originally massless welded bodies.
+        ET.SubElement(body,"inertial",pos=fmt(base.body_ipos[j]),
+                      quat=fmt(base.body_iquat[j]),mass=fmt(base.body_mass[j]),
+                      diaginertia=fmt(base.body_inertia[j]))
+
+def inertia_tensor(model,i):
+    mat=np.empty(9,dtype=np.float64)
+    mj.mju_quat2Mat(mat,model.body_iquat[i])
+    rot=mat.reshape(3,3)
+    return (rot*model.body_inertia[i])@rot.T
+
+def check_template_physics(model,base,target):
+    if (model.nq,model.nv,model.nu,model.nbody)!=(base.nq,base.nv,base.nu,base.nbody):
+        raise RuntimeError("SR5 topology changed")
+    bad=[]
+    for i in range(1,base.nbody):
+        if i==target:continue
+        name=mj.mj_id2name(base,mj.mjtObj.mjOBJ_BODY,i)
+        if name!=mj.mj_id2name(model,mj.mjtObj.mjOBJ_BODY,i):
+            raise RuntimeError("Compiled body identity/order changed")
+        mass_ok=np.isclose(model.body_mass[i],base.body_mass[i],rtol=2e-4,atol=1e-7)
+        com_ok=np.allclose(model.body_ipos[i],base.body_ipos[i],rtol=2e-4,atol=1e-7)
+        inertia_ok=np.allclose(inertia_tensor(model,i),inertia_tensor(base,i),rtol=2e-4,atol=1e-9)
+        if not (mass_ok and com_ok and inertia_ok):
+            bad.append(dict(body=name,id=i,expected_mass=float(base.body_mass[i]),
+                            actual_mass=float(model.body_mass[i]),com_ok=bool(com_ok),inertia_ok=bool(inertia_ok)))
+    if bad:raise RuntimeError("Robot/table inertial mismatch: "+json.dumps(bad))
+    # The same controller and joint parameters must survive conversion.
+    for key in ("jnt_type","jnt_qposadr","jnt_dofadr","jnt_range","dof_damping",
+                "dof_armature","dof_frictionloss","actuator_gainprm","actuator_biasprm",
+                "actuator_ctrlrange","actuator_forcerange"):
+        if not np.allclose(getattr(model,key),getattr(base,key),rtol=2e-4,atol=1e-7):
+            raise RuntimeError("Robot/control parameter mismatch: "+key)
+
 def make_scene(a,root,base,row,v,f):
     oid=row["object_id"]
     scene=a.scenes/(oid+".xml")
@@ -163,8 +222,8 @@ def make_scene(a,root,base,row,v,f):
     if oldmesh and not any(g.get("mesh")==oldmesh for g in xml.iter("geom")):
         for g in list(asset):
             if g.tag=="mesh" and g.get("name")==oldmesh:asset.remove(g)
-    for i in list(body.findall("inertial")):body.remove(i)
-    if compiler.get("inertiafromgeom")=="false":compiler.set("inertiafromgeom","auto")
+    target_id=idx(base,mj.mjtObj.mjOBJ_BODY,"target_object")
+    pin_template_inertials(xml,base,target_id)
     # Use home pose and original workspace XY; lift the native object above
     # the table without rescaling or altering its support geometry.
     b=idx(base,mj.mjtObj.mjOBJ_BODY,"target_object")
@@ -189,11 +248,7 @@ def make_scene(a,root,base,row,v,f):
     ET.ElementTree(xml).write(tmp,encoding="utf-8",xml_declaration=True)
     try:
         m=mj.MjModel.from_xml_path(str(tmp))
-        if m.nq!=base.nq or m.nv!=base.nv or m.nu!=base.nu or m.nbody!=base.nbody:
-            raise RuntimeError("SR5 topology changed")
-        keep=np.arange(m.nbody)!=b
-        if not np.allclose(m.body_mass[keep],base.body_mass[keep],rtol=2e-4,atol=1e-7):
-            raise RuntimeError("Robot/table masses changed during conversion")
+        check_template_physics(m,base,b)
         item=inspect_scene(tmp)
         expected=np.ptp(v,axis=0)
         if not np.allclose(item["dimensions_m"],expected,rtol=2e-3,atol=2e-4):
@@ -236,6 +291,7 @@ def main():
     p.add_argument("--graspnet-models",type=Path,help="Existing GraspNet models directory or dataset root")
     p.add_argument("--extra-list",type=Path,help="JSON list of additional real models, not required for 139-object target")
     p.add_argument("--official-only-audit",action="store_true",help="Convert/audit all 86 official assets only; never emit a reduced training manifest")
+    p.add_argument("--probe",action="store_true",help="Convert only official seen ID 011 for physics check; write probe report, never a training manifest")
     p.add_argument("--extra-train",type=int,default=34);p.add_argument("--extra-unseen",type=int,default=19)
     p.add_argument("--density",type=float,default=1000.,help="SR5 conversion density in kg/m^3; midpoint of upstream GOMP range")
     p.add_argument("--seed",type=int,default=421031)
@@ -294,6 +350,13 @@ def main():
         except Exception as e:
             errors.append(dict(object_id=oid,source=row["source"],source_path=row["source_path"],error=repr(e)))
             print("RAL_GOMP_ASSET_FAILED",oid,repr(e),flush=True);return None
+    if a.probe:
+        probe=next((x for x in official_rows if x["official_split"]=="seen" and x["official_id"]==11),official_rows[0])
+        item=build(probe)
+        report=dict(status="PROBE_READY" if item is not None else "PROBE_FAILED",object=item,errors=errors)
+        write(a.out/"asset_probe.json",report)
+        print("RAL_GOMP_PROBE",report["status"],flush=True)
+        return 0 if item is not None else 2
     for row in official_rows:
         item=build(row)
         if item is not None:results.append(item)
