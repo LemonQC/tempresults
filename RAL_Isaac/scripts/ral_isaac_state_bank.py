@@ -138,13 +138,13 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
         if r%4==3:
             q=t(rng.normal(size=(n,4)));q=q/q.norm(dim=1,keepdim=True)
         return q
-    def drop(rng,r):
+    def drop(rng,r,requested=None):
         q=discovery_quats(rng,r)
         p=o.clone();p[:,0]+=.56;p[:,:2]+=t(rng.uniform(-.045,.045,(n,2)))
         x=quat_apply(q[:,None].expand(-1,8,-1),corners)
         p[:,2]=.08-x[:,:,2].amin(1)
         reset(torch.cat((p,q),1),settle=80)
-        return wait_settled(allmask)
+        return wait_settled(allmask if requested is None else requested)
     def phase(name,gp,gq,active,waypoints=80,trace=None):
         nonlocal targets
         p,q,_=ctl.tcp_pose();tr=assemble([(p.clone(),q.clone()),(gp,gq)],[waypoints])
@@ -217,7 +217,7 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
                 reference_camera="wrist",grasp_input="wrist_only_rgbd",min_down=a.min_down,candidate_policy=a.candidate_policy,infer_batch_size=a.infer_batch_size,
                 settle_window_s=a.settle_window_s,settle_timeout_s=a.settle_timeout_s,settle_linear_mps=a.settle_linear_mps,
                 settle_angular_radps=a.settle_angular_radps,settle_position_m=a.settle_position_m,settle_angle_deg=a.settle_angle_deg,
-                online=a.online,online_perturb=a.online_perturb if a.online else None,horizon=a.horizon if a.online else None,substeps=a.substeps if a.online else None,min_positive=a.min_positive if a.online else None,hard_separation_deg=a.hard_separation_deg if a.online else None,easy_screen_count=a.easy_screen_count if a.online else None,drop_protocol="six_support_directions_plus_so3_v2",visual_points=a.visual_points if a.online else None,policy_lr=a.policy_lr if a.online else None,
+                online=a.online,online_perturb=a.online_perturb if a.online else None,horizon=a.horizon if a.online else None,substeps=a.substeps if a.online else None,min_positive=a.min_positive if a.online else None,hard_separation_deg=a.hard_separation_deg if a.online else None,easy_screen_count=a.easy_screen_count if a.online else None,easy_recheck_every=a.easy_recheck_every if a.online else None,drop_protocol="six_support_directions_plus_so3_v2",visual_points=a.visual_points if a.online else None,policy_lr=a.policy_lr if a.online else None,
                 keep_rgbd=a.keep_rgbd,checkpoint=str(a.graspnet_checkpoint.resolve()),
                 label_definition="positive=physical lift+bilateral hold; hard=bounded eligible candidates tried with physical failure only; unknown separate",
                 coordinate="local environment XYZ, WXYZ quaternion",formal_ready=False)
@@ -249,7 +249,7 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
         for name,items in (("positive_bank",pos),("hard_state_bank",hard),("unknown_bank",other),("transition_bank",transitions)):
             write(a.out/(name+".json"),dict(protocol="ral_state_bank_v1",formal_ready=False,records=items))
         report=dict(status="COLLECTING",rounds_completed=len(list(done_dir.glob("round_*.json"))),
-                    random_drop_attempts=n*len(list(done_dir.glob("round_*.json"))),stable_random_states=sum(r["source"]=="random_drop" for r in records),
+                    random_drop_attempts=sum(read(f).get("random_requested",n) for f in done_dir.glob("round_*.json")),stable_random_states=sum(r["source"]=="random_drop" for r in records),
                     states=len(records),positive=len(pos),hard=len(hard),unknown=len(other),
                     transitions=len(transitions),paired_hard=sum(r["source"]=="physical_reverse" for r in hard),
                     object_counts=counts,pose_bin_note="approximate 2cm XYZ and quaternion-component bins; not symmetry-aware",
@@ -493,7 +493,18 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
         online=Online(a,sim,robot,ctl,ri,o,cameras,dt,rows,corners,api)
         committed=sorted(done_dir.glob("round_*.json"))
         for f in committed:history.extend(read(f)["states"])
-        if committed:online.load(int(committed[-1].stem.split("_")[-1]))
+        last_round=int(committed[-1].stem.split("_")[-1]) if committed else -1
+        if last_round>=a.online_init_round:
+            online.load(last_round)
+        elif a.online_init is not None:
+            online.load_path(a.online_init)
+        elif committed:
+            raise RuntimeError("A later group visit requires its shared incoming checkpoint")
+        screen_path=a.out/"object_screening.json"
+        if screen_path.exists() and read(screen_path).get("round",-1)<=last_round:
+            online.screen=read(screen_path)["objects"]
+        else:online.screen={}
+        print("RAL_ONLINE_SHARED_LOAD",dict(local_last_round=last_round,visit_start=a.online_init_round,incoming=str(a.online_init) if a.online_init else None,updates=online.updates,ppo_samples=online.samples,visual_samples=online.visual.samples),flush=True)
     try:
         for r in range(a.rounds):
             commit=done_dir/f"round_{r:07d}.json"
@@ -501,7 +512,11 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
             import shutil
             if shutil.disk_usage(a.out).free < 5*1024**3:raise RuntimeError("Less than 5 GiB free; stop before writing incomplete RGB-D data")
             start=time.time();rng=np.random.default_rng(a.seed+10007*r)
-            valid,settle_report=drop(rng,r)
+            requested=allmask.clone()
+            if online is not None and r%a.easy_recheck_every!=0:
+                requested=torch.tensor([online.screen.get(row["object_id"],{}).get("status")!="NO_HARD_OBSERVED" for row in rows],dtype=torch.bool,device=device)
+            valid,settle_report=drop(rng,r,requested)
+            print("RAL_DISCOVERY_MASK",dict(round=r,requested=int(requested.sum()),settled=int(valid.sum()),easy_skipped=n-int(requested.sum())),flush=True)
             base=a.out/"batches"/f"r{r:07d}_random";base.mkdir(parents=True,exist_ok=True)
             random_states,snap=evaluate(base,valid,"random_drop",[None]*n,a.seed+r*1000,settle_report)
             states=list(random_states);transitions=[]
@@ -527,7 +542,7 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
                 folder=a.out/"batches"/f"r{r:07d}_ppo"
                 children,online_result=online.train(r,history+states,folder,rng)
                 states.extend(children);online.save(r)
-            write(commit,dict(round=r,states=states,transitions=transitions,online_update=online_result,wall_seconds=time.time()-start,stable_random=int(valid.sum())))
+            write(commit,dict(round=r,states=states,transitions=transitions,online_update=online_result,random_requested=int(requested.sum()),wall_seconds=time.time()-start,stable_random=int(valid.sum())))
             if online is not None:
                 history.extend(states)
                 write(a.out/"online_progress.json",dict(round=r,updates=online.updates,cumulative_ppo_samples=online.samples,
