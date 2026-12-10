@@ -91,6 +91,33 @@ def inventory(a):
     if p.exists() and read(p)!=manifest:raise RuntimeError("Existing manifest differs; keep frozen selection or choose new output")
     write(p,manifest);return manifest
 
+def validate_full_manifest(manifest,gomp_usd=Path("data/GOMP_USD"),allow_pilot=False):
+    if manifest.get("asset_protocol")!="official_gomp_full_plus_real_v1":
+        if allow_pilot:return
+        raise RuntimeError("Formal experiment requires full GOMP+extra asset manifest. Run ral_gomp_full_assets.py first; pilot requires explicit --allow-pilot.")
+    rows=manifest["objects"]
+    if len({x["object_id"] for x in rows})!=len(rows):raise RuntimeError("Duplicate object IDs")
+    for official_split,split,n,key in (("seen","train",66,"train_objects"),("unseen","unseen",20,"unseen_objects")):
+        f=Path(gomp_usd)/(official_split+".json")
+        if hashlib.sha256(f.read_bytes()).hexdigest()!=manifest["official_list_sha256"][official_split]:
+            raise RuntimeError("Local official GOMP list differs from manifest")
+        raw=read(f)
+        expected={int(e.get("id",j)):e for j,e in enumerate(raw)}
+        xs=[x for x in rows if x["source"]=="GOMP" and x.get("official_split")==official_split]
+        if len(expected)!=n or len(xs)!=n or {int(x["official_id"]) for x in xs}!=set(expected):
+            raise RuntimeError("Missing or duplicate official GOMP IDs: "+official_split)
+        for x in xs:
+            e=expected[int(x["official_id"])]
+            scale=np.asarray(e["scale"],float)
+            if scale.ndim==0:scale=np.repeat(scale,3)
+            if x["split"]!=split or x["source_path"]!=e["usd_path"] or not np.array_equal(x["scale"],scale):
+                raise RuntimeError("Official GOMP identity/scale/split mismatch: "+x["object_id"])
+        all_split=[x for x in rows if x["split"]==split]
+        if len(all_split)!=manifest[key] or len(all_split)<=n:
+            raise RuntimeError("Each split must be larger than GOMP: "+split)
+    if any(x["split"] not in ("train","unseen") for x in rows):
+        raise RuntimeError("Invalid object split")
+
 def paths(root,x):
     d=root/"objects"/x["object_id"]
     return d,d/"collection"/x["object_id"]/"dataset.npz",d/"pool"
@@ -109,9 +136,9 @@ def prepare(a,manifest):
         if a.shard=="owned" and x["owner"]!=a.machine:continue
         if a.split!="all" and x["split"]!=a.split:continue
         oid=x["object_id"];d,ds,pool=paths(a.out,x)
-        if inspect_scene(Path(x["scene"]))["geometry_sha256"]!=x["geometry_sha256"]:
-            raise RuntimeError("Geometry mismatch: "+oid)
         try:
+            if inspect_scene(Path(x["scene"]))["geometry_sha256"]!=x["geometry_sha256"]:
+                raise RuntimeError("Geometry mismatch: "+oid)
             command([sys.executable,"-u","scripts/ral_expanded_supervise.py",
                      "--scene",x["scene"],"--out",str(d/"collection"),"--seed",str(x["collection_seed"]),
                      "--drops",str(manifest["drops"]),"--eval-drops",str(manifest["eval_drops"]),
@@ -125,8 +152,8 @@ def prepare(a,manifest):
             if pr["status"]!="READY":raise RuntimeError("pool not ready")
             result[oid]=dict(status="READY",split=x["split"],refs=pr["reference_count"],
                              test=pr["test"]["accepted"],reverse=pr["pools"]["reverse"]["accepted"])
-        except subprocess.CalledProcessError as e:
-            result[oid]=dict(status="PREP_FAILED",split=x["split"],returncode=e.returncode)
+        except Exception as e:
+            result[oid]=dict(status="PREP_FAILED",split=x["split"],source=x.get("source"),error=repr(e),returncode=getattr(e,"returncode",None))
         write(p,result);print("RAL_MULTI_PREP",oid,json.dumps(result[oid]),flush=True)
     failures=[k for k,v in result.items() if v["status"]!="READY"]
     if failures:print("RAL_MULTI_PREP_FAILURES",failures,flush=True);return 2
@@ -139,20 +166,23 @@ def export(a,manifest):
     n=0
     with tarfile.open(archive,"w:gz") as t:
         t.add(a.out/"manifest.json",arcname="manifest.json")
+        rp=a.out/f"prepare_{a.machine}.json"
+        if rp.exists():t.add(rp,arcname=rp.name)
         for x in manifest["objects"]:
             if x["owner"]!=a.machine and a.shard=="owned":continue
             d,ds,pool=paths(a.out,x)
-            if not (pool/"pool_report.json").exists() or read(pool/"pool_report.json")["status"]!="READY":continue
             for f in (ds,ds.parent/"expanded_summary.json",ds.parent.parent/"config.json",
                       pool/"config.json",pool/"pool_report.json",pool/"frozen_pool.npz"):
-                t.add(f,arcname=str(f.relative_to(a.out)))
-            n+=1
+                if f.is_file():t.add(f,arcname=str(f.relative_to(a.out)))
+            if (pool/"pool_report.json").exists() and read(pool/"pool_report.json")["status"]=="READY":n+=1
     print("RAL_MULTI_EXPORT",str(archive),n,flush=True)
 
 def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument("mode",choices=("inventory","prepare","export"))
-    p.add_argument("--out",type=Path,default=Path("outputs/ral_multi_pilot_v1"))
+    p.add_argument("--out",type=Path,default=Path("outputs/ral_gomp_full_v1"))
+    p.add_argument("--gomp-usd",type=Path,default=Path("data/GOMP_USD"))
+    p.add_argument("--allow-pilot",action="store_true",help="Explicitly allow a smaller non-formal corpus")
     p.add_argument("--scene-dir",default="scenes");p.add_argument("--seen-glob",default="m3_seen_*.xml")
     p.add_argument("--unseen-glob",default="m3_unseen_*.xml")
     p.add_argument("--train-objects",type=int,default=10);p.add_argument("--unseen-objects",type=int,default=3)
@@ -166,9 +196,12 @@ def main():
     p.add_argument("--max-batches",type=int,default=24)
     a=p.parse_args()
     if a.train_objects<2 or a.unseen_objects<0:p.error("need at least two train objects")
-    if a.mode=="inventory":inventory(a);return 0
+    if a.mode=="inventory":
+        if not a.allow_pilot:p.error("Use scripts/ral_gomp_full_assets.py for full corpus; --allow-pilot required for subset selection")
+        inventory(a);return 0
     if not a.machine:p.error("--machine required")
     manifest=read(a.out/"manifest.json")
+    validate_full_manifest(manifest,a.gomp_usd,a.allow_pilot)
     if a.mode=="prepare":return prepare(a,manifest)
     export(a,manifest);return 0
 
