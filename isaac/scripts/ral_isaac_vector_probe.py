@@ -3,7 +3,7 @@
 Requires passed native asset audit. No training or invented grasp labels.
 Every selected object gets at least one world; all resets are batched.
 """
-import argparse,json,time,math
+import argparse,json,time,math,os,sys
 from pathlib import Path
 from ral_isaac_manifest import read,write,sha
 from isaaclab.app import AppLauncher
@@ -17,6 +17,7 @@ p.add_argument("--rounds",type=int,default=3)
 p.add_argument("--steps",type=int,default=320)
 p.add_argument("--seed",type=int,default=421031)
 p.add_argument("--spacing",type=float,default=2.)
+p.add_argument("--exit-on-complete",action="store_true",help="Headless diagnostic only: exit after atomic final report to avoid known Kit shutdown hang")
 p.add_argument("--diagnostic-include-unsettled",action="store_true",help="Include all physically loaded but unsettled objects in benchmark only; never certify formal readiness")
 AppLauncher.add_app_launcher_args(p)
 a=p.parse_args()
@@ -25,7 +26,7 @@ write(a.out/"startup.json",dict(status="LAUNCHING",device=a.device))
 launcher=AppLauncher(a);app=launcher.app
 import torch
 import numpy as np
-from pxr import Usd,UsdGeom,UsdPhysics
+from pxr import Usd,UsdGeom,UsdPhysics,PhysxSchema
 import isaacsim.core.utils.prims as prim_utils
 import isaacsim.core.utils.stage as stage_utils
 import isaaclab.sim as sim_utils
@@ -95,6 +96,24 @@ def main():
     if not obj.is_initialized or obj.num_instances!=a.num_envs:raise RuntimeError("Shared tensor view count mismatch")
     device=obj.device
     root=obj.data.root_pose_w.clone()
+    raw=obj.root_physx_view.get_transforms()
+    raw_vel=obj.root_physx_view.get_velocities()
+    scenes=[]
+    for prim in stage.Traverse():
+        if prim.IsA(UsdPhysics.Scene):
+            api=PhysxSchema.PhysxSceneAPI(prim)
+            scenes.append(dict(path=str(prim.GetPath()),gpu_dynamics=api.GetEnableGPUDynamicsAttr().Get(),
+                               broadphase=str(api.GetBroadphaseTypeAttr().Get())))
+    proof=dict(sim_device=str(sim.device),object_device=str(device),root_pose_device=str(root.device),
+               physx_transform_device=str(raw.device),physx_velocity_device=str(raw_vel.device),
+               raw_transform_shape=list(raw.shape),physics_scenes=scenes,
+               gpu=torch.cuda.get_device_name(root.device) if root.is_cuda else None,
+               cuda_memory_allocated_mib=round(torch.cuda.memory_allocated(root.device)/2**20,2) if root.is_cuda else None)
+    write(a.out/"gpu_evidence.json",proof);emit("RAL_ISAAC_GPU_EVIDENCE",**proof)
+    if not (root.is_cuda and raw.is_cuda and raw_vel.is_cuda and scenes and
+            all(x["gpu_dynamics"] is True and x["broadphase"].upper()=="GPU" for x in scenes)):
+        raise RuntimeError("GPU PhysX configuration or CUDA tensor evidence failed; inspect gpu_evidence.json")
+    del raw,raw_vel
     expected=torch.tensor(origins,dtype=torch.float32,device=device)
     delta=torch.cdist(root[:,:2],expected[:,:2])
     near=delta.argmin(1);idx=near.detach().cpu().numpy()
@@ -122,11 +141,11 @@ def main():
         obj.write_root_pose_to_sim(pose)
         obj.write_root_velocity_to_sim(torch.zeros((a.num_envs,6),device=device))
         obj.reset();obj.write_data_to_sim()
-        torch.cuda.synchronize();t=time.perf_counter()
+        torch.cuda.synchronize(root.device);t=time.perf_counter()
         for j in range(a.steps):
             sim.step(render=not a.headless);obj.update(DT)
-        torch.cuda.synchronize();elapsed=time.perf_counter()-t
         end=obj.data.root_pose_w.clone();vel=obj.data.root_vel_w.clone()
+        torch.cuda.synchronize(root.device);elapsed=time.perf_counter()-t
         finite=torch.isfinite(end).all(1)&torch.isfinite(vel).all(1)
         xy=(end[:,:2]-origin[:,:2]).norm(dim=-1)
         drop=pose[:,2]-end[:,2]
@@ -138,13 +157,19 @@ def main():
         runs.append(row);emit("RAL_ISAAC_VECTOR_ROUND",**row)
         write(a.out/"summary.json",dict(status="RUNNING",runs=runs,objects=stats))
     report=dict(status=("VECTOR_DIAGNOSTIC_ONLY" if diagnostic else "VECTOR_PASS") if all(x["settled"]>0 for x in stats.values()) and not any(r["nonfinite"] for r in runs) else "VECTOR_REVIEW",
-                unresolved_native_audit_ids=diagnostic,formal_ready=False,
+                unresolved_native_audit_ids=diagnostic,formal_ready=False,gpu_evidence=proof,
                 distinct_objects=len(stats),worlds=a.num_envs,runs=runs,objects=stats,
                 note="Random-orientation physics reset benchmark; conservative AABB support envelope; no grasp success, no PPO.")
     write(a.out/"summary.json",report);emit("RAL_ISAAC_VECTOR_COMPLETE",status=report["status"],distinct_objects=len(stats),worlds=a.num_envs)
     return 0 if report["status"] in ("VECTOR_PASS","VECTOR_DIAGNOSTIC_ONLY") else 2
 try:rc=main()
 except Exception as e:
-    write(a.out/"fatal.json",dict(error=repr(e)));raise
-finally:app.close()
+    write(a.out/"fatal.json",dict(error=repr(e)))
+    app.close()
+    raise
+if a.exit_on_complete and a.headless:
+    emit("RAL_ISAAC_EXIT_AFTER_COMMITTED_REPORT",returncode=rc)
+    sys.stdout.flush();sys.stderr.flush()
+    os._exit(rc)
+app.close()
 raise SystemExit(rc)
