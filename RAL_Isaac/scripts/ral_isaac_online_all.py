@@ -34,6 +34,8 @@ def main():
     p.add_argument("--case-rounds",type=int,default=2,help="Record early discovery/perturbation rounds per group")
     p.add_argument("--case-ppo-rounds",type=int,default=2,help="Record first admitted PPO attempts per group")
     p.add_argument("--case-fps",type=int,default=15)
+    p.add_argument("--grasp-controller",choices=["legacy","fast"],default="legacy",help="Fast sparse closed-loop trajectory controller; validate against legacy")
+    p.add_argument("--grasp-control-stride",type=int,default=2,help="Physics ticks per IK update in fast grasp controller")
     p.add_argument("--archive-mode",choices=["key","full"],default="key")
     p.add_argument("--visual-archive",choices=["all","none"],default="none")
     p.add_argument("--settle-window-s",type=float,default=2.)
@@ -55,6 +57,7 @@ def main():
         raise ValueError("Invalid collection budget; current camera backend supports at most 32 worlds")
     if a.rounds%a.visit_rounds:raise ValueError("--rounds must be a multiple of --visit-rounds (also when extending)")
     if min(a.case_envs,a.case_rounds,a.case_ppo_rounds)<0 or not 1<=a.case_fps<=80:raise ValueError("Invalid case recording budget")
+    if not 1<=a.grasp_control_stride<=4:raise ValueError("Invalid grasp control stride")
     if a.case_envs and not shutil.which("ffmpeg"):raise RuntimeError("ffmpeg is required for case videos")
     m=read(a.manifest)
     seen=sorted([x for x in m["objects"] if x["split"]=="train"],key=lambda x:x["object_id"])
@@ -144,7 +147,7 @@ def main():
                  "--headless","--enable_cameras","--device",a.device,"--out",str(d),"--exit-on-complete",
                  "--seed",str(a.seed+i*1000003)]
             for flag in ("top_k","reverse_per_positive","min_hard_attempts","min_positive","hard_separation_deg","easy_screen_count","easy_recheck_every",
-                         "settle_window_s","settle_timeout_s","min_down","jaw_effort","horizon","substeps","visual_points","infer_batch_size","policy_lr","width","height","case_envs","case_rounds","case_ppo_rounds","case_fps","archive_mode","visual_archive"):
+                         "settle_window_s","settle_timeout_s","min_down","jaw_effort","horizon","substeps","visual_points","infer_batch_size","policy_lr","width","height","case_envs","case_rounds","case_ppo_rounds","case_fps","archive_mode","visual_archive","grasp_controller","grasp_control_stride"):
                 cmd.extend(["--"+flag.replace("_","-"),str(getattr(a,flag))])
             if incoming:cmd.extend(["--online-init",str(a.out/incoming)])
             if (d/"collection_config.json").exists():cmd.append("--resume")
