@@ -87,18 +87,19 @@ class VisualRollout:
     def checkpoint(self):
         return dict(visual_model=self.model.state_dict(),visual_optimizer=self.optim.state_dict(),
                     visual_samples=self.samples,dual_samples=self.dual_samples)
-    def train_archive(self,upd,frames,teacher,executed,reward,alive,success,object_id,start_kind,object_state,terminal):
+    def train_archive(self,upd,frames,teacher,executed,reward,alive,success,object_id,start_kind,object_state,terminal,observed=None):
         data={k:torch.stack([f[k] for f in frames]) for k in frames[0]}
         target=torch.stack(teacher)
         # alive mask is teacher rollout eligibility, not segmentation mask.
         keep=alive&data["valid"].any(-1)
         valid_count=int(keep.sum());dual_count=int((alive&data["valid"].all(-1)).sum())
-        if not valid_count:raise RuntimeError("No valid synchronized visual rollout observations")
+        if observed is None:observed=alive
+        archived_count=int((observed&data["valid"].any(-1)).sum())
         self.samples+=valid_count;self.dual_samples+=dual_count
         losses=[]
         # Sequence chunks limit peak memory on 4090. Hidden state is carried
         # through chunks, detached for truncated BPTT; reset per episode.
-        for epoch in range(2):
+        for epoch in range(2 if valid_count else 0):
             h=None
             for start in range(0,len(frames),8):
                 sl=slice(start,start+8)
@@ -124,11 +125,11 @@ class VisualRollout:
                 camera_pose_ros_local=data["extr"].cpu().numpy(),
                 teacher_action=target.cpu().numpy(),executed_action=torch.stack(executed).cpu().numpy(),reward=reward.cpu().numpy(),
                 terminal_cloud=terminal["cloud"].half().cpu().numpy(),terminal_valid=terminal["valid"].cpu().numpy(),terminal_prop=terminal["prop"].cpu().numpy(),terminal_intrinsics=terminal["intr"].cpu().numpy(),terminal_camera_pose_ros_local=terminal["extr"].cpu().numpy(),
-                rollout_valid=alive.cpu().numpy(),terminal_physical_success=success.cpu().numpy(),
+                rollout_valid=alive.cpu().numpy(),rollout_observed=observed.cpu().numpy(),terminal_physical_success=success.cpu().numpy(),
                 privileged_supervision=object_state.cpu().numpy(),object_id=np.array(object_id),
                 initial_kind=np.asarray(start_kind),update=np.array(upd),env_ids=np.asarray(self.ri))
             tmp.replace(path)
-        return dict(visual_samples_this_update=valid_count,dual_view_samples_this_update=dual_count,
+        return dict(visual_samples_this_update=valid_count,archived_visual_samples_this_update=archived_count,dual_view_samples_this_update=dual_count,
                     cumulative_visual_samples=self.samples,cumulative_dual_view_samples=self.dual_samples,
                     student_loss=float(np.mean(losses)) if losses else None,
                     student_mode="teacher_rollout_distillation_pilot")
