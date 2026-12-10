@@ -46,6 +46,8 @@ p.add_argument("--resume",action="store_true")
 p.add_argument("--online",action="store_true",help="Interleave discovery and PPO in this persistent simulation")
 p.add_argument("--online-perturb",choices=["reset","physical"],default="reset")
 p.add_argument("--collection-reset",action="store_true",help="Generate random pose reset children without starting PPO")
+p.add_argument("--seed-first",action="store_true",help="Offline: find a physically verified graspable seed per object before random pose sampling")
+p.add_argument("--seed-search-rounds",type=int,default=3,help="Maximum batches of geometry-prior seed placements")
 p.add_argument("--horizon",type=int,default=24)
 p.add_argument("--substeps",type=int,default=32)
 p.add_argument("--min-positive",type=int,default=2)
@@ -99,6 +101,7 @@ try:
     if not a.enable_cameras: raise ValueError("Supply --enable_cameras")
     if a.online and (min(a.horizon,a.substeps,a.min_positive,a.visual_points,a.easy_screen_count,a.easy_recheck_every)<1 or not 0<a.hard_separation_deg<=90 or a.policy_lr<=0):raise ValueError("Invalid online settings")
     if not 1<=a.grasp_control_stride<=4:raise ValueError("Invalid grasp control stride")
+    if a.seed_first and (a.online or a.regression_file or a.replay_spec or a.resume or a.seed_search_rounds<1):raise ValueError("Seed-first is a fresh offline pilot; use a new output directory")
     if a.regression_file and (a.online or a.replay_spec or a.num_envs!=1 or not a.regression_file.is_file()):raise ValueError("Regression requires one world, prior M3 summary, no online or pair replay")
     if a.replay_spec and (a.online or a.num_envs!=1 or not a.replay_spec.is_file()):raise ValueError("Replay needs one world, a valid spec, and no --online")
     if a.online_init and (not a.online or not a.online_init.is_file() or a.online_init_round<0):raise ValueError("Invalid shared checkpoint handoff")
@@ -116,6 +119,8 @@ try:
         if row["split"]!="train": raise ValueError("Use seen assets only")
         if sha(Path(row["usd_path"]))!=row["source_sha256"]: raise RuntimeError("Asset hash mismatch: "+row["object_id"])
     write(a.out/"startup.json",dict(status="LAUNCHING",source=str(source),objects=ids))
+    if not a.resume:
+        write(a.out/"launch.json",dict(command=[sys.executable,str(Path(__file__).resolve()),*sys.argv[1:]],resolved=dict(robot_urdf=str(source),manifest=str(a.manifest.resolve()),contract=str(a.contract.resolve()),graspnet_python=str(a.graspnet_python.absolute()),graspnet_root=str(a.graspnet_root.resolve()),graspnet_checkpoint=str(a.graspnet_checkpoint.resolve()))))
 except Exception as e:
     write(a.out/"fatal.json",dict(error=repr(e)));raise
 def prepare_urdf(src):
