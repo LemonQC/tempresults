@@ -98,7 +98,7 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
         p,q,_=ctl.tcp_pose();tr=assemble([(p.clone(),q.clone()),(gp,gq)],[waypoints])
         idx=torch.zeros(n,dtype=torch.long,device=device);age=torch.zeros_like(idx);ids=torch.arange(n,device=device)
         bad=~active.clone();done=torch.zeros_like(bad)
-        peak=torch.zeros(n,device=device);min_z=torch.full_like(peak,1e3)
+        peak=torch.zeros(n,device=device);min_z=torch.full_like(peak,1e3);peak_contact=torch.zeros(n,device=device)
         for k in range(waypoints*18+400):
             now,rot,off=ctl.tcp_pose();goal=tr[ids,idx]
             ep=goal[:,:3]-now;er=orientation_error(goal[:,3:],rot)
@@ -120,13 +120,15 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
             advance=reached&(idx<waypoints-1)
             idx+=advance.long();age=torch.where(advance,torch.zeros_like(age),age+1)
             physics()
+            if name in ("perturb_precontact","perturb_sweep") and k%8==0 and bool((~bad).any()):
+                peak_contact=torch.maximum(peak_contact,forces(~bad).amax(1))
             if trace is not None and k%32==0:
                 trace.append(dict(phase=name,step=k,tcp_local=cpu(now-o),tcp_quat=cpu(rot),object_pose_local=cpu(local_pose()),goal_local=cpu(goal[:,:3]-o),valid=cpu(~bad)))
             if (k%8==7 or k==0) and bool((bad|done).all()):break
         # Check actual pose at phase end, not just an earlier completion latch.
         pp,qq,_=ctl.tcp_pose()
         result=done&~bad&((pp-gp).norm(dim=1)<.012)&(orientation_error(gq,qq).norm(dim=1)<.10)
-        diag=dict(phase=name,steps=k+1,success=cpu(result),peak_error_m=cpu(peak),min_finger_z_m=cpu(min_z))
+        diag=dict(phase=name,steps=k+1,success=cpu(result),peak_error_m=cpu(peak),min_finger_z_m=cpu(min_z),peak_sampled_target_contact_n=cpu(peak_contact))
         return result,diag
     def forces(mask=None):
         out=[]
@@ -330,7 +332,7 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
         states=[]
         for i,e in enumerate(envs):
             if not bool(valid[i]):continue
-            sid=f"{rows[i]['object_id']}:{a.out.name}:{a.seed}:{folder.name}:env_{e:06d}"
+            sid=f"{rows[i]['object_id']}:{a.out.parent.name}:{a.out.name}:{a.seed}:{folder.name}:env_{e:06d}"
             physical_fail={"APPROACH_DISPLACED","NO_BILATERAL_CONTACT","LIFT_OR_HOLD_FAILED"}
             if wins[i] is not None:label="POSITIVE"
             elif len(trials[i])>=a.min_hard_attempts and len(trials[i])==len(options[i]) and all(b["status"] in physical_fail for b in trials[i]):label="HARD_BOUNDED"
@@ -374,7 +376,9 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
         for _ in range(80):physics()
         mask,z=phase("perturb_high",high,down,mask,90,trace);stages.append(z)
         mask,z=phase("perturb_precontact",near,down,mask,75,trace);stages.append(z)
+        contact_peak=t(z["peak_sampled_target_contact_n"])
         mask,z=phase("perturb_sweep",end,down,mask,110,trace);stages.append(z)
+        contact_peak=torch.maximum(contact_peak,t(z["peak_sampled_target_contact_n"]))
         p,q,_=ctl.tcp_pose();ret=p.clone();ret[:,2]=torch.maximum(p[:,2],torch.full_like(radius,.29))
         mask,z=phase("perturb_retreat",ret,q.clone(),mask,75,trace);stages.append(z)
         mask,z=phase("return_observe_home",home_p,down,mask,100,trace);stages.append(z)
@@ -383,9 +387,9 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
         early=world_pose()
         for _ in range(80):physics()
         p1=world_pose();shift=(p1[:,:3]-p0[:,:3]).norm(dim=1);rot=orientation_error(p1[:,3:7],p0[:,3:7]).norm(dim=1)
-        ok=mask&stable()&((shift>.015)|(rot>.12))&((p1[:,:3]-early[:,:3]).norm(dim=1)<.003)&(orientation_error(p1[:,3:7],early[:,3:7]).norm(dim=1)<.05)
+        ok=mask&stable()&(contact_peak>.1)&((shift>.015)|(rot>.12))&((p1[:,:3]-early[:,:3]).norm(dim=1)<.003)&(orientation_error(p1[:,3:7],early[:,3:7]).norm(dim=1)<.05)
         write(folder/"physical_transition_trace.json",dict(stages=stages,samples=trace,replay_position_error_m=cpu(replay_p),replay_rotation_error_rad=cpu(replay_r),
-            direction=cpu(d),start_tcp_local=cpu(near-o),end_tcp_local=cpu(end-o),shift_m=cpu(shift),rotation_rad=cpu(rot),accepted=cpu(ok),
+            direction=cpu(d),sampled_target_contact_peak_n=cpu(contact_peak),start_tcp_local=cpu(near-o),end_tcp_local=cpu(end-o),shift_m=cpu(shift),rotation_rad=cpu(rot),accepted=cpu(ok),
             object_pose_w_before=cpu(p0),object_pose_w_after=cpu(p1)))
         return ok,shift,rot
     try:
