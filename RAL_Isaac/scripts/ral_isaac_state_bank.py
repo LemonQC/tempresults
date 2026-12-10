@@ -36,6 +36,11 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
     finger=t([[x,y,z] for x in (-.052,.052) for y in (-.012,.012) for z in (-.0385,.0165)])
     home_p=o+t([.56,0.,.30])
     stats=dict(physics_steps=0,candidate_attempts=0)
+    progress_context=dict(round=None,batch=None)
+    def progress(stage,**kw):
+        data=dict(**progress_context,stage=stage,physics_world_steps=stats["physics_steps"],candidate_attempts=stats["candidate_attempts"],wall_time=time.time(),**kw)
+        write(a.out/"live_progress.json",data)
+        print("RAL_LIVE",json.dumps(data),flush=True)
     from ral_isaac_case_video import CaseVideo
     case=CaseVideo(a,sim,cameras,envs,rows,dt)
     def physics():
@@ -119,7 +124,9 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
         sim.forward();robot.update(dt);obj.update(dt)
         for _ in range(settle):physics()
     def restore(snap,requested):
-        reset(snap["pose"],snap["joints"],80)
+        # The continuous 2 s stability gate already includes physical settling.
+        # Avoid a redundant fixed 80-step warm-up for every candidate replay.
+        reset(snap["pose"],snap["joints"],0)
         settled,report=wait_settled(requested)
         p=world_pose()
         dp=(p[:,:3]-snap["pose"][:,:3]).norm(dim=1)
@@ -153,6 +160,8 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
     def phase(name,gp,gq,active,waypoints=80,trace=None):
         nonlocal targets
         case.mark(name)
+        progress(name,active=int(active.sum()))
+        phase_start=time.monotonic();last_report=phase_start
         p,q,_=ctl.tcp_pose();tr=assemble([(p.clone(),q.clone()),(gp,gq)],[waypoints])
         idx=torch.zeros(n,dtype=torch.long,device=device);age=torch.zeros_like(idx);ids=torch.arange(n,device=device)
         bad=~active.clone();done=torch.zeros_like(bad)
@@ -182,6 +191,9 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
                 peak_contact=torch.maximum(peak_contact,forces(~bad).amax(1))
             if trace is not None and k%32==0:
                 trace.append(dict(phase=name,step=k,tcp_local=cpu(now-o),tcp_quat=cpu(rot),object_pose_local=cpu(local_pose()),goal_local=cpu(goal[:,:3]-o),valid=cpu(~bad)))
+            if k%32==0 and time.monotonic()-last_report>=15:
+                progress(name,phase_steps=k+1,active=int((~bad&~done).sum()),phase_seconds=round(time.monotonic()-phase_start,2))
+                last_report=time.monotonic()
             if (k%8==7 or k==0) and bool((bad|done).all()):break
         # Check actual pose at phase end, not just an earlier completion latch.
         pp,qq,_=ctl.tcp_pose()
@@ -352,12 +364,17 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
         return options[:a.top_k]
     def evaluate(folder,valid,kind,parent_ids,seed,settle_report):
         folder.mkdir(parents=True,exist_ok=True)
+        progress_context["batch"]=folder.name
+        progress("observe",stable_worlds=int(valid.sum()))
         write(folder/"settling.json",settle_report)
         if not bool((~valid|torch.tensor(settle_report["accepted"],device=device,dtype=torch.bool)).all()):raise RuntimeError("Unsettled state reached grasp evaluator")
         case.mark("stable: capture wrist and external RGB-D")
         snap=snapshot();refs,obs=observe(folder,valid,snap)
         case.mark("GraspNet wrist-only inference")
+        progress("graspnet_inference",wrist_eligible=len(refs))
+        infer_start=time.monotonic()
         prediction=predict(folder,seed) if refs else dict(provider=None,results=[])
+        progress("graspnet_complete",inference_seconds=round(time.monotonic()-infer_start,2))
         # Only temporary inference inputs created by this call are removed.
         if a.archive_mode=="key":
             for f in (folder/"clouds").glob("env_*.npz"):f.unlink()
@@ -370,6 +387,8 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
         for k in range(max((len(x) for x in options),default=0)):
             want=torch.tensor([bool(valid[i]) and wins[i] is None and k<len(options[i]) for i in range(n)],device=device)
             if not bool(want.any()):break
+            progress("candidate_restore",candidate=k+1,max_candidates=a.top_k,worlds=int(want.sum()),positive_so_far=sum(w is not None for w in wins))
+            candidate_start=time.monotonic()
             case.mark(f"candidate {k+1}: restore initial state")
             replay,dp,dr,replay_settle=restore(snap,want)
             case.mark(f"candidate {k+1}: physical execution")
@@ -418,6 +437,7 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
                 if status!="RESET_MISMATCH":stats["candidate_attempts"]+=1
                 if bool(success[i]):wins[i]=rec
             write(folder/f"trial_{k:02d}.json",dict(stages=stages,replay_settling=replay_settle,trials={str(e):trials[i][-1] for i,e in enumerate(envs) if bool(want[i])}))
+            progress("candidate_complete",candidate=k+1,seconds=round(time.monotonic()-candidate_start,2),positive_so_far=sum(w is not None for w in wins))
         states=[]
         for i,e in enumerate(envs):
             if not bool(valid[i]):continue
@@ -564,6 +584,8 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
             import shutil
             if shutil.disk_usage(a.out).free < 5*1024**3:raise RuntimeError("Less than 5 GiB free; stop before writing incomplete RGB-D data")
             start=time.time();rng=np.random.default_rng(a.seed+10007*r)
+            progress_context.update(round=r,batch=f"r{r:07d}_random")
+            progress("random_release_and_settle")
             requested=allmask.clone()
             if online is not None and r%a.easy_recheck_every!=0:
                 requested=torch.tensor([online.screen.get(row["object_id"],{}).get("status")!="NO_HARD_OBSERVED" for row in rows],dtype=torch.bool,device=device)
@@ -589,6 +611,8 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
                     if case.enabled and r<a.case_rounds and b==0:
                         indices=[i for i in recorded if parents[i] is not None]+[i for i in range(n) if parents[i] is not None]
                         case.start(folder.name,indices)
+                    progress_context["batch"]=folder.name
+                    progress("perturb_and_settle",parents=sum(p is not None for p in parents))
                     ok,shift,rot,child_settle=method(snap,parents,folder,rng)
                     children,_=evaluate(folder,ok,kind,parents,a.seed+r*1000+b+1,child_settle)
                     case.close(children)
@@ -599,9 +623,21 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
                         transitions.append(dict(parent_state_id=parents[i],child_state_id=child["state_id"] if child else None,
                             object_id=rows[i]["object_id"],env=e,accepted=bool(ok[i]),shift_m=float(shift[i]),rotation_rad=float(rot[i]),
                             child_label=child["label"] if child else None,kind=kind,physical_transition=not use_reset,trace=str((folder/("random_pose_reset.json" if use_reset else "physical_transition_trace.json")).relative_to(a.out)),trace_env_index=i))
+            # Data-only commit becomes available for audit before PPO finishes.
+            # Embed release pose so it survives a retry of the training round.
+            for tr in transitions:
+                if tr["kind"]=="random_pose_reset" and tr["accepted"]:
+                    trace=read(a.out/tr["trace"]);i=tr["trace_env_index"]
+                    release=np.array(trace["reset_pose"][i],dtype=float);release[:3]-=o[i].cpu().numpy()
+                    tr["release_pose_local"]=release.tolist()
+            audit_dir=a.out/"collection_rounds";audit_dir.mkdir(exist_ok=True)
+            write(audit_dir/f"round_{r:07d}.json",dict(round=r,states=states,transitions=transitions,collection_only=True,wall_seconds=time.time()-start))
+            progress("collection_complete",positive=sum(b["label"]=="POSITIVE" for b in states),hard=sum(b["label"]=="HARD_BOUNDED" for b in states))
             online_result=None
             if online is not None:
                 folder=a.out/"batches"/f"r{r:07d}_ppo"
+                progress_context["batch"]=folder.name
+                progress("ppo_begin")
                 children,online_result=online.train(r,history+states,folder,rng)
                 case.close(children)
                 states.extend(children);online.save(r)
@@ -610,6 +646,7 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
                 history.extend(states)
                 write(a.out/"online_progress.json",dict(round=r,updates=online.updates,cumulative_ppo_samples=online.samples,
                     cumulative_visual_samples=online.visual.samples,latest=online_result,formal_ready=False))
+            progress("round_committed",seconds=round(time.time()-start,2))
             print("RAL_BANK_ROUND",json.dumps(dict(round=r,stable_random=int(valid.sum()),states=len(states),positive=sum(x["label"]=="POSITIVE" for x in states),hard=sum(x["label"]=="HARD_BOUNDED" for x in states),seconds=time.time()-start)),flush=True)
             if r==0 or (r+1)%a.index_every==0 or r+1==a.rounds:aggregate()
         report=aggregate();report["status"]="COLLECTION_COMPLETE";write(a.out/"summary.json",report)
