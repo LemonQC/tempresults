@@ -10,7 +10,7 @@ from pathlib import Path
 from ral_isaac_manifest import read,write,sha
 p=argparse.ArgumentParser(description=__doc__)
 p.add_argument("--out",type=Path,required=True)
-p.add_argument("--manifest",type=Path,default=Path("outputs/I1_gomp/manifest.json"))
+p.add_argument("--manifest",type=Path,default=(Path(__file__).resolve().parent.parent/"assets"/"gomp_manifest.json"))
 p.add_argument("--contract",type=Path,default=Path("assets/sr5_contract.json"))
 p.add_argument("--objects",nargs="+")
 p.add_argument("--skip-asset",nargs="*",default=[])
