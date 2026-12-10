@@ -20,7 +20,7 @@ import torch
 from torch import nn
 from ral_dynamic_orientation import DiscoveryTask, Verifier, add_refs, expand_resets, evaluate_frozen, read, write
 from ral_positive_ppo import ActorCritic, load_data, save_npz
-from ral_multi_prepare import paths, inspect_scene
+from ral_multi_prepare import paths, inspect_scene, validate_full_manifest
 
 POINTS=128
 PROTOCOL="multi_object_orientation_teacher_v1"
@@ -131,6 +131,12 @@ def train(cli,manifest):
     objects=[x for x in manifest["objects"] if x["split"]=="train"]
     if len(objects)<2:raise RuntimeError("Shared training requires multiple objects")
     if len(objects)!=manifest["train_objects"]:raise RuntimeError("Training manifest mismatch")
+    missing=[]
+    for obj in objects:
+        _,ds,pooldir=paths(cli.data,obj)
+        report=pooldir/"pool_report.json"
+        if not ds.is_file() or not report.is_file() or read(report).get("status")!="READY":missing.append(obj["object_id"])
+    if missing:raise RuntimeError("Full training corpus is not ready; no object silently removed: "+", ".join(missing))
     out=cli.out;rev=out/"reverse";ckpt=rev/"policy.pt"
     signature=dict(protocol=PROTOCOL,manifest_sha256=sha(cli.data/"manifest.json"),
                    train_objects=[x["object_id"] for x in objects],envs_per_object=cli.envs_per_object,
@@ -346,6 +352,8 @@ def evaluate_unseen(cli,manifest):
 def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument("--data",type=Path,required=True);p.add_argument("--out",type=Path,required=True)
+    p.add_argument("--gomp-usd",type=Path,default=Path("data/GOMP_USD"))
+    p.add_argument("--allow-pilot",action="store_true",help="Explicitly permit an old non-formal pilot manifest")
     p.add_argument("--machine",required=True,choices=("4090","3090"))
     p.add_argument("--envs-per-object",type=int,default=64);p.add_argument("--steps",type=int,default=32)
     p.add_argument("--updates",type=int,default=500);p.add_argument("--minibatch",type=int,default=1024)
@@ -373,5 +381,6 @@ def main():
         cli.deadline=dt.timestamp()
     manifest=read(cli.data/"manifest.json")
     if manifest["protocol"]!="ral_multi_manifest_v1":raise RuntimeError("invalid manifest")
+    validate_full_manifest(manifest,cli.gomp_usd,cli.allow_pilot)
     return evaluate_unseen(cli,manifest) if cli.eval_unseen else train(cli,manifest)
 if __name__=="__main__":raise SystemExit(main())
