@@ -20,6 +20,14 @@ p.add_argument("--observe-only",action="store_true")
 p.add_argument("--rank-offset",type=int,default=0)
 p.add_argument("--width",type=int,default=640)
 p.add_argument("--height",type=int,default=480)
+p.add_argument("--seed",type=int,default=73)
+p.add_argument("--drop-mode",choices=["identity","yaw","so3"],default="identity")
+p.add_argument("--jaw-effort",type=float,default=35.)
+p.add_argument("--min-down",type=float,default=.65)
+p.add_argument("--grasp-budget",type=int,default=30)
+p.add_argument("--candidate-policy",choices=["vertical","score"],default="vertical")
+p.add_argument("--reference-camera",choices=["wrist","external"],default="wrist")
+p.add_argument("--keep-rgbd",action="store_true")
 AppLauncher.add_app_launcher_args(p)
 a=p.parse_args()
 a.out.mkdir(parents=True,exist_ok=True)
@@ -50,6 +58,7 @@ try:
     if not 1<=a.num_envs<=16: raise ValueError("M3 camera pilot: use 1..16 environments")
     if not a.enable_cameras: raise ValueError("Supply --enable_cameras")
     if a.rank_offset<0: raise ValueError("Rank offset must be nonnegative")
+    if not 0<a.jaw_effort<=140 or not 0<=a.min_down<=1: raise ValueError("Invalid grasp pilot settings")
     if c["protocol"]!="ral_sr5_calibrated_contract_v1": raise ValueError("Wrong contract")
     row=next(x for x in read(a.manifest)["objects"] if x["object_id"]==a.object_id)
     if row["split"]!="train": raise ValueError("Use seen assets for development")
@@ -158,7 +167,7 @@ def main():
     robot=Articulation(ArticulationCfg(prim_path="/World/envs/env_.*/Robot"+suffixes.pop(),spawn=None,
         init_state=ArticulationCfg.InitialStateCfg(pos=tuple(c["base_position"]),rot=tuple(c["base_quaternion_wxyz"]),joint_pos={k:joints[k]["home"] for k in arm+jaws}),
         actuators={"arm":ImplicitActuatorCfg(joint_names_expr=arm,stiffness=1600.,damping=100.,effort_limit_sim={k:max(abs(x) for x in joints[k]["force_range"]) for k in arm}),
-                   "jaw":ImplicitActuatorCfg(joint_names_expr=jaws,stiffness=300.,damping=20.,effort_limit_sim=8.)}))
+                   "jaw":ImplicitActuatorCfg(joint_names_expr=jaws,stiffness=1000.,damping=35.,effort_limit_sim=a.jaw_effort)}))
     obj=RigidObject(RigidObjectCfg(prim_path="/World/envs/env_.*/Object",
         spawn=su.UsdFileCfg(usd_path=row["usd_path"],scale=tuple(row["scale"]),
             rigid_props=su.RigidBodyPropertiesCfg(rigid_body_enabled=True,kinematic_enabled=False,angular_damping=.05,solver_position_iteration_count=16),
@@ -242,7 +251,20 @@ def main():
         raise RuntimeError("Jacobian finite difference check failed; inspect jacobian_check.json")
     ctl.reset()
     # Reset asset once, before interaction; no pose writes during execution.
-    pose=obj.data.root_pose_w.clone();pose[:,2]+=.08-lo[2]
+    pose=obj.data.root_pose_w.clone()
+    gen=torch.Generator(device=a.device).manual_seed(a.seed)
+    if a.drop_mode=="yaw":
+        angle=2*math.pi*torch.rand(n,generator=gen,device=a.device)
+        pose[:,3:7]=torch.stack((torch.cos(angle/2),torch.zeros_like(angle),torch.zeros_like(angle),torch.sin(angle/2)),1)
+    elif a.drop_mode=="so3":
+        rr=torch.randn((n,4),generator=gen,device=a.device)
+        pose[:,3:7]=rr/rr.norm(dim=1,keepdim=True)
+    if a.drop_mode!="identity":
+        pose[:,:2]+=(torch.rand((n,2),generator=gen,device=a.device)-.5)*.06
+    corners=torch.tensor([[x,y,z] for x in (lo[0],hi[0]) for y in (lo[1],hi[1]) for z in (lo[2],hi[2])],device=a.device,dtype=torch.float32)-torch.tensor([.56,0.,.35],device=a.device)
+    rotated=quat_apply(pose[:,None,3:7].expand(-1,8,-1),corners[None].expand(n,-1,-1))
+    pose[:,2]=.08-rotated[:,:,2].amin(1)
+    write(a.out/"drop_states.json",dict(seed=a.seed,mode=a.drop_mode,pose=pose.cpu().tolist()))
     obj.write_root_pose_to_sim(pose);obj.write_root_velocity_to_sim(torch.zeros_like(obj.data.root_vel_w));obj.reset();obj.write_data_to_sim()
     # Observe initial and settled joint/TCP states; do not relax calibration gates.
     history=[]
