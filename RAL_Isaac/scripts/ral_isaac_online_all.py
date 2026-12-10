@@ -77,7 +77,7 @@ def main():
     visits=ledger["completed"]
     if len(visits)>a.rounds//a.visit_rounds*len(groups):raise RuntimeError("Cannot shrink completed schedule")
     def summary():
-        totals=dict(positive=0,hard_bounded=0,unknown=0,ppo_samples=0,visual_samples=0,ppo_updates=0,random_requested=0)
+        totals=dict(positive=0,hard_bounded=0,unknown=0,ppo_samples=0,visual_samples=0,archived_visual_samples=0,ppo_updates=0,random_requested=0)
         objects={oid:dict(positive=0,hard_bounded=0,unknown=0,stable_random=0,ppo_terminal_success=0) for oid in ids}
         gs=[];latest=ledger.get("shared_checkpoint")
         for i,g in enumerate(groups):
@@ -88,6 +88,7 @@ def main():
                 count=int(u.get("ppo_samples",0));totals["ppo_samples"]+=count
                 totals["ppo_updates"]+=int(count>0)
                 totals["visual_samples"]+=int(u.get("visual_samples_this_update",0))
+                totals["archived_visual_samples"]+=int(u.get("archived_visual_samples_this_update",0))
                 for b in rr["states"]:
                     c=objects[b["object_id"]]
                     key="positive" if b["label"]=="POSITIVE" else "hard_bounded" if b["label"]=="HARD_BOUNDED" else "unknown"
@@ -107,6 +108,7 @@ def main():
         report["pose_sensitive_candidates"]=sum(c.get("screening",{}).get("status")=="POSE_SENSITIVE_CANDIDATE" for c in objects.values())
         report["easy_screened"]=sum(c.get("screening",{}).get("status")=="NO_HARD_OBSERVED" for c in objects.values())
         if len(visits)==report["visits_total"] and ledger["active"] is None:report["status"]="BUDGET_COMPLETE"
+        write(a.out/"dataset_index.json",dict(protocol="ral_online_dataset_index_v1",groups=[dict(group=g["group"],objects=g["objects"],round_records=g["group"]+"/rounds",positive_bank=g["group"]+"/positive_bank.json",hard_bank=g["group"]+"/hard_state_bank.json",unknown_bank=g["group"]+"/unknown_bank.json",visual_shards=g["group"]+"/visual_shards") for g in gs if g["rounds_completed"]],paths_relative_to="campaign root; state record paths relative to their group",formal_ready=False))
         write(a.out/"campaign_summary.json",report)
         print("RAL_ALL_ONLINE",json.dumps({k:v for k,v in report.items() if k not in ("groups","object_counts")}),flush=True)
     script=Path(__file__).with_name("ral_isaac_state_collect.py").resolve()
