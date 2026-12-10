@@ -29,10 +29,11 @@ def main():
     for group in groups:
         completed={f.name:f for f in (group/"rounds").glob("round_*.json")}
         early={f.name:f for f in (group/"collection_rounds").glob("round_*.json")}
+        by={}
         for name,f in sorted({**early,**completed}.items()):
             rr=read(f);round_count+=int(name in completed);collection_only_count+=int(name not in completed)
-            by={s["state_id"]:s for s in rr["states"]}
-            for b in by.values():states_count[b["label"]]=states_count.get(b["label"],0)+1
+            by.update({s["state_id"]:s for s in rr["states"]})
+            for b in rr["states"]:states_count[b["label"]]=states_count.get(b["label"],0)+1
             for tr in rr["transitions"]:
                 if not tr.get("accepted") or tr.get("kind")!="random_pose_reset":continue
                 parent=by.get(tr["parent_state_id"]);child=by.get(tr.get("child_state_id"))
@@ -73,10 +74,11 @@ def main():
         cfg=dict(group_cfg)
         launch_files=sorted(group.glob("visit_*_launch.json"))+([group/"launch.json"] if (group/"launch.json").is_file() else [])
         for lf in launch_files:
-            command=read(lf).get("command",[])
+            launch=read(lf);command=launch.get("command",[])
             for name in ("robot_urdf","manifest","contract","graspnet_python","graspnet_root","graspnet_checkpoint"):
                 flag="--"+name.replace("_","-")
                 if flag in command and command.index(flag)+1<len(command):cfg[name]=command[command.index(flag)+1]
+            cfg.update(launch.get("resolved",{}))
         required=("robot_urdf","manifest","contract","graspnet_python","graspnet_root","graspnet_checkpoint","manifest_sha256","contract_sha256")
         missing=[k for k in required if not cfg.get(k)]
         if missing:
