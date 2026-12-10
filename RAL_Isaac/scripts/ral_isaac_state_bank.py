@@ -151,7 +151,9 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
             q=t(rng.normal(size=(n,4)));q=q/q.norm(dim=1,keepdim=True)
         return q
     def drop(rng,r,requested=None):
-        q=discovery_quats(rng,r)
+        if a.first_positive and a.drop_mode=="so3":
+            q=t(rng.normal(size=(n,4)));q=q/q.norm(dim=1,keepdim=True)
+        else:q=discovery_quats(rng,r)
         p=o.clone();p[:,0]+=.56;p[:,:2]+=t(rng.uniform(-.045,.045,(n,2)))
         x=quat_apply(q[:,None].expand(-1,8,-1),corners)
         p[:,2]=.08-x[:,:,2].amin(1)
@@ -327,17 +329,18 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
                 reference_camera="wrist",grasp_input="wrist_only_rgbd",min_down=a.min_down,candidate_policy=a.candidate_policy,infer_batch_size=a.infer_batch_size,
                 settle_window_s=a.settle_window_s,settle_timeout_s=a.settle_timeout_s,settle_linear_mps=a.settle_linear_mps,
                 settle_angular_radps=a.settle_angular_radps,settle_position_m=a.settle_position_m,settle_angle_deg=a.settle_angle_deg,
-                online=a.online,online_perturb=a.online_perturb if a.online else None,horizon=a.horizon if a.online else None,substeps=a.substeps if a.online else None,min_positive=a.min_positive if a.online else None,hard_separation_deg=a.hard_separation_deg if a.online else None,easy_screen_count=a.easy_screen_count if a.online else None,easy_recheck_every=a.easy_recheck_every if a.online else None,drop_protocol="six_support_directions_plus_so3_v2",visual_points=a.visual_points if a.online else None,policy_lr=a.policy_lr if a.online else None,
+                online=a.online,online_perturb=a.online_perturb if a.online else None,horizon=a.horizon if a.online else None,substeps=a.substeps if a.online else None,min_positive=a.min_positive if a.online else None,hard_separation_deg=a.hard_separation_deg if a.online else None,easy_screen_count=a.easy_screen_count if a.online else None,easy_recheck_every=a.easy_recheck_every if a.online else None,drop_protocol="uniform_so3" if a.first_positive and a.drop_mode=="so3" else "six_support_directions_plus_so3_v2",visual_points=a.visual_points if a.online else None,policy_lr=a.policy_lr if a.online else None,
                 grasp_controller=a.grasp_controller,grasp_control_stride=a.grasp_control_stride,collection_reset=a.collection_reset,
                 grasp_controller_revision="fast_live_endpoint_v3" if a.grasp_controller=="fast" else "legacy_v1",
                 seed_first=a.seed_first,seed_search_rounds=a.seed_search_rounds if a.seed_first else None,
+                first_positive=a.first_positive,
                 keep_rgbd=a.keep_rgbd,checkpoint=str(a.graspnet_checkpoint.resolve()),
                 label_definition="positive=physical lift+bilateral hold; hard=bounded eligible candidates tried with physical failure only; unknown separate",
                 coordinate="local environment XYZ, WXYZ quaternion",formal_ready=False)
     cf=a.out/"collection_config.json"
     if cf.exists():
         if not a.resume:raise RuntimeError("Existing dataset; use --resume or a fresh --out")
-        old=read(cf);old.setdefault("grasp_controller","legacy");old.setdefault("grasp_control_stride",2);old.setdefault("collection_reset",False);old.setdefault("grasp_controller_revision","fast_latched_endpoint_v2" if old["grasp_controller"]=="fast" else "legacy_v1");old.setdefault("seed_first",False);old.setdefault("seed_search_rounds",None)
+        old=read(cf);old.setdefault("grasp_controller","legacy");old.setdefault("grasp_control_stride",2);old.setdefault("collection_reset",False);old.setdefault("grasp_controller_revision","fast_latched_endpoint_v2" if old["grasp_controller"]=="fast" else "legacy_v1");old.setdefault("seed_first",False);old.setdefault("seed_search_rounds",None);old.setdefault("first_positive",False)
         if old!=config:raise RuntimeError("Cannot resume with changed collection configuration")
     else:write(cf,config)
     # Per-round atomic commits; incomplete rounds are never counted.
@@ -540,6 +543,7 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
                 if bool(success[i]):wins[i]=rec
             write(folder/f"trial_{k:02d}.json",dict(stages=stages,replay_settling=replay_settle,trials={str(e):trials[i][-1] for i,e in enumerate(envs) if bool(want[i])}))
             progress("candidate_complete",candidate=k+1,seconds=round(time.monotonic()-candidate_start,2),positive_so_far=sum(w is not None for w in wins))
+            if a.first_positive and any(w is not None for w in wins):break
         states=[]
         for i,e in enumerate(envs):
             if not bool(valid[i]):continue
@@ -744,6 +748,33 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
         print("RAL_ONLINE_SHARED_LOAD",dict(local_last_round=last_round,visit_start=a.online_init_round,incoming=str(a.online_init) if a.online_init else None,updates=online.updates,ppo_samples=online.samples,visual_samples=online.visual.samples),flush=True)
     try:
         if a.seed_first:return seed_first_collect()
+        if a.positive_replay:
+            src=read(a.positive_replay)
+            if src.get("protocol")!="ral_first_positive_v1" or src["manifest_sha256"]!=manifest_hash or src["contract_sha256"]!=contract_hash:
+                raise ValueError("Positive replay provenance mismatch")
+            rec=src["state"]
+            if rec["object_id"]!=rows[0]["object_id"] or rec["asset_sha256"]!=rows[0]["source_sha256"] or rec["label"]!="POSITIVE" or not rec["physical_success"]:
+                raise ValueError("Replay requires the same verified positive object")
+            if src["controller_revision"]!=config["grasp_controller_revision"] or src["grasp_control_stride"]!=a.grasp_control_stride:
+                raise ValueError("Replay requires original controller profile")
+            candidate=dict(rec["successful_grasp"])
+            candidate["tcp"]=(np.array(candidate["tcp_local"])+o[0].cpu().numpy()).tolist()
+            pose=t(rec["pose_local"]).reshape(1,7);pose[:,:3]+=o
+            folder=a.out/"batches"/"positive_replay";folder.mkdir(parents=True,exist_ok=True)
+            case.start("positive_replay",[0])
+            reset(pose,t(rec["joint_pos"]).reshape(1,-1),settle=0)
+            ready,settle=wait_settled(allmask)
+            now=world_pose()
+            dp=(now[:,:3]-pose[:,:3]).norm(dim=1);dr=orientation_error(now[:,3:7],pose[:,3:7]).norm(dim=1)
+            matched=ready&(dp<=.003)&(dr<=math.radians(3))
+            states,_=evaluate(folder,matched,"positive_replay",[rec["state_id"]],a.seed,settle,regression_candidate=candidate)
+            case.close(states)
+            ok=bool(states and states[0]["physical_success"])
+            write(a.out/"positive_replay_result.json",dict(status="POSITIVE_REPRODUCED" if ok else "POSITIVE_NOT_REPRODUCED",source_state_id=rec["state_id"],
+                object_id=rec["object_id"],pose_match=bool(matched[0]),position_error_m=cpu(dp),rotation_error_rad=cpu(dr),
+                states=states,training=False,graspnet_rerun=False))
+            print("RAL_POSITIVE_REPLAY", "PASS" if ok else "FAIL",flush=True)
+            return 0 if ok else 2
         if a.regression_file:
             source=read(a.regression_file)
             rec=next((b for b in source["records"] if b["env"]==0 and b["physical_success"]),None)
@@ -820,7 +851,7 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
             states=list(random_states);transitions=[]
             by={s["env"]:s["state_id"] for s in random_states if s["label"]=="POSITIVE"}
             parents=[by.get(e) for e in envs]
-            if any(parents):
+            if any(parents) and not a.first_positive:
                 for b in range(a.reverse_per_positive):
                     folder=a.out/"batches"/f"r{r:07d}_reverse{b:03d}";folder.mkdir(parents=True,exist_ok=True)
                     use_reset=a.collection_reset or (a.online and a.online_perturb=="reset")
@@ -866,8 +897,16 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
                     cumulative_visual_samples=online.visual.samples,latest=online_result,formal_ready=False))
             progress("round_committed",seconds=round(time.time()-start,2))
             print("RAL_BANK_ROUND",json.dumps(dict(round=r,stable_random=int(valid.sum()),states=len(states),positive=sum(x["label"]=="POSITIVE" for x in states),hard=sum(x["label"]=="HARD_BOUNDED" for x in states),seconds=time.time()-start)),flush=True)
+            if a.first_positive and any(b["label"]=="POSITIVE" for b in states):
+                winner=next(b for b in states if b["label"]=="POSITIVE")
+                write(a.out/"first_positive.json",dict(protocol="ral_first_positive_v1",manifest_sha256=manifest_hash,contract_sha256=contract_hash,
+                    controller_revision=config["grasp_controller_revision"],grasp_control_stride=a.grasp_control_stride,round=r,state=winner,config=config))
+                report=aggregate();report.update(status="FIRST_POSITIVE_FOUND",first_positive_state_id=winner["state_id"],first_positive_object=winner["object_id"])
+                write(a.out/"summary.json",report)
+                print("RAL_FIRST_POSITIVE",winner["object_id"],winner["state_id"],flush=True)
+                return 0
             if r==0 or (r+1)%a.index_every==0 or r+1==a.rounds:aggregate()
-        report=aggregate();report["status"]="COLLECTION_COMPLETE";write(a.out/"summary.json",report)
+        report=aggregate();report["status"]="FIRST_POSITIVE_NOT_FOUND" if a.first_positive else "COLLECTION_COMPLETE";write(a.out/"summary.json",report)
         return 0
     finally:
         try:case.close(reason="interrupted_or_finished")
