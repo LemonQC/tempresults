@@ -1,0 +1,409 @@
+"""Persistent GPU collection of positive, bounded-hard and transition banks.
+
+A parent link documents a physical generation path, NEVER a mandatory learning
+goal. Each candidate attempt starts from a checked reset of the observed
+state. No object state writes between the start and end of any physical action.
+"""
+import json, os, subprocess, time, math
+from pathlib import Path
+import numpy as np
+import torch
+from isaaclab.utils.math import matrix_from_quat, quat_from_matrix
+from ral_isaac_manifest import write, read
+from ral_isaac_sr5_control import orientation_error, quat_apply
+from ral_isaac_primitives import assemble
+
+@torch.no_grad()
+def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt,manifest_hash,contract_hash):
+    device=robot.device;n=len(ri)
+    envs=ri.cpu().tolist()
+    def t(x):return torch.as_tensor(x,dtype=torch.float32,device=device)
+    def cpu(x):return x.detach().cpu().tolist()
+    allmask=torch.ones(n,dtype=torch.bool,device=device)
+    qhome=robot.data.default_joint_pos.clone()
+    down=quat_from_matrix(t([[0.,-1.,0.],[-1.,0.,0.],[0.,0.,-1.]]).expand(n,-1,-1))
+    targets=qhome[:,ctl.arm_ids].clone()
+    lim=robot.data.soft_joint_pos_limits[:,ctl.arm_ids]
+    finger=t([[x,y,z] for x in (-.052,.052) for y in (-.012,.012) for z in (-.0385,.0165)])
+    home_p=o+t([.56,0.,.30])
+    stats=dict(physics_steps=0,candidate_attempts=0)
+    def physics():
+        step();stats["physics_steps"]+=n
+    def world_pose():return obj.data.root_pose_w[order].clone()
+    def local_pose():
+        x=world_pose();x[:,:3]-=o;return x
+    def bounds(pose):
+        v=quat_apply(pose[:,None,3:7].expand(-1,8,-1),corners)+pose[:,None,:3]
+        return v.amin(1),v.amax(1)
+    def clearance(p,q):
+        x=quat_apply(q[:,None].expand(-1,8,-1),finger[None].expand(n,-1,-1))+p[:,None]
+        return x[:,:,2].amin(1)
+    def stable():
+        p=local_pose();v=obj.data.root_vel_w[order]
+        lo,hi=bounds(p)
+        return torch.isfinite(p).all(1)&torch.isfinite(v).all(1)&(p[:,0]>.17)&(p[:,0]<1.12)&(p[:,1].abs()<.34)&(lo[:,2]>-.04)&(hi[:,2]<.40)&(v[:,:3].norm(dim=1)<.03)&(v[:,3:].norm(dim=1)<.2)
+    def jaw(x,mask=None):
+        if mask is None:cmd=torch.full((n,2),x,device=device)
+        else:cmd=torch.where(mask[:,None],torch.full((n,2),x,device=device),torch.full((n,2),.04,device=device))
+        ctl.command_jaws(cmd)
+    def snapshot():
+        return dict(pose=world_pose(),joints=robot.data.joint_pos.clone(),vel=obj.data.root_vel_w[order].clone(),jvel=robot.data.joint_vel.clone())
+    def reset(pose,joints=None,settle=160):
+        # Explicit branch/episode reset, never a manipulation action.
+        nonlocal targets
+        joints=qhome.clone() if joints is None else joints.clone()
+        x=obj.data.root_pose_w.clone();x[order]=pose
+        robot.reset();obj.reset()
+        robot.write_joint_state_to_sim(joints,torch.zeros_like(joints))
+        robot.set_joint_position_target(qhome)
+        obj.write_root_pose_to_sim(x);obj.write_root_velocity_to_sim(torch.zeros_like(obj.data.root_vel_w))
+        robot.write_data_to_sim();obj.write_data_to_sim()
+        for ss in contacts.values():ss.reset()
+        targets=qhome[:,ctl.arm_ids].clone()
+        sim.forward();robot.update(dt);obj.update(dt)
+        for _ in range(settle):physics()
+    def restore(snap):
+        reset(snap["pose"],snap["joints"],80)
+        p=world_pose()
+        dp=(p[:,:3]-snap["pose"][:,:3]).norm(dim=1)
+        dr=orientation_error(p[:,3:7],snap["pose"][:,3:7]).norm(dim=1)
+        dq=(robot.data.joint_pos-snap["joints"]).abs().amax(1)
+        return stable()&(dp<=.003)&(dr<=math.radians(3))&(dq<=.04),dp,dr
+    def drop(rng,r):
+        # A different physical drop every round, not copies of fixed upright states.
+        q=t(rng.normal(size=(n,4)));q=q/q.norm(dim=1,keepdim=True)
+        if r%4==0:
+            theta=t(rng.uniform(-math.pi,math.pi,n))
+            q=torch.stack((torch.cos(theta/2),torch.zeros_like(theta),torch.zeros_like(theta),torch.sin(theta/2)),1)
+        p=o.clone();p[:,0]+=.56;p[:,:2]+=t(rng.uniform(-.045,.045,(n,2)))
+        x=quat_apply(q[:,None].expand(-1,8,-1),corners)
+        p[:,2]=.08-x[:,:,2].amin(1)
+        reset(torch.cat((p,q),1),settle=320)
+        first=world_pose()
+        for _ in range(80):physics()
+        now=world_pose()
+        pnow,qnow,_=ctl.tcp_pose()
+        return stable()&((now[:,:3]-first[:,:3]).norm(dim=1)<.003)&(orientation_error(now[:,3:7],first[:,3:7]).norm(dim=1)<.05)&((pnow-home_p).norm(dim=1)<.025)&(orientation_error(down,qnow).norm(dim=1)<.15)
+    def phase(name,gp,gq,active,waypoints=80,trace=None):
+        nonlocal targets
+        p,q,_=ctl.tcp_pose();tr=assemble([(p.clone(),q.clone()),(gp,gq)],[waypoints])
+        idx=torch.zeros(n,dtype=torch.long,device=device);age=torch.zeros_like(idx);ids=torch.arange(n,device=device)
+        bad=~active.clone();done=torch.zeros_like(bad)
+        peak=torch.zeros(n,device=device);min_z=torch.full_like(peak,1e3)
+        for k in range(waypoints*18+400):
+            now,rot,off=ctl.tcp_pose();goal=tr[ids,idx]
+            ep=goal[:,:3]-now;er=orientation_error(goal[:,3:],rot)
+            pe=ep.norm(dim=1);ae=er.norm(dim=1);z=clearance(now,rot)
+            j=ctl.jacobian(off);jt=j.transpose(1,2)
+            solved,info=torch.linalg.solve_ex(j@jt+.05**2*ctl.eye,torch.cat((ep*.20,er*.15),1).unsqueeze(-1))
+            dq=(jt@solved).squeeze(-1)
+            ok=torch.isfinite(dq).all(1)&torch.isfinite(pe)&torch.isfinite(ae)&(info==0)
+            bad|=(~ok|(age>400)|(pe>.10)|(z<-.003))&~done
+            cur=robot.data.joint_pos[:,ctl.arm_ids]
+            prop=targets+torch.nan_to_num(dq,nan=0.,posinf=0.,neginf=0.).clamp(-.008,.008)
+            prop=torch.maximum(torch.minimum(prop,cur+.08),cur-.08)
+            prop=torch.maximum(torch.minimum(prop,lim[...,1]),lim[...,0])
+            targets=torch.where(bad[:,None],cur,prop)
+            robot.set_joint_position_target(targets,joint_ids=ctl.arm_ids)
+            peak=torch.maximum(peak,torch.nan_to_num(pe,nan=1e3));min_z=torch.minimum(min_z,torch.nan_to_num(z,nan=-1e3))
+            reached=(pe<.006)&(ae<.05)&~bad
+            done|=reached&(idx==waypoints-1)
+            advance=reached&(idx<waypoints-1)
+            idx+=advance.long();age=torch.where(advance,torch.zeros_like(age),age+1)
+            physics()
+            if trace is not None and k%32==0:
+                trace.append(dict(phase=name,step=k,tcp_local=cpu(now-o),tcp_quat=cpu(rot),object_pose_local=cpu(local_pose()),goal_local=cpu(goal[:,:3]-o),valid=cpu(~bad)))
+            if (k%8==7 or k==0) and bool((bad|done).all()):break
+        # Check actual pose at phase end, not just an earlier completion latch.
+        pp,qq,_=ctl.tcp_pose()
+        result=done&~bad&((pp-gp).norm(dim=1)<.012)&(orientation_error(gq,qq).norm(dim=1)<.10)
+        diag=dict(phase=name,steps=k+1,success=cpu(result),peak_error_m=cpu(peak),min_finger_z_m=cpu(min_z))
+        return result,diag
+    def forces():
+        out=[]
+        for i,e in enumerate(envs):
+            f=[]
+            for side in ("left","right"):
+                ss=contacts[e,side];ss.update(dt,force_recompute=True);mat=ss.data.force_matrix_w
+                if mat is None or mat.numel()==0:raise RuntimeError("Missing target-filtered contact force")
+                f.append(mat.norm(dim=-1).max())
+            out.append(torch.stack(f))
+        return torch.stack(out)
+    # Immutable collection settings; resumption may extend rounds only.
+    config=dict(protocol="ral_state_bank_v1",manifest_sha256=manifest_hash,contract_sha256=contract_hash,
+                objects=[x["object_id"] for x in rows],asset_sha256=[x["source_sha256"] for x in rows],
+                seed=a.seed,worlds=n,top_k=a.top_k,grasp_budget=a.grasp_budget,min_hard_attempts=a.min_hard_attempts,
+                reverse_per_positive=a.reverse_per_positive,jaw_effort=a.jaw_effort,width=a.width,height=a.height,
+                reference_camera=a.reference_camera,min_down=a.min_down,candidate_policy=a.candidate_policy,
+                keep_rgbd=a.keep_rgbd,checkpoint=str(a.graspnet_checkpoint.resolve()),
+                label_definition="positive=physical lift+bilateral hold; hard=bounded eligible candidates tried with physical failure only; unknown separate",
+                coordinate="local environment XYZ, WXYZ quaternion",formal_ready=False)
+    cf=a.out/"collection_config.json"
+    if cf.exists():
+        if not a.resume:raise RuntimeError("Existing dataset; use --resume or a fresh --out")
+        if read(cf)!=config:raise RuntimeError("Cannot resume with changed collection configuration")
+    else:write(cf,config)
+    # Per-round atomic commits; incomplete rounds are never counted.
+    done_dir=a.out/"rounds";done_dir.mkdir(exist_ok=True)
+    def aggregate():
+        records=[];transitions=[]
+        for f in sorted(done_dir.glob("round_*.json")):
+            b=read(f);records.extend(b["states"]);transitions.extend(b["transitions"])
+        pos=[r for r in records if r["label"]=="POSITIVE"]
+        hard=[r for r in records if r["label"]=="HARD_BOUNDED"]
+        other=[r for r in records if r["label"] not in ("POSITIVE","HARD_BOUNDED")]
+        counts={x["object_id"]:dict(positive=0,hard=0,unknown=0,unique_positive_bins=0,unique_hard_bins=0,reverse=0) for x in rows}
+        bins={}
+        for r in records:
+            oid=r["object_id"];k="positive" if r["label"]=="POSITIVE" else "hard" if r["label"]=="HARD_BOUNDED" else "unknown"
+            counts[oid][k]+=1
+            counts[oid]["reverse"]+=int(r["source"]=="physical_reverse")
+            if k!="unknown":
+                p=np.array(r["pose_local"]);q=p[3:7];q=q if q[np.argmax(np.abs(q))]>=0 else -q
+                key=tuple(np.rint(np.r_[p[:3]/.02,q/.087]).astype(int).tolist())
+                bins.setdefault((oid,k),set()).add(key)
+        for (oid,k),v in bins.items():counts[oid]["unique_"+k+"_bins"]=len(v)
+        for name,items in (("positive_bank",pos),("hard_state_bank",hard),("unknown_bank",other),("transition_bank",transitions)):
+            write(a.out/(name+".json"),dict(protocol="ral_state_bank_v1",formal_ready=False,records=items))
+        report=dict(status="COLLECTING",rounds_completed=len(list(done_dir.glob("round_*.json"))),
+                    states=len(records),positive=len(pos),hard=len(hard),unknown=len(other),
+                    transitions=len(transitions),paired_hard=sum(r["source"]=="physical_reverse" for r in hard),
+                    object_counts=counts,pose_bin_note="approximate 2cm XYZ and quaternion-component bins; not symmetry-aware",
+                    formal_ready=False,physics_world_steps_this_process=stats["physics_steps"],candidate_attempts_this_process=stats["candidate_attempts"])
+        write(a.out/"summary.json",report)
+        print("RAL_BANK_PROGRESS",json.dumps({k:v for k,v in report.items() if k!="object_counts"}),flush=True)
+        return report
+    # One GraspNet process for the whole session. Existing environment isolation
+    # was verified in M3; no package installs.
+    env=os.environ.copy()
+    for k in ("PYTHONPATH","PYTHONHOME","LD_LIBRARY_PATH","LD_PRELOAD"):env.pop(k,None)
+    env["PATH"]=str(a.graspnet_python.resolve().parent)+":"+env.get("PATH","")
+    worker=Path(__file__).with_name("ral_isaac_graspnet_daemon.py").resolve()
+    cmd=[str(a.graspnet_python.absolute()),str(worker),"--graspnet-root",str(a.graspnet_root.resolve()),
+         "--graspnet-checkpoint",str(a.graspnet_checkpoint.resolve()),"--graspnet-device",a.device,"--grasp-budget",str(a.grasp_budget)]
+    log=(a.out/"graspnet_daemon.log").open("a")
+    proc=subprocess.Popen(cmd,env=env,stdin=subprocess.PIPE,stdout=log,stderr=subprocess.STDOUT,text=True)
+    def predict(folder,seed):
+        output=(folder/"graspnet_candidates.json").resolve()
+        if output.exists():output.unlink()
+        if proc.poll() is not None:raise RuntimeError("GraspNet daemon exited")
+        proc.stdin.write(json.dumps(dict(input=str((folder/"clouds").resolve()),output=str(output),seed=seed))+"\n");proc.stdin.flush()
+        deadline=time.monotonic()+900
+        while not output.exists():
+            if proc.poll() is not None:raise RuntimeError("GraspNet daemon exited; inspect log")
+            if time.monotonic()>deadline:raise TimeoutError("GraspNet response timed out")
+            time.sleep(.1)
+        return read(output)
+    def observe(folder,valid,snap):
+        clouds=folder/"clouds";clouds.mkdir(parents=True,exist_ok=True)
+        rgbfolder=folder/"rgbd";rgbfolder.mkdir(exist_ok=True)
+        # No stale input files from incomplete previous attempts.
+        for f in clouds.glob("env_*.npz"):f.unlink()
+        for _ in range(4):sim.render()
+        mn,mx=bounds(snap["pose"]);refs={};obs=[]
+        for i,e in enumerate(envs):
+            if not bool(valid[i]):continue
+            prefix=f"/World/envs/env_{e:06d}/Object"
+            pts=[];colors=[];scene=[];ref=None;viewdata={}
+            for name in (a.reference_camera,"external" if a.reference_camera=="wrist" else "wrist"):
+                cam=cameras[e,name];cam.update(dt,force_recompute=True);d=cam.data
+                rgb=d.output["rgb"][0].cpu().numpy()[:,:,:3]
+                depth=d.output["distance_to_image_plane"][0].cpu().numpy().squeeze()
+                seg=d.output["instance_id_segmentation_fast"][0].cpu().numpy().squeeze()
+                info=d.info
+                if isinstance(info,list):info=info[0]
+                labels=info["instance_id_segmentation_fast"].get("idToLabels",{})
+                if isinstance(labels,str):labels=json.loads(labels)
+                ids=[int(k) for k,v in labels.items() if prefix in str(v)]
+                K=d.intrinsic_matrices[0].cpu().numpy();pos=d.pos_w[0].cpu().numpy()
+                R=matrix_from_quat(d.quat_w_ros[0]).cpu().numpy()
+                h,w=depth.shape;u,v=np.meshgrid(np.arange(w,dtype=np.float32),np.arange(h,dtype=np.float32))
+                finite=np.isfinite(depth)&(depth>.03)&(depth<3.)
+                safe=np.where(finite,depth,0)
+                xyz=np.stack(((u-K[0,2])*safe/K[0,0],(v-K[1,2])*safe/K[1,1],safe),-1)
+                world=xyz@R.T+pos
+                mask=finite&np.isin(seg,ids);pc=world[mask];rgbpc=rgb[mask]
+                alignment=float(((pc>=mn[i].cpu().numpy()-.025)&(pc<=mx[i].cpu().numpy()+.025)).all(1).mean()) if len(pc) else None
+                if len(pc) and alignment>=.95:
+                    pts.append(pc);colors.append(rgbpc)
+                    if ref is None:ref=(pos,R)
+                lw=world-o[i].cpu().numpy()
+                crop=finite&(lw[:,:,0]>.10)&(lw[:,:,0]<1.20)&(np.abs(lw[:,:,1])<.46)&(lw[:,:,2]>-.02)&(lw[:,:,2]<.5)
+                scene.append(world[crop][::2])
+                meta=dict(points=len(pc),alignment=alignment,intrinsics=K.tolist(),position_local=(pos-o[i].cpu().numpy()).tolist(),rotation_ros=R.tolist())
+                obs.append(dict(env=e,camera=name,**meta));viewdata[name]=meta
+                payload=dict(target_points_local=(pc-o[i].cpu().numpy()).astype(np.float32),target_rgb=rgbpc,
+                             intrinsics=K,camera_position_world=pos,camera_to_world_R=R)
+                if a.keep_rgbd:payload.update(rgb=rgb,depth_m=depth,segmentation=seg,target_mask=mask)
+                np.savez_compressed(rgbfolder/f"env_{e:06d}_{name}.npz",**payload)
+            if ref is not None and sum(map(len,pts))>=128 and sum(map(len,scene))>=128:
+                pos,R=ref;refs[e]=ref
+                np.savez_compressed(clouds/f"env_{e:06d}.npz",target_camera=((np.concatenate(pts)-pos)@R).astype(np.float32),
+                    target_rgb=np.concatenate(colors),scene_camera=((np.concatenate(scene)-pos)@R).astype(np.float32),
+                    camera_position_world=pos,camera_to_world_R=R,object_pose_local=cpu(snap["pose"][i]-torch.cat((o[i],t([0.,0.,0.,0.])))),
+                    joint_pos=cpu(snap["joints"][i]))
+        write(folder/"observation.json",dict(views=obs,eligible=len(refs),privileged_segmentation=True))
+        return refs,obs
+    def options_for(i,entry,ref,homeq):
+        pos,Rcam=ref;options=[]
+        for rank,g in enumerate(entry.get("candidates",[])):
+            g=np.asarray(g);G=Rcam@g[4:13].reshape(3,3);d=G[:,0]
+            R=G[:,[1,2,0]]@np.diag([-1.,-1.,1.]);p=pos+Rcam@g[13:16]+(g[3]-.0165)*d
+            if not np.isfinite(p).all() or not np.isfinite(R).all() or abs(np.linalg.det(R)-1)>.01:continue
+            z=float((finger.cpu().numpy()@R.T+p)[:,2].min())
+            if d[2]>-a.min_down or z<.004 or p[2]>.28:continue
+            Ralt=R@np.diag([-1.,-1.,1.]);now=matrix_from_quat(homeq).cpu().numpy()
+            if np.trace(now.T@Ralt)>np.trace(now.T@R):R=Ralt
+            options.append(dict(rank=rank+1,score=float(g[0]),width_m=float(g[1]),tcp=p.tolist(),rotation=R.tolist(),approach=d.tolist(),finger_clearance_m=z))
+        options.sort(key=lambda b:(-b["approach"][2] if a.candidate_policy=="vertical" else b["score"],b["score"]),reverse=True)
+        return options[:a.top_k]
+    def evaluate(folder,valid,kind,parent_ids,seed):
+        folder.mkdir(parents=True,exist_ok=True)
+        snap=snapshot();refs,obs=observe(folder,valid,snap)
+        prediction=predict(folder,seed) if refs else dict(provider=None,results=[])
+        pred={b["env"]:b for b in prediction["results"]}
+        tcp,homeq,_=ctl.tcp_pose();homeq=homeq.clone()
+        options=[];trials=[[] for _ in range(n)];wins=[None]*n
+        for i,e in enumerate(envs):
+            options.append(options_for(i,pred.get(e,{}),refs[e],homeq[i]) if e in refs else [])
+        write(folder/"eligible_candidates.json",dict(options={str(e):v for e,v in zip(envs,options)},top_k=a.top_k))
+        for k in range(max((len(x) for x in options),default=0)):
+            want=torch.tensor([bool(valid[i]) and wins[i] is None and k<len(options[i]) for i in range(n)],device=device)
+            if not bool(want.any()):break
+            replay,dp,dr=restore(snap)
+            live=want&replay
+            gp,gq,_=ctl.tcp_pose();gp=gp.clone();gq=gq.clone()
+            direction=torch.zeros_like(gp);direction[:,2]=-1.
+            for i in torch.where(want)[0].cpu().tolist():
+                b=options[i][k];gp[i]=t(b["tcp"]);gq[i]=quat_from_matrix(t(b["rotation"]));direction[i]=t(b["approach"])
+            stages=[]
+            before=world_pose()
+            live,d=phase("pregrasp",gp-.10*direction,gq,live,100);stages.append(d)
+            pre_ok=live.clone()
+            live,d=phase("approach",gp,gq,live,80);stages.append(d)
+            approach_ok=live.clone()
+            moved=(world_pose()[:,:3]-before[:,:3]).norm(dim=1)
+            live&=moved<=.025
+            close_ok=torch.zeros_like(live);lift_ok=torch.zeros_like(live);run=torch.zeros(n,dtype=torch.long,device=device)
+            close_f=torch.zeros((n,2),device=device)
+            if bool(live.any()):
+                for j in range(160):
+                    jaw(.04*max(0.,1.-(j+1)/80.),live);physics()
+                close_f=forces();live&=(close_f>.1).all(1);close_ok=live.clone()
+                if bool(live.any()):
+                    lift=gp.clone();lift[:,2]+=.10
+                    live,d=phase("lift",lift,gq,live,90);stages.append(d);lift_ok=live.clone()
+                    rel0=None
+                    for j in range(80):
+                        physics();p,q,_=ctl.tcp_pose();x=world_pose()
+                        from ral_isaac_sr5_control import quat_inv
+                        rel=quat_apply(quat_inv(q),x[:,:3]-p)
+                        if rel0 is None:rel0=rel.clone()
+                        good=live&(x[:,2]-before[:,2]>=.06)&((rel-rel0).norm(dim=1)<.012)&(forces()>.1).all(1)
+                        run=torch.where(good,run+1,torch.zeros_like(run))
+            final=world_pose();success=live&(run>=40)
+            for i in torch.where(want)[0].cpu().tolist():
+                status=("RESET_MISMATCH" if not bool(replay[i]) else "TRACKING_FAILED_PREGRASP" if not bool(pre_ok[i]) else
+                    "TRACKING_FAILED_APPROACH" if not bool(approach_ok[i]) else "APPROACH_DISPLACED" if float(moved[i])>.025 else
+                    "NO_BILATERAL_CONTACT" if not bool(close_ok[i]) else "TRACKING_FAILED_LIFT" if not bool(lift_ok[i]) else
+                    "PHYSICAL_GRASP_SUCCESS" if bool(success[i]) else "LIFT_OR_HOLD_FAILED")
+                rec=dict(candidate=options[i][k],status=status,physical_success=bool(success[i]),reset_position_error_m=float(dp[i]),
+                    reset_rotation_error_rad=float(dr[i]),approach_displacement_m=float(moved[i]),close_forces_n=cpu(close_f[i]),
+                    lift_m=float(final[i,2]-before[i,2]),hold_steps=int(run[i]))
+                trials[i].append(rec)
+                if status!="RESET_MISMATCH":stats["candidate_attempts"]+=1
+                if bool(success[i]):wins[i]=rec
+            write(folder/f"trial_{k:02d}.json",dict(stages=stages,trials={str(e):trials[i][-1] for i,e in enumerate(envs) if bool(want[i])}))
+        states=[]
+        for i,e in enumerate(envs):
+            if not bool(valid[i]):continue
+            sid=f"{folder.name}_env_{e:06d}"
+            physical_fail={"APPROACH_DISPLACED","NO_BILATERAL_CONTACT","LIFT_OR_HOLD_FAILED"}
+            if wins[i] is not None:label="POSITIVE"
+            elif len(trials[i])>=a.min_hard_attempts and len(trials[i])==len(options[i]) and all(b["status"] in physical_fail for b in trials[i]):label="HARD_BOUNDED"
+            elif e not in refs:label="UNKNOWN_OBSERVATION"
+            elif pred.get(e,{}).get("status")!="PREDICTED":label="UNKNOWN_INFERENCE"
+            elif not options[i]:label="NO_ELIGIBLE_CANDIDATE"
+            else:label="UNKNOWN_EXECUTION_OR_BUDGET"
+            lp=snap["pose"][i].clone();lp[:3]-=o[i]
+            win=wins[i]
+            # Explicitly local TCP for cross-environment replay.
+            grasp=None
+            if win:
+                grasp=dict(win["candidate"]);grasp["tcp_local"]=(np.array(grasp["tcp"])-o[i].cpu().numpy()).tolist()
+            states.append(dict(state_id=sid,object_id=rows[i]["object_id"],asset_sha256=rows[i]["source_sha256"],
+                source=kind,parent_state_id=parent_ids[i],env=e,label=label,pose_local=cpu(lp),joint_pos=cpu(snap["joints"][i]),
+                object_velocity=cpu(snap["vel"][i]),joint_velocity=cpu(snap["jvel"][i]),
+                successful_grasp=grasp,physical_success=bool(win),success_evidence=win,
+                trials=trials[i],eligible_count=len(options[i]),graspnet_counts=pred.get(e,{}).get("counts"),
+                cloud=str((folder/"clouds"/f"env_{e:06d}.npz").relative_to(a.out)) if e in refs else None,
+                views={name:str((folder/"rgbd"/f"env_{e:06d}_{name}.npz").relative_to(a.out)) for name in ("external","wrist")} if any(v["env"]==e for v in obs) else {},
+                formal_ready=False))
+        write(folder/"states.json",dict(states=states,provider=prediction["provider"]))
+        print("RAL_BANK_BATCH",folder.name,"positive",sum(b["label"]=="POSITIVE" for b in states),"hard",sum(b["label"]=="HARD_BOUNDED" for b in states),"states",len(states),flush=True)
+        return states,snap
+    def perturb(parent_snap,parents,folder,rng):
+        valid,replay_p,replay_r=restore(parent_snap)
+        mask=torch.tensor([p is not None for p in parents],device=device)&valid
+        p0=world_pose();lo,hi=bounds(p0);center=(lo+hi)*.5
+        theta=t(rng.uniform(-math.pi,math.pi,n));d=torch.stack((theta.cos(),theta.sin(),torch.zeros_like(theta)),1)
+        radius=((hi-lo)[:,:2]*.5*d[:,:2].abs()).sum(1)
+        near=center-d*(radius+.065)[:,None]
+        near[:,2]=torch.maximum(lo[:,2]+(hi[:,2]-lo[:,2])*t(rng.uniform(.45,.85,n)),torch.full_like(radius,.045))
+        high=near.clone();high[:,2]=torch.maximum(hi[:,2]+.12,torch.full_like(radius,.25))
+        end=near+d*(radius*2+t(rng.uniform(.07,.14,n)))[:,None]
+        # Tangential component and contact height vary; outcome is measured,
+        # never claimed to be a flip from the command name.
+        tang=torch.stack((-d[:,1],d[:,0],torch.zeros_like(radius)),1)
+        end+=tang*t(rng.uniform(-.03,.03,n))[:,None]
+        trace=[];stages=[]
+        jaw(0.,mask)
+        for _ in range(80):physics()
+        mask,z=phase("perturb_high",high,down,mask,90,trace);stages.append(z)
+        mask,z=phase("perturb_precontact",near,down,mask,75,trace);stages.append(z)
+        mask,z=phase("perturb_sweep",end,down,mask,110,trace);stages.append(z)
+        p,q,_=ctl.tcp_pose();ret=p.clone();ret[:,2]=torch.maximum(p[:,2],torch.full_like(radius,.29))
+        mask,z=phase("perturb_retreat",ret,q.clone(),mask,75,trace);stages.append(z)
+        mask,z=phase("return_observe_home",home_p,down,mask,100,trace);stages.append(z)
+        jaw(.04)
+        for _ in range(240):physics()
+        early=world_pose()
+        for _ in range(80):physics()
+        p1=world_pose();shift=(p1[:,:3]-p0[:,:3]).norm(dim=1);rot=orientation_error(p1[:,3:7],p0[:,3:7]).norm(dim=1)
+        ok=mask&stable()&((shift>.015)|(rot>.12))&((p1[:,:3]-early[:,:3]).norm(dim=1)<.003)&(orientation_error(p1[:,3:7],early[:,3:7]).norm(dim=1)<.05)
+        write(folder/"physical_transition_trace.json",dict(stages=stages,samples=trace,replay_position_error_m=cpu(replay_p),replay_rotation_error_rad=cpu(replay_r),
+            direction=cpu(d),start_tcp_local=cpu(near-o),end_tcp_local=cpu(end-o),shift_m=cpu(shift),rotation_rad=cpu(rot),accepted=cpu(ok),
+            object_pose_w_before=cpu(p0),object_pose_w_after=cpu(p1)))
+        return ok,shift,rot
+    try:
+        for r in range(a.rounds):
+            commit=done_dir/f"round_{r:07d}.json"
+            if commit.exists():continue
+            start=time.time();rng=np.random.default_rng(a.seed+10007*r)
+            valid=drop(rng,r)
+            base=a.out/"batches"/f"r{r:07d}_random";base.mkdir(parents=True,exist_ok=True)
+            random_states,snap=evaluate(base,valid,"random_drop",[None]*n,a.seed+r*1000)
+            states=list(random_states);transitions=[]
+            by={s["env"]:s["state_id"] for s in random_states if s["label"]=="POSITIVE"}
+            parents=[by.get(e) for e in envs]
+            if any(parents):
+                for b in range(a.reverse_per_positive):
+                    folder=a.out/"batches"/f"r{r:07d}_reverse{b:03d}";folder.mkdir(parents=True,exist_ok=True)
+                    ok,shift,rot=perturb(snap,parents,folder,rng)
+                    children,_=evaluate(folder,ok,"physical_reverse",parents,a.seed+r*1000+b+1)
+                    states.extend(children);child_by={s["env"]:s for s in children}
+                    for i,e in enumerate(envs):
+                        if parents[i] is None:continue
+                        child=child_by.get(e)
+                        transitions.append(dict(parent_state_id=parents[i],child_state_id=child["state_id"] if child else None,
+                            object_id=rows[i]["object_id"],env=e,accepted=bool(ok[i]),shift_m=float(shift[i]),rotation_rad=float(rot[i]),
+                            child_label=child["label"] if child else None,trace=str((folder/"physical_transition_trace.json").relative_to(a.out)),trace_env_index=i))
+            write(commit,dict(round=r,states=states,transitions=transitions,wall_seconds=time.time()-start,stable_random=int(valid.sum())))
+            aggregate()
+        report=aggregate();report["status"]="COLLECTION_COMPLETE";write(a.out/"summary.json",report)
+        return 0
+    finally:
+        if proc.poll() is None:
+            try:proc.stdin.write('{"stop":true}\n');proc.stdin.flush();proc.wait(timeout=10)
+            except Exception:proc.kill();proc.wait()
+        log.close()
