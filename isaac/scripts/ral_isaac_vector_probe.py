@@ -17,6 +17,7 @@ p.add_argument("--rounds",type=int,default=3)
 p.add_argument("--steps",type=int,default=320)
 p.add_argument("--seed",type=int,default=421031)
 p.add_argument("--spacing",type=float,default=2.)
+p.add_argument("--diagnostic-include-unsettled",action="store_true",help="Include all physically loaded but unsettled objects in benchmark only; never certify formal readiness")
 AppLauncher.add_app_launcher_args(p)
 a=p.parse_args()
 a.out.mkdir(parents=True,exist_ok=True)
@@ -45,7 +46,10 @@ def main():
     if read(a.audit.parent/"audit_config.json")["manifest_sha256"]!=sha(a.manifest):raise RuntimeError("Audit manifest differs")
     rows=[x for x in m["objects"] if a.split=="all" or x["split"]==a.split]
     missing=[x["object_id"] for x in rows if audit.get(x["object_id"],{}).get("status")!="PHYSICS_PASS"]
-    if missing:raise RuntimeError("Native audit not passed: "+str(missing))
+    diagnostic=[i for i in missing if audit.get(i,{}).get("status")=="PHYSICS_NOT_SETTLED_OR_FALL"]
+    if missing and (not a.diagnostic_include_unsettled or set(missing)!=set(diagnostic)):
+        raise RuntimeError("Native audit not passed: "+str(missing))
+    if diagnostic:emit("RAL_ISAAC_VECTOR_DIAGNOSTIC_ONLY",unsettled_ids=diagnostic)
     if not rows or a.num_envs<len(rows):raise RuntimeError("Every selected object needs at least one environment")
     for row in rows:
         f=Path(row["usd_path"])
@@ -133,11 +137,12 @@ def main():
                  seconds=elapsed,physics_world_steps_per_second=a.steps*a.num_envs/max(elapsed,1e-9))
         runs.append(row);emit("RAL_ISAAC_VECTOR_ROUND",**row)
         write(a.out/"summary.json",dict(status="RUNNING",runs=runs,objects=stats))
-    report=dict(status="VECTOR_PASS" if all(x["settled"]>0 for x in stats.values()) and not any(r["nonfinite"] for r in runs) else "VECTOR_REVIEW",
+    report=dict(status=("VECTOR_DIAGNOSTIC_ONLY" if diagnostic else "VECTOR_PASS") if all(x["settled"]>0 for x in stats.values()) and not any(r["nonfinite"] for r in runs) else "VECTOR_REVIEW",
+                unresolved_native_audit_ids=diagnostic,formal_ready=False,
                 distinct_objects=len(stats),worlds=a.num_envs,runs=runs,objects=stats,
                 note="Random-orientation physics reset benchmark; conservative AABB support envelope; no grasp success, no PPO.")
     write(a.out/"summary.json",report);emit("RAL_ISAAC_VECTOR_COMPLETE",status=report["status"],distinct_objects=len(stats),worlds=a.num_envs)
-    return 0 if report["status"]=="VECTOR_PASS" else 2
+    return 0 if report["status"] in ("VECTOR_PASS","VECTOR_DIAGNOSTIC_ONLY") else 2
 try:rc=main()
 except Exception as e:
     write(a.out/"fatal.json",dict(error=repr(e)));raise
