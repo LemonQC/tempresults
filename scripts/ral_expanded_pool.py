@@ -36,6 +36,16 @@ def dedup_new(q, existing, free):
     return np.asarray(out,dtype=int)
 
 
+class OrientationPoolTask(RecoveryTask):
+    def measure(self,q):
+        f=self.free
+        x=q[:,f+3:f+7];y=self.refs[:,f+3:f+7]
+        x=x/x.norm(dim=1,keepdim=True).clamp_min(1e-8)
+        y=y/y.norm(dim=1,keepdim=True).clamp_min(1e-8)
+        r,idx=(2*torch.acos((x@y.T).abs().clamp(0,1))).min(1)
+        p=(q[:,f:f+3]-self.refs[idx,f:f+3]).norm(dim=1)
+        return r/self.rotation_tol,r<=np.radians(self.a.orientation_threshold),p,r
+
 def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument("--dataset",type=Path,required=True)
@@ -48,6 +58,8 @@ def main():
     p.add_argument("--min-eval",type=int,default=80)
     p.add_argument("--max-batches",type=int,default=100,help="Total generated batches per mode, can increase on resume")
     p.add_argument("--no-graph",action="store_true")
+    p.add_argument("--orientation-only",action="store_true",help="Exclude initial poses using rotation only, not XYZ")
+    p.add_argument("--orientation-threshold",type=float,default=15.)
     cli=p.parse_args()
     if min(cli.envs,cli.random_target,cli.reverse_target,cli.min_refs,cli.min_eval,cli.max_batches)<1:p.error("positive budgets required")
     cfg=read(cli.dataset.parent.parent/"config.json")
@@ -57,12 +69,17 @@ def main():
     settings=dict(read(cli.template)["settings"],envs=cli.envs,minibatch=cli.envs,
         min_refs=cli.min_refs,min_pool=min(cli.random_target,cli.reverse_target),
         min_eval=cli.min_eval,extra_drops=0,no_graph=cli.no_graph)
+    if cli.orientation_only:
+        if not 0<cli.orientation_threshold<180:p.error("invalid orientation threshold")
+        settings["orientation_threshold"]=cli.orientation_threshold
     a=SimpleNamespace(**settings)
-    manifest=dict(protocol="positive_set_recovery_v1",dataset=str(cli.dataset.resolve()),
+    protocol="positive_orientation_pool_v1" if cli.orientation_only else "positive_set_recovery_v1"
+    manifest=dict(protocol=protocol,dataset=str(cli.dataset.resolve()),
         dataset_sha256=hashlib.sha256(cli.dataset.read_bytes()).hexdigest(),
         collection_config=cfg,settings=settings,expanded_pool=dict(random_target=cli.random_target,
             reverse_target=cli.reverse_target,dedup_pos=.005,dedup_deg=5.,exclude_pos=a.pos_tol,
-            exclude_deg=a.rot_tol,seed=a.seed))
+            exclude_deg=a.orientation_threshold if cli.orientation_only else a.rot_tol,seed=a.seed))
+    if cli.orientation_only:manifest["expanded_pool"].update(exclude_pos=None,distance_metric="SO3_geodesic")
     cli.out.mkdir(parents=True,exist_ok=True)
     cp=cli.out/"config.json";partial=cli.out/"pool_progress.npz"
     if cp.exists() and read(cp)!=manifest:raise RuntimeError("Pool configuration changed; use a fresh directory")
@@ -71,7 +88,7 @@ def main():
         if not (cli.out/"frozen_pool.npz").exists():raise RuntimeError("Missing frozen pool")
         print("RAL_EXPANDED_POOL_ALREADY_READY",flush=True);return 0
     torch.manual_seed(a.seed);np.random.seed(a.seed)
-    task=RecoveryTask(a,z,cfg);e=task.e
+    task=(OrientationPoolTask if cli.orientation_only else RecoveryTask)(a,z,cfg);e=task.e
     train=z["split"]=="train";test=(z["split"]=="test")&(z["phase"]=="discover")
     nq=z["qpos"].shape[1];empty=np.empty((0,nq),dtype=np.float32)
     empty_i=np.empty(0,dtype=int)
@@ -150,14 +167,14 @@ def main():
         pools[mode]=q[order];pools[mode+"_source_id"]=pools[mode+"_source_id"][order]
         pools[mode+"_difficulty"]=d[order]
     report=dict(status="READY" if ready else "INSUFFICIENT_SHARED_POOL",
-        protocol="positive_set_recovery_v1",reference_count=len(pools["refs"]),
+        protocol=protocol,reference_count=len(pools["refs"]),
         reference_source_ids=pools["ref_source_id"].tolist(),
         pools={m:dict(accepted=len(pools[m]),target=t,**stats[m],
             difficulty_quantiles=np.quantile(pools[m+"_difficulty"],[0,.25,.5,.75,1]).tolist() if len(pools[m]) else [])
             for m,t in (("random",cli.random_target),("reverse",cli.reverse_target))},
         test=dict(source=stats["test_source"],accepted=len(pools["eval"]),source_ids=pools["eval_source_id"].tolist()),
         reference_stats={k:v for k,v in stats.items() if k not in ("random","reverse")},
-        note="No test states used for training. No reset labels used. Same broad proxy exclusion as small pilot; dedup within each pool, not across pools. Evaluation is development only.")
+        note=("Orientation-only reset exclusion; not a grasp-failure label. " if cli.orientation_only else "Original position+orientation proxy exclusion. ")+"No test states used for training. No reset labels used. Dedup within each pool, not across pools. Evaluation is development only.")
     if ready:
         save_npz(cli.out/"frozen_pool.npz",**pools,signature=z["signature"],scene=z["scene"])
     write_json(cli.out/"pool_report.json",report)
