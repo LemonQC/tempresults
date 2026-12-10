@@ -1,0 +1,277 @@
+#!/usr/bin/env python3
+"""M3 dual RGB-D, GraspNet and physical SR5 grasp verification pilot."""
+import argparse, json, math, os, sys
+from pathlib import Path
+from ral_isaac_manifest import read, write, sha
+from isaaclab.app import AppLauncher
+p=argparse.ArgumentParser(description=__doc__)
+p.add_argument("--contract",type=Path,default=Path("assets/sr5_contract.json"))
+p.add_argument("--manifest",type=Path,default=Path("outputs/I1_gomp/manifest.json"))
+p.add_argument("--object-id",default="gomp_seen_000")
+p.add_argument("--robot-urdf",type=Path)
+p.add_argument("--robot-usd",type=Path)
+p.add_argument("--num-envs",type=int,default=16)
+p.add_argument("--out",type=Path,required=True)
+p.add_argument("--exit-on-complete",action="store_true")
+p.add_argument("--graspnet-python",type=Path,default=Path.home()/"miniconda3/envs/ral/bin/python")
+p.add_argument("--graspnet-root",type=Path,default=Path("../RAL_MuJoCo/third_party/graspnet-baseline"))
+p.add_argument("--graspnet-checkpoint",type=Path,default=Path("../RAL_MuJoCo/third_party/graspnet-baseline/checkpoint-rs.tar"))
+p.add_argument("--observe-only",action="store_true")
+p.add_argument("--rank-offset",type=int,default=0)
+p.add_argument("--width",type=int,default=640)
+p.add_argument("--height",type=int,default=480)
+AppLauncher.add_app_launcher_args(p)
+a=p.parse_args()
+a.out.mkdir(parents=True,exist_ok=True)
+def emit(k,**v):
+    print(k,json.dumps(v,allow_nan=False),flush=True)
+def source_robot():
+    if a.robot_urdf and a.robot_usd:
+        raise ValueError("Choose one robot source")
+    if a.robot_urdf or a.robot_usd:
+        return (a.robot_urdf or a.robot_usd).resolve()
+    roots=[Path("assets"),Path("../RAL_MuJoCo/assets")]
+    candidates=[]
+    for root in roots:
+        if root.exists():
+            for f in root.rglob("*.urdf"):
+                if "assembled" in f.name.lower() or "sr5" in f.name.lower():
+                    s=f.read_text(errors="replace")
+                    if all(n in s for n in ("ral_left_jaw","ral_right_jaw","ral_tcp")):
+                        candidates.append(f.resolve())
+    candidates=sorted(set(candidates))
+    if len(candidates)!=1:
+        raise RuntimeError("Specify --robot-urdf or --robot-usd; assembled candidates: "+str(candidates))
+    return candidates[0]
+try:
+    source=source_robot()
+    c=read(a.contract)
+    if not source.is_file(): raise FileNotFoundError(source)
+    if not 1<=a.num_envs<=16: raise ValueError("M3 camera pilot: use 1..16 environments")
+    if not a.enable_cameras: raise ValueError("Supply --enable_cameras")
+    if a.rank_offset<0: raise ValueError("Rank offset must be nonnegative")
+    if c["protocol"]!="ral_sr5_calibrated_contract_v1": raise ValueError("Wrong contract")
+    row=next(x for x in read(a.manifest)["objects"] if x["object_id"]==a.object_id)
+    if row["split"]!="train": raise ValueError("Use seen assets for development")
+    if sha(Path(row["usd_path"]))!=row["source_sha256"]: raise RuntimeError("Asset hash mismatch")
+    write(a.out/"startup.json",dict(status="LAUNCHING",source=str(source),object_id=a.object_id))
+except Exception as e:
+    write(a.out/"fatal.json",dict(error=repr(e)));raise
+def prepare_urdf(src):
+    """Copy local meshes under USD-safe names; preserve URDF geometry and transforms."""
+    import re, shutil, hashlib
+    import xml.etree.ElementTree as ET
+    from urllib.parse import unquote, urlparse
+    root=ET.parse(src)
+    folder=(a.out/"sanitized_robot").resolve()
+    meshes=folder/"meshes"; meshes.mkdir(parents=True,exist_ok=True)
+    records=[]
+    for mesh in root.iter("mesh"):
+        raw=mesh.get("filename")
+        if not raw: raise RuntimeError("URDF mesh has no filename")
+        if raw.startswith("package://"):
+            package,_,rel=raw[len("package://"):].partition("/")
+            candidates=[parent/package/rel for parent in src.parents]+[parent/rel for parent in src.parents if parent.name==package]
+            existing=sorted(set(x.resolve() for x in candidates if x.is_file()))
+            if len(existing)!=1: raise RuntimeError("Cannot uniquely resolve package mesh: "+raw)
+            f=existing[0]
+        else:
+            f=Path(unquote(urlparse(raw).path) if raw.startswith("file://") else raw)
+            if not f.is_absolute(): f=src.parent/f
+            f=f.resolve()
+        if not f.is_file(): raise FileNotFoundError(f)
+        stem=re.sub(r"[^A-Za-z0-9_]","_",f.stem)
+        token=hashlib.sha256(str(f).encode()).hexdigest()[:12]
+        dest=meshes/("mesh_"+token+"_"+stem+f.suffix.lower())
+        if f.suffix.lower()!=".stl":
+            raise RuntimeError("Non-STL mesh requires dependency-aware staging: "+str(f))
+        shutil.copy2(f,dest)
+        mesh.set("filename",str(dest))
+        records.append(dict(original=raw,resolved=str(f),staged=str(dest),sha256=sha(dest)))
+    dest=folder/"sr5_sanitized.urdf"
+    root.write(dest,encoding="utf-8",xml_declaration=True)
+    write(a.out/"urdf_sanitization.json",dict(source=str(src),staged=str(dest),meshes=records))
+    return dest
+try:
+    if source.suffix.lower()==".urdf":
+        source=prepare_urdf(source)
+except Exception as e:
+    import traceback
+    write(a.out/"fatal.json",dict(error=repr(e),traceback=traceback.format_exc()));raise
+launcher=AppLauncher(a); app=launcher.app
+import torch
+import numpy as np
+from pxr import UsdGeom, Usd, UsdPhysics, PhysxSchema
+import isaacsim.core.utils.prims as prim_utils
+import isaacsim.core.utils.stage as stage_utils
+import isaaclab.sim as su
+from isaaclab.assets import Articulation, ArticulationCfg, RigidObject, RigidObjectCfg
+from isaaclab.actuators import ImplicitActuatorCfg
+from isaaclab.sim import SimulationContext
+from isaaclab.utils.math import quat_from_matrix, matrix_from_quat
+from isaaclab.sensors import Camera, CameraCfg, ContactSensor, ContactSensorCfg
+from ral_isaac_sr5_control import SR5BatchController, orientation_error, quat_apply, quat_inv
+from ral_isaac_primitives import assemble
+DT=1/80
+def main():
+    if not a.device.startswith("cuda") or not torch.cuda.is_available(): raise RuntimeError("GPU required")
+    sim=SimulationContext(su.SimulationCfg(dt=DT,device=a.device,use_fabric=True))
+    light=su.DomeLightCfg(intensity=1800.);light.func("/World/Light",light)
+    stage=stage_utils.get_current_stage()
+    n=a.num_envs; w=math.ceil(math.sqrt(n))
+    origins=torch.tensor([[(i%w)*2.5,(i//w)*2.5,0.] for i in range(n)],device=a.device)
+    table=su.CuboidCfg(size=tuple(2*x for x in c["table"]["half_size"]),collision_props=su.CollisionPropertiesCfg())
+    for i,o in enumerate(origins.cpu().tolist()):
+        env=f"/World/envs/env_{i:06d}"
+        prim_utils.create_prim(env,"Xform",translation=o)
+        table.func(env+"/Table",table,translation=tuple(c["table"]["position"]))
+    if source.suffix.lower()==".urdf":
+        spawn=su.UrdfFileCfg(asset_path=str(source),fix_base=True,merge_fixed_joints=False,
+            force_usd_conversion=True,collision_from_visuals=False,
+            usd_dir=str((a.out/"converted_sr5").resolve()),usd_file_name="sr5.usd",
+            joint_drive=su.UrdfFileCfg.JointDriveCfg(gains=su.UrdfFileCfg.JointDriveCfg.PDGainsCfg(stiffness=100.,damping=20.)))
+    else: spawn=su.UsdFileCfg(usd_path=str(source),activate_contact_sensors=True)
+    arm=[f"joint{i}" for i in range(1,7)]
+    jaws=["ral_left_jaw","ral_right_jaw"]
+    joints={j["name"]:j for j in c["joints"]}
+    # Convert once: repeated forced conversion invalidates existing references.
+    if source.suffix.lower()==".urdf":
+        from isaaclab.sim.converters import UrdfConverter
+        converted=UrdfConverter(spawn)
+        spawn=su.UsdFileCfg(usd_path=converted.usd_path,activate_contact_sensors=True)
+    import traceback
+    diagnostics=[]
+    for i in range(n):
+        path=f"/World/envs/env_{i:06d}/Robot"
+        spawn.func(path,spawn,translation=tuple(c["base_position"]),orientation=tuple(c["base_quaternion_wxyz"]))
+        prim=stage.GetPrimAtPath(path)
+        nodes=list(Usd.PrimRange(prim,Usd.TraverseInstanceProxies())) if prim.IsValid() else []
+        roots=[str(x.GetPath()) for x in nodes if x.HasAPI(UsdPhysics.ArticulationRootAPI)]
+        bodies=[str(x.GetPath()) for x in nodes if x.HasAPI(UsdPhysics.RigidBodyAPI)]
+        js=[dict(path=str(x.GetPath()),type=str(x.GetTypeName()),body0=[str(y) for y in UsdPhysics.Joint(x).GetBody0Rel().GetTargets()],body1=[str(y) for y in UsdPhysics.Joint(x).GetBody1Rel().GetTargets()]) for x in nodes if x.IsA(UsdPhysics.Joint)]
+        diagnostics.append(dict(path=path,valid=prim.IsValid(),roots=roots,bodies=bodies,joints=js,children=[str(x.GetPath()) for x in prim.GetChildren()] if prim.IsValid() else []))
+        write(a.out/"robot_usd_diagnostics.json",dict(source=str(source),worlds=diagnostics))
+        if len(roots)!=1 or len(bodies)<8 or len(js)<8:
+            raise RuntimeError("Invalid composed robot USD; inspect robot_usd_diagnostics.json. No artificial articulation root added.")
+    suffixes={d["roots"][0].split("/Robot",1)[1] for d in diagnostics}
+    if len(suffixes)!=1: raise RuntimeError("Inconsistent articulation root suffixes")
+    robot=Articulation(ArticulationCfg(prim_path="/World/envs/env_.*/Robot"+suffixes.pop(),spawn=None,
+        init_state=ArticulationCfg.InitialStateCfg(pos=tuple(c["base_position"]),rot=tuple(c["base_quaternion_wxyz"]),joint_pos={k:joints[k]["home"] for k in arm+jaws}),
+        actuators={"arm":ImplicitActuatorCfg(joint_names_expr=arm,stiffness=1600.,damping=100.,effort_limit_sim={k:max(abs(x) for x in joints[k]["force_range"]) for k in arm}),
+                   "jaw":ImplicitActuatorCfg(joint_names_expr=jaws,stiffness=300.,damping=20.,effort_limit_sim=8.)}))
+    obj=RigidObject(RigidObjectCfg(prim_path="/World/envs/env_.*/Object",
+        spawn=su.UsdFileCfg(usd_path=row["usd_path"],scale=tuple(row["scale"]),
+            rigid_props=su.RigidBodyPropertiesCfg(rigid_body_enabled=True,kinematic_enabled=False,angular_damping=.05,solver_position_iteration_count=16),
+            mass_props=su.MassPropertiesCfg(density=1000.),collision_props=su.CollisionPropertiesCfg(collision_enabled=True)),
+        init_state=RigidObjectCfg.InitialStateCfg(pos=(.56,0.,.35))))
+    prim=stage.GetPrimAtPath("/World/envs/env_000000/Object")
+    bb=UsdGeom.BBoxCache(Usd.TimeCode.Default(),[UsdGeom.Tokens.default_,UsdGeom.Tokens.render],useExtentsHint=False).ComputeWorldBound(prim).ComputeAlignedRange()
+    lo=np.asarray(bb.GetMin(),float);hi=np.asarray(bb.GetMax(),float)
+    if not np.isfinite([lo,hi]).all() or np.min(hi-lo)<=0: raise RuntimeError("Bad bounds")
+    # Explicit sensors in each world, avoid assuming tensor order.
+    cameras={}; contacts={}
+    camera_spawn=su.PinholeCameraCfg(focal_length=18.,horizontal_aperture=2*18.*math.tan(math.radians(58.)/2)*a.width/a.height,
+                                    clipping_range=(.03,3.))
+    z=2**-.5
+    ext_R=torch.tensor([[0.,z,-z],[1.,0.,0.],[0.,-z,-z]],device=a.device)
+    ext_q=tuple(quat_from_matrix(ext_R).cpu().tolist())
+    for i in range(n):
+        env=f"/World/envs/env_{i:06d}"
+        wrist=env+"/Robot/ral_optical"
+        if not stage.GetPrimAtPath(wrist).IsValid(): raise RuntimeError("Missing calibrated optical link")
+        for name,path,pos,rot,conv in [
+            ("external",env+"/ExternalCamera",(1.26,0.,.7205),ext_q,"ros"),
+            ("wrist",wrist+"/WristCamera",(0.,0.,0.),(0.,1.,0.,0.),"opengl")]:
+            cameras[i,name]=Camera(CameraCfg(prim_path=path,update_period=0.,width=a.width,height=a.height,
+                data_types=["rgb","distance_to_image_plane","instance_id_segmentation_fast"],
+                colorize_instance_id_segmentation=False,update_latest_camera_pose=True,
+                spawn=camera_spawn,offset=CameraCfg.OffsetCfg(pos=pos,rot=rot,convention=conv)))
+        target=stage.GetPrimAtPath(env+"/Object")
+        bodies=[str(x.GetPath()) for x in Usd.PrimRange(target,Usd.TraverseInstanceProxies()) if x.HasAPI(UsdPhysics.RigidBodyAPI)]
+        if len(bodies)!=1: raise RuntimeError("Expected one object rigid body")
+        for name in ("left","right"):
+            contacts[i,name]=ContactSensor(ContactSensorCfg(prim_path=env+"/Robot/ral_"+name+"_finger",
+                update_period=0.,history_length=0,filter_prim_paths_expr=bodies))
+    sim.set_camera_view(eye=[1.5,1.5,1.1],target=[.5,0.,.15])
+    sim.reset()
+    write(a.out/"inventory.json",dict(joints=list(robot.joint_names),bodies=list(robot.body_names),source=str(source),bbox=[lo.tolist(),hi.tolist()]))
+    if robot.num_instances!=n or obj.num_instances!=n or not robot.is_fixed_base: raise RuntimeError("Wrong tensor view or base")
+    raw=robot.root_physx_view.get_jacobians()
+    scenes=[PhysxSchema.PhysxSceneAPI(x) for x in stage.Traverse() if x.IsA(UsdPhysics.Scene)]
+    gpu=raw.is_cuda and obj.data.root_pose_w.is_cuda and bool(scenes) and all(x.GetEnableGPUDynamicsAttr().Get() is True and str(x.GetBroadphaseTypeAttr().Get()).upper()=="GPU" for x in scenes)
+    if not gpu: raise RuntimeError("GPU evidence failed")
+    ctl=SR5BatchController(robot,c)
+    # Match robot and object view ordering independently by world position.
+    def mapping(pos):
+        d=torch.cdist(pos[:,:2],origins[:,:2])
+        idx=d.argmin(1)
+        if idx.unique().numel()!=n or float(d.min(1).values.max())>.9: raise RuntimeError("View mapping failed")
+        return idx
+    ri=mapping(robot.data.root_pos_w); oi=mapping(obj.data.root_pos_w)
+    order=oi.argsort()[ri]
+    o=origins[ri]
+    qhome=robot.data.default_joint_pos.clone()
+    lim=robot.data.soft_joint_pos_limits
+    if bool(((qhome<lim[...,0])|(qhome>lim[...,1])).any()): raise RuntimeError("Home outside joint limits")
+    ctl.reset()
+    def step():
+        robot.write_data_to_sim();sim.step(render=not a.headless);robot.update(DT);obj.update(DT)
+    # Numerical Jacobian check at home, before object reset or interaction.
+    # Perturb joint state only during calibration; never during physical actions.
+    def measure_at(qstate):
+        robot.write_joint_state_to_sim(qstate,torch.zeros_like(qstate))
+        robot.set_joint_position_target(qstate)
+        robot.write_data_to_sim()
+        sim.forward()
+        robot.update(DT)
+        pp,qq,off=ctl.tcp_pose()
+        return pp.clone(),qq.clone(),ctl.jacobian(off).clone()
+    p0,r0,j0=measure_at(qhome)
+    cols=[]
+    eps=.002
+    for jid in ctl.arm_ids:
+        plus=qhome.clone();minus=qhome.clone()
+        plus[:,jid]+=eps;minus[:,jid]-=eps
+        pp,qp,_=measure_at(plus);pm,qm,_=measure_at(minus)
+        cols.append(torch.cat(((pp-pm)/(2*eps),orientation_error(qp,qm)/(2*eps)),dim=-1))
+    jfd=torch.stack(cols,dim=-1)
+    denom=jfd.norm(dim=(1,2)).clamp_min(1e-6)
+    rel=(j0-jfd).norm(dim=(1,2))/denom
+    write(a.out/"jacobian_check.json",dict(relative_error=rel.cpu().tolist(),analytic=j0[0].cpu().tolist(),numerical=jfd[0].cpu().tolist(),epsilon_rad=eps))
+    if not bool(torch.isfinite(rel).all() and (rel<.15).all()):
+        raise RuntimeError("Jacobian finite difference check failed; inspect jacobian_check.json")
+    ctl.reset()
+    # Reset asset once, before interaction; no pose writes during execution.
+    pose=obj.data.root_pose_w.clone();pose[:,2]+=.08-lo[2]
+    obj.write_root_pose_to_sim(pose);obj.write_root_velocity_to_sim(torch.zeros_like(obj.data.root_vel_w));obj.reset();obj.write_data_to_sim()
+    # Observe initial and settled joint/TCP states; do not relax calibration gates.
+    history=[]
+    for k in range(320):
+        step()
+        if k in (0,1,9,39,79,159,239,319):
+            hp,hq,_=ctl.tcp_pose()
+            history.append(dict(step=k+1,tcp_local=(hp-o).cpu().tolist(),tcp_quat=hq.cpu().tolist(),
+                joints=robot.data.joint_pos.cpu().tolist(),joint_target=qhome.cpu().tolist(),
+                joint_velocity=robot.data.joint_vel.cpu().tolist()))
+    write(a.out/"hold_diagnostics.json",dict(samples=history,arm_stiffness=1600.,arm_damping=100.))
+    tcp,q,_=ctl.tcp_pose()
+    ref=o+torch.tensor(c["tcp"]["home_world_position"],device=a.device)
+    rq=quat_from_matrix(torch.tensor(c["tcp"]["home_world_rotation"],dtype=torch.float32,device=a.device).expand(n,-1,-1))
+    pe=(tcp-ref).norm(dim=-1);re=orientation_error(rq,q).norm(dim=-1)
+    je=(robot.data.joint_pos[:,ctl.arm_ids]-qhome[:,ctl.arm_ids]).abs().amax(1)
+    pre=obj.data.root_pose_w[order].clone();vel=obj.data.root_vel_w[order].clone()
+    valid=torch.isfinite(pre).all(1)&(pe<.025)&(re<.15)&(je<.06)&(vel[:,:3].norm(dim=-1)<.03)&(vel[:,3:].norm(dim=-1)<.2)
+    write(a.out/"calibration.json",dict(gpu=bool(gpu),tcp=tcp.cpu().tolist(),expected=ref.cpu().tolist(),position_error=pe.cpu().tolist(),rotation_error=re.cpu().tolist(),joint_error=je.cpu().tolist(),valid=valid.cpu().tolist(),object_before=pre.cpu().tolist(),object_velocity=vel.cpu().tolist(),joint_pos=robot.data.joint_pos.cpu().tolist(),joint_target=qhome.cpu().tolist()))
+    if not bool(valid.all()): raise RuntimeError("Calibration/settle gate failed; see calibration.json")
+    from ral_isaac_grasp_stage import collect_and_grasp
+    return collect_and_grasp(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,pre,lo,hi,row,DT)
+
+try:
+    rc=main()
+except Exception as e:
+    import traceback
+    write(a.out/"fatal.json",dict(error=repr(e),traceback=traceback.format_exc()));emit("RAL_SR5_FATAL",error=repr(e));rc=2
+if a.exit_on_complete and a.headless:
+    sys.stdout.flush();sys.stderr.flush();os._exit(rc)
+app.close()
+raise SystemExit(rc)
