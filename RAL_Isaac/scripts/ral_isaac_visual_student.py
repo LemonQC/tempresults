@@ -87,7 +87,7 @@ class VisualRollout:
     def checkpoint(self):
         return dict(visual_model=self.model.state_dict(),visual_optimizer=self.optim.state_dict(),
                     visual_samples=self.samples,dual_samples=self.dual_samples)
-    def train_archive(self,upd,frames,teacher,reward,alive,success,object_id,start_kind,object_state):
+    def train_archive(self,upd,frames,teacher,executed,reward,alive,success,object_id,start_kind,object_state,terminal):
         data={k:torch.stack([f[k] for f in frames]) for k in frames[0]}
         target=torch.stack(teacher)
         # alive mask is teacher rollout eligibility, not segmentation mask.
@@ -122,7 +122,8 @@ class VisualRollout:
                 valid=data["valid"].cpu().numpy(),counts=data["counts"].cpu().numpy(),
                 prop=data["prop"].cpu().numpy(),intrinsics=data["intr"].cpu().numpy(),
                 camera_pose_ros_local=data["extr"].cpu().numpy(),
-                teacher_action=target.cpu().numpy(),reward=reward.cpu().numpy(),
+                teacher_action=target.cpu().numpy(),executed_action=torch.stack(executed).cpu().numpy(),reward=reward.cpu().numpy(),
+                terminal_cloud=terminal["cloud"].half().cpu().numpy(),terminal_valid=terminal["valid"].cpu().numpy(),terminal_prop=terminal["prop"].cpu().numpy(),terminal_intrinsics=terminal["intr"].cpu().numpy(),terminal_camera_pose_ros_local=terminal["extr"].cpu().numpy(),
                 rollout_valid=alive.cpu().numpy(),terminal_physical_success=success.cpu().numpy(),
                 privileged_supervision=object_state.cpu().numpy(),object_id=np.array(object_id),
                 initial_kind=np.asarray(start_kind),update=np.array(upd),env_ids=np.asarray(self.ri))
