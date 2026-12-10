@@ -124,7 +124,11 @@ def main():
     arm=[f"joint{i}" for i in range(1,7)]
     jaws=["ral_left_jaw","ral_right_jaw"]
     joints={j["name"]:j for j in c["joints"]}
-    # Spawn explicitly into concrete paths; inspect composed USD before Articulation initialization.
+    # Convert once: repeated forced conversion invalidates existing references.
+    if source.suffix.lower()==".urdf":
+        from isaaclab.sim.converters import UrdfConverter
+        converted=UrdfConverter(spawn)
+        spawn=su.UsdFileCfg(usd_path=converted.usd_path)
     import traceback
     diagnostics=[]
     for i in range(n):
@@ -143,7 +147,7 @@ def main():
     if len(suffixes)!=1: raise RuntimeError("Inconsistent articulation root suffixes")
     robot=Articulation(ArticulationCfg(prim_path="/World/envs/env_.*/Robot"+suffixes.pop(),spawn=None,
         init_state=ArticulationCfg.InitialStateCfg(pos=tuple(c["base_position"]),rot=tuple(c["base_quaternion_wxyz"]),joint_pos={k:joints[k]["home"] for k in arm+jaws}),
-        actuators={"arm":ImplicitActuatorCfg(joint_names_expr=arm,stiffness=400.,damping=40.,effort_limit_sim={k:max(abs(x) for x in joints[k]["force_range"]) for k in arm}),
+        actuators={"arm":ImplicitActuatorCfg(joint_names_expr=arm,stiffness=1600.,damping=100.,effort_limit_sim={k:max(abs(x) for x in joints[k]["force_range"]) for k in arm}),
                    "jaw":ImplicitActuatorCfg(joint_names_expr=jaws,stiffness=300.,damping=20.,effort_limit_sim=8.)}))
     obj=RigidObject(RigidObjectCfg(prim_path="/World/envs/env_.*/Object",
         spawn=su.UsdFileCfg(usd_path=row["usd_path"],scale=tuple(row["scale"]),
@@ -181,7 +185,16 @@ def main():
     # Reset asset once, before interaction; no pose writes during execution.
     pose=obj.data.root_pose_w.clone();pose[:,2]+=.08-lo[2]
     obj.write_root_pose_to_sim(pose);obj.write_root_velocity_to_sim(torch.zeros_like(obj.data.root_vel_w));obj.reset();obj.write_data_to_sim()
-    for _ in range(240): step()
+    # Observe initial and settled joint/TCP states; do not relax calibration gates.
+    history=[]
+    for k in range(320):
+        step()
+        if k in (0,1,9,39,79,159,239,319):
+            hp,hq,_=ctl.tcp_pose()
+            history.append(dict(step=k+1,tcp_local=(hp-o).cpu().tolist(),tcp_quat=hq.cpu().tolist(),
+                joints=robot.data.joint_pos.cpu().tolist(),joint_target=qhome.cpu().tolist(),
+                joint_velocity=robot.data.joint_vel.cpu().tolist()))
+    write(a.out/"hold_diagnostics.json",dict(samples=history,arm_stiffness=1600.,arm_damping=100.))
     tcp,q,_=ctl.tcp_pose()
     ref=o+torch.tensor(c["tcp"]["home_world_position"],device=a.device)
     rq=quat_from_matrix(torch.tensor(c["tcp"]["home_world_rotation"],dtype=torch.float32,device=a.device).expand(n,-1,-1))
@@ -189,7 +202,7 @@ def main():
     je=(robot.data.joint_pos[:,ctl.arm_ids]-qhome[:,ctl.arm_ids]).abs().amax(1)
     pre=obj.data.root_pose_w[order].clone();vel=obj.data.root_vel_w[order].clone()
     valid=torch.isfinite(pre).all(1)&(pe<.025)&(re<.15)&(je<.06)&(vel[:,:3].norm(dim=-1)<.03)&(vel[:,3:].norm(dim=-1)<.2)
-    write(a.out/"calibration.json",dict(gpu=bool(gpu),tcp=tcp.cpu().tolist(),expected=ref.cpu().tolist(),position_error=pe.cpu().tolist(),rotation_error=re.cpu().tolist(),joint_error=je.cpu().tolist(),valid=valid.cpu().tolist(),object_before=pre.cpu().tolist()))
+    write(a.out/"calibration.json",dict(gpu=bool(gpu),tcp=tcp.cpu().tolist(),expected=ref.cpu().tolist(),position_error=pe.cpu().tolist(),rotation_error=re.cpu().tolist(),joint_error=je.cpu().tolist(),valid=valid.cpu().tolist(),object_before=pre.cpu().tolist(),object_velocity=vel.cpu().tolist(),joint_pos=robot.data.joint_pos.cpu().tolist(),joint_target=qhome.cpu().tolist()))
     if not bool(valid.all()): raise RuntimeError("Calibration/settle gate failed; see calibration.json")
     # Closed-jaw lateral push candidate, conservative envelope of asset.
     # Convert initial world AABB to local corners; transform by settled pose.
