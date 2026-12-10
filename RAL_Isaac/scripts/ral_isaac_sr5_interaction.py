@@ -182,6 +182,31 @@ def main():
     ctl.reset()
     def step():
         robot.write_data_to_sim();sim.step(render=not a.headless);robot.update(DT);obj.update(DT)
+    # Numerical Jacobian check at home, before object reset or interaction.
+    # Perturb joint state only during calibration; never during physical actions.
+    def measure_at(qstate):
+        robot.write_joint_state_to_sim(qstate,torch.zeros_like(qstate))
+        robot.set_joint_position_target(qstate)
+        robot.write_data_to_sim()
+        sim.forward()
+        robot.update(DT)
+        pp,qq,off=ctl.tcp_pose()
+        return pp.clone(),qq.clone(),ctl.jacobian(off).clone()
+    p0,r0,j0=measure_at(qhome)
+    cols=[]
+    eps=.002
+    for jid in ctl.arm_ids:
+        plus=qhome.clone();minus=qhome.clone()
+        plus[:,jid]+=eps;minus[:,jid]-=eps
+        pp,qp,_=measure_at(plus);pm,qm,_=measure_at(minus)
+        cols.append(torch.cat(((pp-pm)/(2*eps),orientation_error(qp,qm)/(2*eps)),dim=-1))
+    jfd=torch.stack(cols,dim=-1)
+    denom=jfd.norm(dim=(1,2)).clamp_min(1e-6)
+    rel=(j0-jfd).norm(dim=(1,2))/denom
+    write(a.out/"jacobian_check.json",dict(relative_error=rel.cpu().tolist(),analytic=j0[0].cpu().tolist(),numerical=jfd[0].cpu().tolist(),epsilon_rad=eps))
+    if not bool(torch.isfinite(rel).all() and (rel<.15).all()):
+        raise RuntimeError("Jacobian finite difference check failed; inspect jacobian_check.json")
+    ctl.reset()
     # Reset asset once, before interaction; no pose writes during execution.
     pose=obj.data.root_pose_w.clone();pose[:,2]+=.08-lo[2]
     obj.write_root_pose_to_sim(pose);obj.write_root_velocity_to_sim(torch.zeros_like(obj.data.root_vel_w));obj.reset();obj.write_data_to_sim()
@@ -217,6 +242,7 @@ def main():
     close=torch.zeros((n,2),device=a.device)
     ctl.command_jaws(close)
     for _ in range(80): step()
+    start,q,_=ctl.tcp_pose()
     # Push along +Y, starting outside conservative object envelope.
     near=(mn+mx)*.5;near[:,1]=mn[:,1]-.07
     near[:,2]=torch.maximum(near[:,2],torch.full_like(near[:,2],.075))
@@ -226,14 +252,49 @@ def main():
     tr=assemble([(start,q),(high,target_q),(near,target_q),(end,target_q),(retreat,target_q)],[100,100,180,100])
     peak=torch.zeros(n,device=a.device);failed=torch.zeros(n,dtype=torch.bool,device=a.device)
     max_shift=torch.zeros(n,device=a.device)
-    for k in range(tr.shape[1]):
-        e=ctl.command(tr[:,k,:3],tr[:,k,3:],active=~failed)
-        peak=torch.maximum(peak,e["position_error"])
-        failed|=~e["valid"]|(e["position_error"]>.10)
+    # Per-world waypoint progression gated by measured tracking. Bounded target
+    # integration compensates persistent PD lag without teleporting the robot.
+    idx=torch.zeros(n,dtype=torch.long,device=a.device)
+    age=torch.zeros_like(idx)
+    first_fail=torch.full_like(idx,-1)
+    targets=robot.data.joint_pos[:,ctl.arm_ids].clone()
+    rows_idx=torch.arange(n,device=a.device)
+    trace=[]
+    for k in range(tr.shape[1]*12):
+        pnow,qnow,off=ctl.tcp_pose()
+        goal=tr[rows_idx,idx]
+        ep=goal[:,:3]-pnow;er=orientation_error(goal[:,3:],qnow)
+        pe=ep.norm(dim=-1);ae=er.norm(dim=-1)
+        j=ctl.jacobian(off);jt=j.transpose(1,2)
+        err=torch.cat((ep*.20,er*.15),dim=-1)
+        dq=(jt@torch.linalg.solve(j@jt+.05**2*ctl.eye,err.unsqueeze(-1))).squeeze(-1)
+        cur=robot.data.joint_pos[:,ctl.arm_ids]
+        limits=robot.data.soft_joint_pos_limits[:,ctl.arm_ids]
+        ok=torch.isfinite(dq).all(1)&torch.isfinite(pe)&torch.isfinite(ae)
+        newfail=(~ok)|(age>400)|(pe>.10)
+        first_fail=torch.where(newfail&~failed,torch.full_like(idx,k),first_fail)
+        failed|=newfail
+        proposal=targets+torch.nan_to_num(dq,nan=0.,posinf=0.,neginf=0.).clamp(-.008,.008)
+        proposal=torch.maximum(torch.minimum(proposal,cur+.08),cur-.08)
+        proposal=torch.maximum(torch.minimum(proposal,limits[...,1]),limits[...,0])
+        targets=torch.where((~failed)[:,None],proposal,cur)
+        robot.set_joint_position_target(targets,joint_ids=ctl.arm_ids)
+        peak=torch.maximum(peak,pe)
+        advance=(pe<.006)&(ae<.05)&~failed&(idx<tr.shape[1]-1)
+        idx+=advance.long()
+        age=torch.where(advance,torch.zeros_like(age),age+1)
         step()
         current=obj.data.root_pose_w[order]
         max_shift=torch.maximum(max_shift,(current[:,:2]-pre[:,:2]).norm(dim=-1))
-        if k%80==0: emit("RAL_SR5_STEP",step=k,active=int((~failed).sum()))
+        if k%40==0 or bool((failed|(idx==tr.shape[1]-1)).all()):
+            trace.append(dict(step=k,waypoint=idx.cpu().tolist(),position_error=pe.cpu().tolist(),
+                rotation_error=ae.cpu().tolist(),tcp_local=(pnow-o).cpu().tolist(),goal_local=(goal[:,:3]-o).cpu().tolist(),
+                joint_pos=cur.cpu().tolist(),joint_target=targets.cpu().tolist(),failed=failed.cpu().tolist()))
+            write(a.out/"tracking_trace.json",dict(samples=trace,first_failure_step=first_fail.cpu().tolist()))
+        done=(idx==tr.shape[1]-1)&(pe<.006)&(ae<.05)
+        if bool((failed|done).all()): break
+    failed|=~done
+    write(a.out/"tracking_completion.json",dict(waypoint=idx.cpu().tolist(),total_waypoints=tr.shape[1],failed=failed.cpu().tolist(),first_failure_step=first_fail.cpu().tolist()))
     for _ in range(120): step()
     post=obj.data.root_pose_w[order].clone();v=obj.data.root_vel_w[order]
     shift=(post[:,:2]-pre[:,:2]).norm(dim=-1)
