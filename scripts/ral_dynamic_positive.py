@@ -11,6 +11,8 @@ from datetime import datetime
 import hashlib
 import json
 import math
+import multiprocessing as mp
+import faulthandler
 from pathlib import Path
 from types import SimpleNamespace
 import time
@@ -104,7 +106,7 @@ class DiscoveryTask(RecoveryTask):
         reward=torch.where(invalid,-4.,reward+a.known_bonus*known.float())
         return torch.where(live,torch.nan_to_num(reward,nan=-4.),0.),done,success,invalid,timeout
 
-class Verifier:
+class LocalVerifier:
     def __init__(self,a,z,cfg,out):
         self.a=a;self.out=out;self.scene=str(z["scene"].item())
         args=SimpleNamespace(**cfg);args.strict_settle_only=True;args.push_distance=.09
@@ -115,8 +117,8 @@ class Verifier:
         if self.cpu.signature!=str(z["signature"].item()):raise RuntimeError("CPU/GPU signature mismatch")
         self.rows=[];self.checked=[];self.new_refs=[]
     def close(self):self.cpu.close_renderer()
-    def verify(self,q,update,world,source):
-        cpu=self.cpu;folder=self.out/"verified"/f"check_{len(self.rows):05d}"
+    def verify(self,q,update,world,source,index):
+        cpu=self.cpu;folder=self.out/"verified"/f"check_{index:05d}"
         folder.mkdir(parents=True,exist_ok=False)
         rec=dict(update=int(update),world=int(world),source=source,status="UNKNOWN",grasp_success=None)
         q=np.asarray(q,dtype=np.float64).copy()
@@ -141,9 +143,90 @@ class Verifier:
         except Exception as exc:
             rec.update(status="AUDIT_ERROR",error=str(exc),grasp_success=None)
             if "out of memory" in str(exc).lower():raise
+        return rec
+
+def verification_worker(conn,a,z,cfg,out):
+    # Spawn, never fork an initialized CUDA/Warp process.
+    faulthandler.enable(all_threads=True)
+    v=None
+    try:
+        v=LocalVerifier(a,z,cfg,out)
+        conn.send(("READY",None))
+        while True:
+            msg=conn.recv()
+            if msg is None:break
+            q,update,world,source,index=msg
+            result=v.verify(q,update,world,source,index)
+            conn.send(("RESULT",result))
+    except EOFError:
+        pass
+    except Exception as exc:
+        try:conn.send(("ERROR",repr(exc)))
+        except (OSError,EOFError):pass
+        raise
+    finally:
+        if v is not None:v.close()
+        conn.close()
+
+class Verifier:
+    """Parent owns statistics and PPO; native grasp crashes stay in worker."""
+    def __init__(self,a,z,cfg,out):
+        self.a=a;self.z=z;self.cfg=cfg;self.out=out
+        self.rows=[];self.checked=[];self.new_refs=[]
+        self.ctx=mp.get_context("spawn")
+        self.proc=None;self.conn=None;self.worker_checks=0
+        self.consecutive_errors=0
+    def close(self):
+        if self.conn is not None:
+            try:self.conn.send(None)
+            except (OSError,EOFError):pass
+            self.conn.close();self.conn=None
+        if self.proc is not None:
+            self.proc.join(10)
+            if self.proc.is_alive():self.proc.terminate();self.proc.join(5)
+            if self.proc.is_alive():self.proc.kill();self.proc.join()
+            self.proc=None
+    def receive(self,timeout):
+        if not self.conn.poll(timeout):
+            raise TimeoutError("grasp worker timeout")
+        return self.conn.recv()
+    def start(self):
+        self.close()
+        self.conn,child=self.ctx.Pipe()
+        self.proc=self.ctx.Process(target=verification_worker,
+            args=(child,self.a,self.z,self.cfg,self.out))
+        self.proc.start();child.close();self.worker_checks=0
+        tag,payload=self.receive(self.a.worker_timeout)
+        if tag!="READY":raise RuntimeError("grasp worker initialization: "+str(payload))
+    def verify(self,q,update,world,source):
+        index=len(self.rows)
+        q=np.asarray(q,dtype=np.float64).copy()
+        rec=dict(update=int(update),world=int(world),source=source,
+                 status="WORKER_UNKNOWN",grasp_success=None)
+        try:
+            if self.proc is None or not self.proc.is_alive() or self.worker_checks>=self.a.worker_recycle:
+                self.start()
+            self.conn.send((q,update,world,source,index))
+            tag,payload=self.receive(self.a.worker_timeout)
+            if tag!="RESULT":raise RuntimeError("grasp worker: "+str(payload))
+            rec=payload
+            self.worker_checks+=1;self.consecutive_errors=0
+            if rec["grasp_success"] is True:
+                verified=self.out/"verified"/f"check_{index:05d}"/"verified_qpos.npy"
+                self.new_refs.append(np.load(verified,allow_pickle=False))
+        except (OSError,EOFError,TimeoutError,RuntimeError) as exc:
+            if self.proc is not None:self.proc.join(.3)
+            code=self.proc.exitcode if self.proc is not None else None
+            rec.update(status="WORKER_CRASH_OR_TIMEOUT",grasp_success=None,
+                       worker_exitcode=code,error=repr(exc))
+            self.consecutive_errors+=1
+            print("RAL_WORKER_RECOVER",json.dumps(rec),flush=True)
+            self.close()
         self.checked.append(q);self.rows.append(rec)
         write(self.out/"verification_history.json",self.rows)
         print("RAL_DISCOVERY_VERIFY",json.dumps(rec),flush=True)
+        if self.consecutive_errors>=3:
+            raise RuntimeError("Three consecutive grasp worker failures; stop rather than silently train without actual feedback")
         return rec
     def diverse(self,task,indices,limit):
         if not len(indices):return []
@@ -233,7 +316,9 @@ def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument("--base",type=Path,required=True);p.add_argument("--dataset",type=Path,required=True)
     p.add_argument("--out",type=Path,required=True);p.add_argument("--until",required=True)
-    p.add_argument("--warmstart",type=Path);p.add_argument("--envs",type=int,default=2048)
+    p.add_argument("--warmstart",type=Path);p.add_argument("--resume-from",type=Path)
+    p.add_argument("--worker-timeout",type=float,default=240.);p.add_argument("--worker-recycle",type=int,default=20)
+    p.add_argument("--envs",type=int,default=2048)
     p.add_argument("--updates",type=int,default=10000);p.add_argument("--eval-every",type=int,default=25)
     p.add_argument("--verify-every",type=int,default=10);p.add_argument("--verify-count",type=int,default=4)
     p.add_argument("--max-checks",type=int,default=800)
@@ -244,6 +329,8 @@ def main():
     p.add_argument("--known-bonus",type=float,default=3.);p.add_argument("--actual-bonus",type=float,default=10.)
     p.add_argument("--step-cost",type=float,default=.01);p.add_argument("--motion-cost",type=float,default=.005)
     a=p.parse_args()
+    if a.resume_from and a.warmstart:p.error("choose resume or warmstart, not both")
+    if a.worker_recycle<1 or a.worker_timeout<=0:p.error("invalid worker settings")
     deadline=datetime.fromisoformat(a.until)
     if deadline.tzinfo is None:p.error("--until needs explicit UTC offset")
     end=deadline.timestamp();stop=end-a.reserve_minutes*60
@@ -258,6 +345,28 @@ def main():
     for k,v in base["settings"].items():
         if not hasattr(a,k):setattr(a,k,v)
     a.minibatch=a.envs;a.curriculum_gate="cohort";a.seed=31
+    resume=None;start_update=0
+    if a.resume_from:
+        src=a.resume_from
+        cfg0=read(src/"config.json")
+        if cfg0["dataset_sha256"]!=base["dataset_sha256"] or cfg0["pool_sha256"]!=hashlib.sha256((a.base/"frozen_pool.npz").read_bytes()).hexdigest():
+            raise RuntimeError("resume dataset/pool hash mismatch")
+        for k in ("envs","steps","horizon","known_pos","known_rot","shape_weight","proxy_bonus","known_bonus","actual_bonus","step_cost","motion_cost","lr","epochs","minibatch"):
+            if cfg0["settings"].get(k)!=getattr(a,k):raise RuntimeError("resume setting mismatch: "+k)
+        resume=torch.load(src/"reverse"/"policy.pt",map_location="cpu",weights_only=True)
+        start_update=int(resume["update"])
+        if start_update<1 or start_update>=a.updates:raise RuntimeError("invalid resume update")
+        oldhistory=read(src/"reverse"/"training_history.json")
+        match=[r for r in oldhistory if int(r["update"])+1==start_update]
+        if len(match)!=1:raise RuntimeError("resume checkpoint/history mismatch")
+        with np.load(src/"positive_bank.npz",allow_pickle=False) as f:resume_bank={k:f[k].copy() for k in f.files}
+        with np.load(src/"dynamic_reset_pool.npz",allow_pickle=False) as f:resume_pool={k:f[k].copy() for k in f.files}
+        if str(resume_bank["signature"].item())!=str(z["signature"].item()) or len(resume_bank["refs"])!=match[0]["bank_size"]:
+            raise RuntimeError("bank/checkpoint mismatch; preserve source and recover a matching snapshot")
+        if any(not np.isfinite(resume_pool[k]).all() or not len(resume_pool[k]) for k in ("random","reverse","difficulty")):
+            raise RuntimeError("invalid resumed pool")
+        if len(resume_pool["reverse"])!=len(resume_pool["difficulty"]):raise RuntimeError("pool difficulty mismatch")
+        print("RAL_RESUME_SOURCE",str(src),"update",start_update,"bank",len(resume_bank["refs"]),"pool",len(resume_pool["reverse"]),flush=True)
     a.out.mkdir(parents=True,exist_ok=False)
     out=a.out/"reverse";out.mkdir()
     with np.load(a.base/"frozen_pool.npz",allow_pickle=False) as f:pool={k:f[k].copy() for k in f.files}
@@ -272,6 +381,9 @@ def main():
           dataset_sha256=base["dataset_sha256"],settings={k:str(v) if isinstance(v,Path) else v for k,v in vars(a).items()}))
     torch.manual_seed(a.seed);np.random.seed(a.seed)
     task=DiscoveryTask(a,z,cfg);task.install(pool);task.original_refs=len(task.refs);task.new_for_resets=[]
+    if resume is not None:
+        task.refs=task.e.t(resume_bank["refs"]);task.original_refs=int(resume_bank["original_count"])
+        task.random=task.e.t(resume_pool["random"]);task.reverse=task.e.t(resume_pool["reverse"]);task.rev_diff=resume_pool["difficulty"]
     # Initial exploration retains full mixed distribution rather than
     # artificially waiting for a very narrow exact-neighborhood success rate.
     task.begin_mode("reverse");task.level=2;task.restart(task.all)
@@ -282,14 +394,22 @@ def main():
         net.load_state_dict({k:v for k,v in old.items() if k.startswith("actor.") or k=="logstd"},strict=False)
         print("RAL_DISCOVERY_WARMSTART",str(a.warmstart),flush=True)
     opt=torch.optim.Adam(net.parameters(),lr=a.lr,eps=1e-5)
+    if resume is not None:
+        net.load_state_dict(resume["model"]);opt.load_state_dict(resume["optimizer"])
+        task.rng=np.random.default_rng(a.seed+109+start_update);task.restart(task.all)
+        torch.manual_seed(a.seed+start_update)
     verifier=Verifier(a,z,cfg,a.out)
     recent=deque(maxlen=100);history=[];evaluations=[];rolling=deque(maxlen=10)
     running=torch.zeros(task.n,device=task.device);started=time.time()
-    completed=0;last_eval=None
+    completed=start_update;last_eval=None
+    if resume is not None:
+        write(a.out/"resume_source.json",dict(source=str(a.resume_from),checkpoint_update=start_update,source_history_last_update=int(oldhistory[-1]["update"])+1,bank_size=len(task.refs),reverse_pool=len(task.reverse),note="Model and optimizer restored; new reset states/RNG; discarded partial rollout and uncommitted verification. Source evidence retained separately."))
+        checkpoint(out/"policy.pt",net,opt,start_update,task)
+        save_npz(a.out/"dynamic_reset_pool.npz",reverse=task.reverse.detach().cpu().numpy(),difficulty=task.rev_diff,random=task.random.detach().cpu().numpy())
     save_npz(a.out/"positive_bank.npz",refs=task.refs.detach().cpu().numpy(),original_count=np.array(task.original_refs),
              scene=z["scene"],signature=z["signature"])
     try:
-        for update in range(1,a.updates+1):
+        for update in range(start_update+1,a.updates+1):
             if time.time()>=stop:break
             tick=time.time();X=[];Z=[];L=[];V=[];R=[];D=[]
             ep=touches=badn=knownn=actualn=proxies=checks=0
@@ -373,6 +493,7 @@ def main():
                  difficulty=task.rev_diff,random=task.random.detach().cpu().numpy())
         summary=dict(protocol="dynamic_positive_cost_v1",updates=completed,transitions=completed*task.n*a.steps,
                      initial_refs=task.original_refs,final_refs=len(task.refs),reverse_pool=len(task.reverse),
+                     resume_update=start_update,segment_updates=completed-start_update,
                      verification_checks=len(verifier.rows),actual_verified_success=sum(r["grasp_success"] is True for r in verifier.rows),
                      verification_unknown=sum(r["grasp_success"] is None for r in verifier.rows),
                      deadline=a.until,finished_at=datetime.now().astimezone().isoformat(),
@@ -380,7 +501,7 @@ def main():
                      limitations="training physical rewards use CPU pose transfer; tight known-positive hits are proxy; test never updates bank; no explicit per-goal learned cost model; full mixed initialization")
         write(a.out/"summary.json",summary);print("RAL_DISCOVERY_SUMMARY",json.dumps(summary),flush=True)
     except KeyboardInterrupt:
-        checkpoint(out/"policy.pt",net,opt,completed,task)
+        # Existing last completed checkpoint is safer than serializing a partially updated optimizer.
         print("RAL_DISCOVERY_INTERRUPTED",completed,flush=True)
     finally:verifier.close()
     return 0
