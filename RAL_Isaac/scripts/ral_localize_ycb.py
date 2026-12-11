@@ -64,16 +64,22 @@ def main():
             tmp=f.with_name(f.name+".part")
             print("DOWNLOAD",origin,flush=True)
             tmp.unlink(missing_ok=True)
-            cmd=["curl","--fail","--location","--http1.1","--retry","4",
-                 "--retry-all-errors","--retry-delay","2","--connect-timeout","15",
-                 "--max-time","120","--retry-max-time","300","--silent",
-                 "--show-error","--output",str(tmp),origin]
-            try:
-                subprocess.run(cmd,env=_CURL_ENV,check=True)
-            except subprocess.CalledProcessError as exc:
+            # Older Ubuntu curl does not support --retry-all-errors.
+            # Retry every failed transfer in Python instead.
+            cmd=["curl","--fail","--location","--http1.1","--connect-timeout","15",
+                 "--max-time","120","--silent","--show-error","--output",str(tmp),origin]
+            import time
+            for attempt in range(5):
                 tmp.unlink(missing_ok=True)
-                raise RuntimeError(f"curl exit {exc.returncode}; failed to download {origin}. "
-                                   f"Download in your shell into {f} and rerun.") from exc
+                rc=subprocess.run(cmd,env=_CURL_ENV).returncode
+                if rc==0 and tmp.is_file() and tmp.stat().st_size:
+                    break
+                tmp.unlink(missing_ok=True)
+                if attempt==4:
+                    raise RuntimeError(f"curl exit {rc}; failed to download {origin}. "
+                                       f"Download in your shell into {f} and rerun.")
+                print(f"DOWNLOAD_RETRY {attempt+1}/4 curl_exit={rc}",flush=True)
+                time.sleep(2)
             if not tmp.stat().st_size:raise RuntimeError("Empty remote asset: "+origin)
             tmp.replace(f)
         downloads[origin]=dict(path=str(f),sha256=digest(f))
