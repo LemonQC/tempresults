@@ -12,7 +12,18 @@ from pathlib import Path
 import subprocess
 from urllib.parse import urljoin, urlsplit
 
-from pxr import Sdf, Usd, UsdPhysics, UsdUtils
+# In an IsaacLab conda environment pxr is exposed after Kit starts.
+# Prefer an already available OpenUSD installation; never pip-install into Isaac.
+_app = None
+try:
+    from pxr import Sdf, Usd, UsdPhysics, UsdUtils
+except ModuleNotFoundError as exc:
+    if exc.name != "pxr":
+        raise
+    from isaaclab.app import AppLauncher
+    _launcher = AppLauncher(headless=True)
+    _app = _launcher.app
+    from pxr import Sdf, Usd, UsdPhysics, UsdUtils
 
 IDS={"gomp_seen_001","gomp_seen_002","gomp_seen_004","gomp_seen_005","gomp_seen_006","gomp_seen_007"}
 USD_EXT={".usd",".usdc",".usda"}
@@ -115,4 +126,9 @@ def main():
     write(a.out,dst)
     print("YCB_LOCAL_READY",a.out.resolve(),flush=True)
 
-if __name__=="__main__":main()
+if __name__=="__main__":
+    try:
+        main()
+    finally:
+        if _app is not None:
+            _app.close()
