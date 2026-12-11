@@ -69,7 +69,7 @@ p.add_argument("--case-envs",type=int,default=0,help="Number of audit-video worl
 p.add_argument("--case-rounds",type=int,default=2,help="Record early discovery/perturbation rounds per group")
 p.add_argument("--case-ppo-rounds",type=int,default=2,help="Record first admitted PPO attempts per group")
 p.add_argument("--case-fps",type=int,default=15)
-p.add_argument("--video-style",choices=["original","blue","gray","white"],default="original",help="Optional presentation palette for recorded-state replays only")
+p.add_argument("--video-style",choices=["original","blue","gray","white","gomp"],default="original",help="Optional presentation palette for recorded-state replays only")
 p.add_argument("--grasp-controller",choices=["legacy","fast","direct"],default="legacy",help="Legacy, sparse fast, or experimental direct endpoint IK (simulation only)")
 p.add_argument("--grasp-control-stride",type=int,default=2,help="Physics ticks per IK update in fast grasp controller")
 AppLauncher.add_app_launcher_args(p)
@@ -178,7 +178,7 @@ except Exception as e:
 launcher=AppLauncher(a); app=launcher.app
 import torch
 import numpy as np
-from pxr import UsdGeom, Usd, UsdPhysics, PhysxSchema
+from pxr import UsdGeom, Usd, UsdPhysics, PhysxSchema, UsdShade, Sdf, Gf
 import isaacsim.core.utils.prims as prim_utils
 import isaacsim.core.utils.stage as stage_utils
 import isaaclab.sim as su
@@ -190,17 +190,50 @@ from isaaclab.sensors import Camera, CameraCfg, ContactSensor, ContactSensorCfg
 from ral_isaac_sr5_control import SR5BatchController, orientation_error, quat_apply, quat_inv
 from ral_isaac_primitives import assemble
 DT=1/80
+def gomp_table_pattern(stage,path,center,half):
+    """Render-only optical breadboard pattern, no holes in the collision body."""
+    cx,cy,cz=center;hx,hy,hz=half
+    pitch=.025;radius=.0018;z=cz+hz+.00025
+    points=[];counts=[];indices=[]
+    nx=max(1,int(2*hx/pitch));ny=max(1,int(2*hy/pitch))
+    for i in range(nx):
+        for j in range(ny):
+            x=cx+(i-(nx-1)/2)*pitch;y=cy+(j-(ny-1)/2)*pitch
+            k=len(points)
+            points.extend(Gf.Vec3f(x+radius*math.cos(2*math.pi*m/8),y+radius*math.sin(2*math.pi*m/8),z) for m in range(8))
+            counts.append(8);indices.extend(range(k,k+8))
+    mesh=UsdGeom.Mesh.Define(stage,path)
+    mesh.CreatePointsAttr(points);mesh.CreateFaceVertexCountsAttr(counts);mesh.CreateFaceVertexIndicesAttr(indices)
+    mesh.CreateSubdivisionSchemeAttr(UsdGeom.Tokens.none);mesh.CreateDoubleSidedAttr(True)
+    material=UsdShade.Material.Define(stage,path+"_Material")
+    shader=UsdShade.Shader.Define(stage,path+"_Material/Shader");shader.CreateIdAttr("UsdPreviewSurface")
+    shader.CreateInput("diffuseColor",Sdf.ValueTypeNames.Color3f).Set(Gf.Vec3f(.055,.055,.055))
+    shader.CreateInput("roughness",Sdf.ValueTypeNames.Float).Set(.8)
+    shader.CreateOutput("surface",Sdf.ValueTypeNames.Token)
+    material.CreateSurfaceOutput().ConnectToSource(shader.ConnectableAPI(),"surface")
+    UsdShade.MaterialBindingAPI.Apply(mesh.GetPrim()).Bind(material)
+
 def main():
     if not a.device.startswith("cuda") or not torch.cuda.is_available(): raise RuntimeError("GPU required")
     sim=SimulationContext(su.SimulationCfg(dt=DT,device=a.device,use_fabric=True))
-    light=su.DomeLightCfg(intensity=1800.);light.func("/World/Light",light)
+    gomp=a.video_style=="gomp"
+    light=su.DomeLightCfg(color=(.75,.75,.75),intensity=3000.) if gomp else su.DomeLightCfg(intensity=1800.)
+    light.func("/World/Light",light)
     stage=stage_utils.get_current_stage()
     n=a.num_envs; w=math.ceil(math.sqrt(n))
     origins=torch.tensor([[(i%w)*2.5,(i//w)*2.5,0.] for i in range(n)],device=a.device)
     blue=a.video_style=="blue";gray=a.video_style in ("gray","white")
-    table_color=(.32,.53,.74) if blue else (.82,.82,.82) if a.video_style=="white" else (.42,.44,.46) if gray else None
+    table_color=(.36,.36,.36) if gomp else (.32,.53,.74) if blue else (.82,.82,.82) if a.video_style=="white" else (.42,.44,.46) if gray else None
     table=su.CuboidCfg(size=tuple(2*x for x in c["table"]["half_size"]),collision_props=su.CollisionPropertiesCfg(),
-        visual_material=su.PreviewSurfaceCfg(diffuse_color=table_color,roughness=.9) if table_color is not None else None)
+        visual_material=su.PreviewSurfaceCfg(diffuse_color=table_color,roughness=.42 if gomp else .9,metallic=.5 if gomp else 0.) if table_color is not None else None)
+    if gomp:
+        floor=su.CuboidCfg(size=(10.,10.,.02),collision_props=None,
+            visual_material=su.PreviewSurfaceCfg(diffuse_color=(.65,.65,.65),roughness=1.))
+        floor.func("/World/GompVisualFloor",floor,translation=(.5,0.,-.805))
+        write(a.out/"video_style.json",dict(style="gomp",reference="GOMP Fig.7 and lib/tasks/gomp_env_cfg.py",
+            dome_light_color=[.75,.75,.75],dome_light_intensity=3000.,table_diffuse=list(table_color),table_metallic=.5,
+            table_pattern="procedural visual-only 25 mm pitch dark dots; not actual perforations",floor_collision=False,
+            original_table_collision=True,robot_and_object_materials="original",camera="unchanged",exact_asset_reproduction=False))
     if blue:
         # Below the original table: visual geometry only, never a support surface.
         backdrop=su.CuboidCfg(size=(2.4,2.4,.02),collision_props=None,
@@ -223,6 +256,7 @@ def main():
         env=f"/World/envs/env_{i:06d}"
         prim_utils.create_prim(env,"Xform",translation=o)
         table.func(env+"/Table",table,translation=tuple(c["table"]["position"]))
+        if gomp:gomp_table_pattern(stage,env+"/VisualTableDots",c["table"]["position"],c["table"]["half_size"])
         if blue:backdrop.func(env+"/VisualBackdrop",backdrop,translation=(.5,0.,-.15))
         if gray:
             floor=env+"/VisualFloor"
