@@ -73,6 +73,7 @@ p.add_argument("--case-fps",type=int,default=15)
 p.add_argument("--video-style",choices=["original","blue","gray","white","gomp"],default="original",help="Optional presentation palette for recorded-state replays only")
 p.add_argument("--grasp-controller",choices=["legacy","fast","direct","joint"],default="legacy",help="Legacy, sparse fast, or experimental direct endpoint IK (simulation only)")
 p.add_argument("--grasp-control-stride",type=int,default=2,help="Physics ticks per IK update in fast grasp controller")
+p.add_argument("--joint-gravity-comp",action="store_true",help="Joint replay pilot: bounded gravity feedforward with unchanged actuator limits")
 AppLauncher.add_app_launcher_args(p)
 a=p.parse_args()
 a.out.mkdir(parents=True,exist_ok=True)
@@ -110,6 +111,7 @@ try:
     if not 1<=a.grasp_control_stride<=4:raise ValueError("Invalid grasp control stride")
     if a.candidate_replay and (a.num_envs!=1 or not a.candidate_replay.is_file() or a.online or a.resume or a.replay_spec or a.regression_file or a.positive_replay or a.from_positive or a.first_positive or a.seed_first):
         raise ValueError("Candidate replay requires one world and an independent recorded reference")
+    if a.joint_gravity_comp and a.grasp_controller!="joint":raise ValueError("Gravity compensation pilot requires joint controller")
     if a.grasp_controller=="joint" and not (a.replay_spec or a.candidate_replay):
         raise ValueError("Joint IK pilot requires a recorded reference until validated")
     if a.grasp_controller=="direct" and not a.replay_spec:
@@ -378,7 +380,21 @@ def main():
     lim=robot.data.soft_joint_pos_limits
     if bool(((qhome<lim[...,0])|(qhome>lim[...,1])).any()): raise RuntimeError("Home outside joint limits")
     ctl.reset()
+    gravity_fn=None
+    effort_limits=torch.tensor([max(abs(v) for v in joints[name]["force_range"]) for name in arm],device=a.device)
+    if a.joint_gravity_comp:
+        view=robot.root_physx_view
+        gravity_fn=getattr(view,"get_generalized_gravity_forces",None)
+        if gravity_fn is None:gravity_fn=getattr(view,"get_gravity_compensation_forces",None)
+        if gravity_fn is None:raise RuntimeError("PhysX gravity compensation API unavailable")
+        sample=gravity_fn()
+        if sample.shape!=robot.data.joint_pos.shape or not bool(torch.isfinite(sample).all()):raise RuntimeError("Unexpected gravity compensation shape or values")
+        write(a.out/"joint_gravity_config.json",dict(enabled=True,api=gravity_fn.__name__,arm_effort_limits_nm=effort_limits.cpu().tolist(),home_gravity_nm=sample[:,ctl.arm_ids].cpu().tolist(),effort_limit_unchanged=True))
     def step():
+        if gravity_fn is not None:
+            gravity=gravity_fn()[:,ctl.arm_ids]
+            if not bool(torch.isfinite(gravity).all()):raise RuntimeError("Nonfinite gravity compensation")
+            robot.set_joint_effort_target(gravity.clamp(min=-effort_limits,max=effort_limits),joint_ids=ctl.arm_ids)
         robot.write_data_to_sim();sim.step(render=not a.headless);robot.update(DT);obj.update(DT)
     # Numerical Jacobian check at home, before object reset or interaction.
     # Perturb joint state only during calibration; never during physical actions.
