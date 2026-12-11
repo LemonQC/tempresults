@@ -23,7 +23,7 @@ from ral_isaac_sr5_control import orientation_error, quat_apply
 from ral_isaac_primitives import assemble
 
 @torch.no_grad()
-def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt,manifest_hash,contract_hash):
+def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt,manifest_hash,contract_hash,joint_ik=None):
     device=robot.device;n=len(ri)
     envs=ri.cpu().tolist()
     def t(x):return torch.as_tensor(x,dtype=torch.float32,device=device)
@@ -339,7 +339,53 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
             target_local=cpu(gp-o),actual_local=cpu(pp-o),target_quaternion=cpu(gq),actual_quaternion=cpu(qq),
             joint_limit_margin_rad=cpu(torch.minimum(robot.data.joint_pos[:,ctl.arm_ids]-lim[...,0],lim[...,1]-robot.data.joint_pos[:,ctl.arm_ids]).amin(1)))
         return result,diag
+    def joint_grasp_phase(name,gp,gq,active):
+        nonlocal targets
+        case.mark(name+" | joint IK")
+        start=time.monotonic()
+        current=robot.data.joint_pos[:,ctl.arm_ids].clone()
+        if bool(active.any()):
+            goal,solved,ik_pe,ik_ae,iterations=joint_ik.solve(gp-o,gq,current,active)
+        else:
+            goal=current.clone();solved=active.clone();ik_pe=torch.zeros(n,device=device);ik_ae=ik_pe.clone();iterations=0
+        progress(name,controller="joint",active=int(active.sum()),ik_solved=int(solved.sum()),ik_iterations=iterations)
+        qdelta=goal-current
+        # Smooth joint-space command, then bounded static tracking correction.
+        # No simulator state write, no object teleportation, no clearance bypass.
+        duration=(qdelta.abs().amax(1)*1.5/(.9*dt)).ceil().long().clamp(24,480)
+        duration=torch.where(solved,duration,torch.zeros_like(duration))
+        steps=0
+        integral=torch.zeros_like(current)
+        bad=~solved.clone();streak=torch.zeros(n,dtype=torch.long,device=device)
+        min_z=torch.full((n,),float("inf"),device=device)
+        if bool(solved.any()):
+            for k in range(int(duration.max())+160):
+                p,q,_=ctl.tcp_pose();cur=robot.data.joint_pos[:,ctl.arm_ids]
+                z=clearance(p,q);min_z=torch.minimum(min_z,z)
+                bad|=~torch.isfinite(cur).all(1)|~torch.isfinite(z)|(z<-.003)
+                f=((k+1)/duration.clamp_min(1)).clamp(0.,1.)[:,None];f=f*f*(3-2*f)
+                ref=current+f*qdelta
+                err=ref-cur
+                integral=(integral+.025*err).clamp(-.15,.15)
+                prop=(ref+integral).clamp(min=lim[...,0],max=lim[...,1])
+                targets=torch.where(bad[:,None],cur,prop)
+                robot.set_joint_position_target(targets,joint_ids=ctl.arm_ids)
+                physics();steps+=1
+                pp,qq,_=ctl.tcp_pose()
+                pe=(pp-gp).norm(dim=1);ae=orientation_error(gq,qq).norm(dim=1)
+                reached=(k+1>=duration)&(pe<.006)&(ae<.05)&~bad
+                streak=torch.where(reached,streak+1,torch.zeros_like(streak))
+                if k%4==3 and bool((bad|(streak>=4)).all()):break
+        pp,qq,_=ctl.tcp_pose();pe=(pp-gp).norm(dim=1);ae=orientation_error(gq,qq).norm(dim=1)
+        result=solved&~bad&(streak>=4)&(pe<.012)&(ae<.10)&(clearance(pp,qq)>=-.003)
+        return result,dict(phase=name,controller="joint",steps=steps,success=cpu(result),
+            wall_seconds=time.monotonic()-start,ik_solved=cpu(solved),ik_iterations=iterations,
+            ik_position_error_m=cpu(ik_pe),ik_rotation_error_rad=cpu(ik_ae),goal_joint_pos=cpu(goal),
+            final_joint_pos=cpu(robot.data.joint_pos[:,ctl.arm_ids]),min_finger_z_m=cpu(min_z),
+            final_position_error_m=cpu(pe),final_rotation_error_rad=cpu(ae),bad=cpu(bad),
+            target_local=cpu(gp-o),actual_local=cpu(pp-o),target_quaternion=cpu(gq),actual_quaternion=cpu(qq))
     def grasp_phase(name,gp,gq,active,waypoints):
+        if a.grasp_controller=="joint":return joint_grasp_phase(name,gp,gq,active)
         if a.grasp_controller=="direct":return direct_grasp_phase(name,gp,gq,active)
         if a.grasp_controller=="fast":return fast_grasp_phase(name,gp,gq,active,waypoints)
         return phase(name,gp,gq,active,waypoints)
@@ -380,7 +426,7 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
                 settle_angular_radps=a.settle_angular_radps,settle_position_m=a.settle_position_m,settle_angle_deg=a.settle_angle_deg,
                 online=a.online,online_perturb=a.online_perturb if a.online else None,horizon=a.horizon if a.online else None,substeps=a.substeps if a.online else None,min_positive=a.min_positive if a.online else None,hard_separation_deg=a.hard_separation_deg if a.online else None,easy_screen_count=a.easy_screen_count if a.online else None,easy_recheck_every=a.easy_recheck_every if a.online else None,drop_protocol="uniform_so3" if a.drop_mode=="so3" else "six_support_directions_plus_so3_v2",visual_points=a.visual_points if a.online else None,policy_lr=a.policy_lr if a.online else None,
                 grasp_controller=a.grasp_controller,grasp_control_stride=a.grasp_control_stride,collection_reset=a.collection_reset,
-                grasp_controller_revision={"fast":"fast_live_endpoint_v3","legacy":"legacy_v1","direct":"direct_endpoint_pilot_v1"}[a.grasp_controller],
+                grasp_controller_revision={"fast":"fast_live_endpoint_v3","legacy":"legacy_v1","direct":"direct_endpoint_pilot_v1","joint":"joint_kinematic_pilot_v1"}[a.grasp_controller],
                 seed_first=a.seed_first,seed_search_rounds=a.seed_search_rounds if a.seed_first else None,
                 first_positive=a.first_positive,from_positive_sha256=sha(a.from_positive) if a.from_positive else None,
                 archive_mode=a.archive_mode,keep_rgbd=a.keep_rgbd,checkpoint=str(a.graspnet_checkpoint.resolve()),
@@ -919,6 +965,26 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
                 position_error_m=cpu(dp),rotation_error_rad=cpu(dr),states=states,training=False,graspnet_rerun=False))
             print("RAL_CONTROLLER_REGRESSION",a.grasp_controller,"PASS" if ok else "FAIL",flush=True)
             return 0 if ok else 2
+        if a.candidate_replay:
+            source=read(a.candidate_replay)
+            if source.get("protocol")!="ral_audited_candidate_replay_v1" or n!=1 or source["object_id"]!=rows[0]["object_id"] or source["asset_sha256"]!=rows[0]["source_sha256"] or source["manifest_sha256"]!=manifest_hash or source["contract_sha256"]!=contract_hash:
+                raise ValueError("Audited candidate reference identity mismatch")
+            reports=[]
+            for k,rec in enumerate(source["cases"]):
+                name=f"audit_{k:02d}";folder=a.out/"batches"/name;folder.mkdir(parents=True,exist_ok=True)
+                case.start(name,[0])
+                pose=t(rec["pose_local"]).reshape(1,7);pose[:,:3]+=o
+                reset(pose,t(rec["joint_pos"]).reshape(1,-1),settle=0)
+                ready,settle=wait_settled(allmask);now=world_pose()
+                dp=(now[:,:3]-pose[:,:3]).norm(dim=1);dr=orientation_error(now[:,3:7],pose[:,3:7]).norm(dim=1)
+                matched=ready&(dp<=.003)&(dr<=math.radians(3))
+                candidate=dict(rec["candidate"]);candidate["tcp"]=(np.array(candidate["tcp_local"])+o[0].cpu().numpy()).tolist()
+                states,_=evaluate(folder,matched,"audit_candidate_replay",[None],a.seed,settle,regression_candidate=candidate)
+                case.close(states)
+                trial=states[0]["trials"][0] if states and states[0]["trials"] else None
+                reports.append(dict(case=k,source=rec["source"],matched_pose=bool(matched[0]),old_status=rec["old_status"],trial=trial))
+                write(a.out/"candidate_replay_result.json",dict(controller=a.grasp_controller,formal_ready=False,cases=reports))
+            return 0
         if a.replay_spec:
             spec=read(a.replay_spec)
             if spec.get("protocol")!="ral_collection_pair_v1" or n!=1:raise ValueError("Invalid single-object pair spec")
@@ -928,10 +994,10 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
                 raise ValueError("Replay object identity mismatch")
             exact_child=spec.get("child_replay")=="recorded_candidates"
             if exact_child:
-                if a.grasp_controller!="direct" and (spec.get("controller_revision")!=config["grasp_controller_revision"] or spec.get("grasp_control_stride")!=a.grasp_control_stride):
+                if a.grasp_controller not in ("direct","joint") and (spec.get("controller_revision")!=config["grasp_controller_revision"] or spec.get("grasp_control_stride")!=a.grasp_control_stride):
                     raise ValueError("Pair replay requires original controller revision and stride")
                 keys=("grasp_controller","width","height","top_k","grasp_budget","min_hard_attempts","jaw_effort","min_down","candidate_policy","settle_window_s","settle_timeout_s","settle_linear_mps","settle_angular_radps","settle_position_m","settle_angle_deg")
-                mismatch=[k for k in keys if config.get(k)!=spec["config"].get(k) and not (k=="grasp_controller" and a.grasp_controller=="direct")]
+                mismatch=[k for k in keys if config.get(k)!=spec["config"].get(k) and not (k=="grasp_controller" and a.grasp_controller in ("direct","joint"))]
                 if mismatch:raise ValueError("Pair replay settings mismatch: "+", ".join(mismatch))
                 saved=spec["child_replay_candidates"]
                 if child["label"]!="HARD_BOUNDED" or len(saved)!=child["eligible_count"] or len(saved)!=len(child["trials"]) or not saved:
@@ -982,8 +1048,8 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
                     state_id=record["state_id"],matched_pose=bool(matched[0]),position_error_m=float(dp[0]),rotation_error_rad=float(dr[0]),
                     candidate_source="recorded" if candidate is not None else "fresh_graspnet",trials=states[0]["trials"] if states else []))
             ok=all(b["matched_pose"] and b["original_label"]==b["replayed_label"] for b in replayed)
-            direct=a.grasp_controller=="direct"
-            status=("DIRECT_PILOT_LABELS_MATCH" if ok else "DIRECT_PILOT_LABELS_CHANGED") if direct else ("PAIR_REPRODUCED" if ok else "PAIR_NOT_REPRODUCED")
+            direct=a.grasp_controller in ("direct","joint")
+            status=(a.grasp_controller.upper()+"_PILOT_LABELS_"+("MATCH" if ok else "CHANGED")) if direct else ("PAIR_REPRODUCED" if ok else "PAIR_NOT_REPRODUCED")
             write(a.out/"pair_result.json",dict(protocol="ral_collection_pair_replay_v1",status=status,
                 controller=a.grasp_controller,controller_revision=config["grasp_controller_revision"],original_controller_revision=spec.get("controller_revision"),
                 label_match=ok,formal_ready=False,physics_world_steps=stats["physics_steps"],candidate_attempts=stats["candidate_attempts"],
