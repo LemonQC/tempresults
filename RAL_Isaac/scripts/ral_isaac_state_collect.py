@@ -60,6 +60,7 @@ p.add_argument("--visual-points",type=int,default=512)
 p.add_argument("--visual-archive",choices=["all","none"],default="none")
 p.add_argument("--archive-mode",choices=["key","full","labeled"],default="key",help="Key: evidence only; full: all RGB-D/clouds; labeled: retain RGB-D/clouds for verified positives and bounded-hard states only")
 p.add_argument("--replay-spec",type=Path,help="Replay one recorded state or action trace without learning")
+p.add_argument("--candidate-replay",type=Path,help="Replay audited failure candidates for one object without new inference")
 p.add_argument("--regression-file",type=Path,help="Prior M3 successful summary; replay its env-0 pose and candidate without inference or learning")
 p.add_argument("--policy-lr",type=float,default=3e-4)
 p.add_argument("--online-init",type=Path,help="Shared incoming checkpoint from previous group")
@@ -70,7 +71,7 @@ p.add_argument("--case-rounds",type=int,default=2,help="Record early discovery/p
 p.add_argument("--case-ppo-rounds",type=int,default=2,help="Record first admitted PPO attempts per group")
 p.add_argument("--case-fps",type=int,default=15)
 p.add_argument("--video-style",choices=["original","blue","gray","white","gomp"],default="original",help="Optional presentation palette for recorded-state replays only")
-p.add_argument("--grasp-controller",choices=["legacy","fast","direct"],default="legacy",help="Legacy, sparse fast, or experimental direct endpoint IK (simulation only)")
+p.add_argument("--grasp-controller",choices=["legacy","fast","direct","joint"],default="legacy",help="Legacy, sparse fast, or experimental direct endpoint IK (simulation only)")
 p.add_argument("--grasp-control-stride",type=int,default=2,help="Physics ticks per IK update in fast grasp controller")
 AppLauncher.add_app_launcher_args(p)
 a=p.parse_args()
@@ -103,10 +104,14 @@ try:
     if min(a.rounds,a.top_k,a.min_hard_attempts,a.index_every,a.infer_batch_size)<1 or a.reverse_per_positive<0 or a.min_hard_attempts>a.top_k: raise ValueError("Invalid collection budget")
     if min(a.case_envs,a.case_rounds,a.case_ppo_rounds)<0 or not 1<=a.case_fps<=80:raise ValueError("Invalid case recording budget")
     if not a.enable_cameras: raise ValueError("Supply --enable_cameras")
-    if a.video_style!="original" and (a.case_envs<1 or not (a.replay_spec or a.positive_replay or a.regression_file)):
+    if a.video_style!="original" and (a.case_envs<1 or not (a.replay_spec or a.positive_replay or a.regression_file or a.candidate_replay)):
         raise ValueError("Presentation styles are restricted to recorded-state video replays")
     if a.online and (min(a.horizon,a.substeps,a.min_positive,a.visual_points,a.easy_screen_count,a.easy_recheck_every)<1 or not 0<a.hard_separation_deg<=90 or a.policy_lr<=0):raise ValueError("Invalid online settings")
     if not 1<=a.grasp_control_stride<=4:raise ValueError("Invalid grasp control stride")
+    if a.candidate_replay and (a.num_envs!=1 or not a.candidate_replay.is_file() or a.online or a.resume or a.replay_spec or a.regression_file or a.positive_replay or a.from_positive or a.first_positive or a.seed_first):
+        raise ValueError("Candidate replay requires one world and an independent recorded reference")
+    if a.grasp_controller=="joint" and not (a.replay_spec or a.candidate_replay):
+        raise ValueError("Joint IK pilot requires a recorded reference until validated")
     if a.grasp_controller=="direct" and not a.replay_spec:
         raise ValueError("Experimental direct controller is currently limited to recorded pair replay validation")
     if a.from_positive and (a.online or a.seed_first or a.first_positive or a.regression_file or a.replay_spec or a.positive_replay or a.resume or not a.from_positive.is_file()):raise ValueError("From-positive requires a fresh offline run and verified reference")
@@ -399,9 +404,27 @@ def main():
     write(a.out/"jacobian_check.json",dict(relative_error=rel.cpu().tolist(),analytic=j0[0].cpu().tolist(),numerical=jfd[0].cpu().tolist(),epsilon_rad=eps))
     if not bool(torch.isfinite(rel).all() and (rel<.15).all()):
         raise RuntimeError("Jacobian finite difference check failed; inspect jacobian_check.json")
+    joint_ik=None
+    if a.grasp_controller=="joint":
+        from ral_isaac_joint_ik import JointIK
+        joint_ik=JointIK(qhome[:,ctl.arm_ids],p0-o,r0,jfd,lim[:,ctl.arm_ids])
+        checks=[]
+        for offset in ([.18,-.22,.31,.17,-.19,.25],[-.27,.34,-.20,-.33,.28,-.41],[.45,.12,-.35,.42,-.28,.31]):
+            qstate=qhome.clone()
+            qstate[:,ctl.arm_ids]+=torch.tensor(offset,device=a.device)
+            qstate=qstate.clamp(min=lim[...,0],max=lim[...,1])
+            pp,qq,jj=measure_at(qstate)
+            predp,predq,predj=joint_ik.fk(qstate[:,ctl.arm_ids],torch.arange(n,device=a.device))
+            pe=(predp-(pp-o)).norm(dim=1)
+            ae=orientation_error(predq,qq).norm(dim=1)
+            je=(predj-jj).norm(dim=(1,2))/jj.norm(dim=(1,2)).clamp_min(1e-6)
+            checks.append(dict(offset=offset,position_error_m=pe.cpu().tolist(),rotation_error_rad=ae.cpu().tolist(),jacobian_relative_error=je.cpu().tolist()))
+        ok=all(max(x["position_error_m"])<.003 and max(x["rotation_error_rad"])<.02 and max(x["jacobian_relative_error"])<.10 for x in checks)
+        write(a.out/"joint_ik_model_check.json",dict(passed=ok,checks=checks))
+        if not ok:raise RuntimeError("Offline kinematics disagrees with PhysX; inspect joint_ik_model_check.json")
     ctl.reset()
     from ral_isaac_state_bank import collect
-    return collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,world_rows,DT,sha(a.manifest),sha(a.contract))
+    return collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,world_rows,DT,sha(a.manifest),sha(a.contract),joint_ik=joint_ik)
 
 try:
     rc=main()
