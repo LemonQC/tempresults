@@ -366,7 +366,9 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
                 f=((k+1)/duration.clamp_min(1)).clamp(0.,1.)[:,None];f=f*f*(3-2*f)
                 ref=current+f*qdelta
                 err=ref-cur
-                integral=(integral+.025*err).clamp(-.15,.15)
+                # With the GOMP-inspired passive dynamics profile, use plain
+                # joint PD: avoid integral windup against physical constraints.
+                if a.robot_dynamics=="original":integral=(integral+.025*err).clamp(-.15,.15)
                 prop=(ref+integral).clamp(min=lim[...,0],max=lim[...,1])
                 targets=torch.where(bad[:,None],cur,prop)
                 robot.set_joint_position_target(targets,joint_ids=ctl.arm_ids)
@@ -381,7 +383,7 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
         pp,qq,_=ctl.tcp_pose();pe=(pp-gp).norm(dim=1);ae=orientation_error(gq,qq).norm(dim=1)
         result=solved&~bad&(streak>=4)&(pe<.012)&(ae<.10)&(clearance(pp,qq)>=-.003)
         return result,dict(phase=name,controller="joint",steps=steps,success=cpu(result),
-            wall_seconds=time.monotonic()-start,gravity_compensation=a.joint_gravity_comp,tracking_samples=tracking_samples,
+            wall_seconds=time.monotonic()-start,gravity_compensation=a.joint_gravity_comp,robot_dynamics=a.robot_dynamics,tracking_samples=tracking_samples,
             final_joint_error_rad=cpu(goal-robot.data.joint_pos[:,ctl.arm_ids]),final_joint_velocity_radps=cpu(robot.data.joint_vel[:,ctl.arm_ids]),
             effort_note="Implicit-actuator computed/applied effort estimates, not measured motor torques",ik_solved=cpu(solved),ik_iterations=iterations,
             ik_position_error_m=cpu(ik_pe),ik_rotation_error_rad=cpu(ik_ae),goal_joint_pos=cpu(goal),
@@ -430,16 +432,16 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
                 settle_angular_radps=a.settle_angular_radps,settle_position_m=a.settle_position_m,settle_angle_deg=a.settle_angle_deg,
                 online=a.online,online_perturb=a.online_perturb if a.online else None,horizon=a.horizon if a.online else None,substeps=a.substeps if a.online else None,min_positive=a.min_positive if a.online else None,hard_separation_deg=a.hard_separation_deg if a.online else None,easy_screen_count=a.easy_screen_count if a.online else None,easy_recheck_every=a.easy_recheck_every if a.online else None,drop_protocol="uniform_so3" if a.drop_mode=="so3" else "six_support_directions_plus_so3_v2",visual_points=a.visual_points if a.online else None,policy_lr=a.policy_lr if a.online else None,
                 grasp_controller=a.grasp_controller,grasp_control_stride=a.grasp_control_stride,collection_reset=a.collection_reset,
-                grasp_controller_revision={"fast":"fast_live_endpoint_v3","legacy":"legacy_v1","direct":"direct_endpoint_pilot_v1","joint":("joint_kinematic_gravity_pilot_v2" if a.joint_gravity_comp else "joint_kinematic_pilot_v1")}[a.grasp_controller],
+                grasp_controller_revision={"fast":"fast_live_endpoint_v3","legacy":"legacy_v1","direct":"direct_endpoint_pilot_v1","joint":("joint_gomp_dynamics_pilot_v3" if a.robot_dynamics=="gomp" else "joint_kinematic_gravity_pilot_v2" if a.joint_gravity_comp else "joint_kinematic_pilot_v1")}[a.grasp_controller],
                 seed_first=a.seed_first,seed_search_rounds=a.seed_search_rounds if a.seed_first else None,
                 first_positive=a.first_positive,from_positive_sha256=sha(a.from_positive) if a.from_positive else None,
-                archive_mode=a.archive_mode,keep_rgbd=a.keep_rgbd,checkpoint=str(a.graspnet_checkpoint.resolve()),
+                robot_dynamics=a.robot_dynamics,archive_mode=a.archive_mode,keep_rgbd=a.keep_rgbd,checkpoint=str(a.graspnet_checkpoint.resolve()),
                 label_definition="positive=physical lift+bilateral hold; hard=bounded eligible candidates tried with physical failure only; unknown separate",
                 coordinate="local environment XYZ, WXYZ quaternion",formal_ready=False)
     cf=a.out/"collection_config.json"
     if cf.exists():
         if not a.resume:raise RuntimeError("Existing dataset; use --resume or a fresh --out")
-        old=read(cf);old.setdefault("grasp_controller","legacy");old.setdefault("grasp_control_stride",2);old.setdefault("collection_reset",False);old.setdefault("grasp_controller_revision","fast_latched_endpoint_v2" if old["grasp_controller"]=="fast" else "legacy_v1");old.setdefault("seed_first",False);old.setdefault("seed_search_rounds",None);old.setdefault("first_positive",False);old.setdefault("from_positive_sha256",None);old.setdefault("archive_mode","key")
+        old=read(cf);old.setdefault("grasp_controller","legacy");old.setdefault("grasp_control_stride",2);old.setdefault("collection_reset",False);old.setdefault("grasp_controller_revision","fast_latched_endpoint_v2" if old["grasp_controller"]=="fast" else "legacy_v1");old.setdefault("seed_first",False);old.setdefault("seed_search_rounds",None);old.setdefault("first_positive",False);old.setdefault("from_positive_sha256",None);old.setdefault("archive_mode","key");old.setdefault("robot_dynamics","original")
         if old!=config:raise RuntimeError("Cannot resume with changed collection configuration")
     else:write(cf,config)
     # Per-round atomic commits; incomplete rounds are never counted.
