@@ -134,7 +134,8 @@ class Online:
             self.gen=old_gen
             return [],None
         folder.mkdir(parents=True,exist_ok=True)
-        if learning and api.case.enabled and len(list(api.case.root.glob("*_ppo/video_metadata.json")))<a.case_ppo_rounds:
+        pattern="*_random_interaction/video_metadata.json" if a.interaction_collect_only else "*_ppo/video_metadata.json"
+        if (learning or a.interaction_collect_only) and api.case.enabled and len(list(api.case.root.glob(pattern)))<a.case_ppo_rounds:
             api.case.start(folder.name,torch.where(requested)[0].cpu().tolist())
         init=api.world_pose()
         for i,b in enumerate(selected):
