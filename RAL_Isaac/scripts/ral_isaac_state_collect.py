@@ -69,7 +69,7 @@ p.add_argument("--case-envs",type=int,default=0,help="Number of audit-video worl
 p.add_argument("--case-rounds",type=int,default=2,help="Record early discovery/perturbation rounds per group")
 p.add_argument("--case-ppo-rounds",type=int,default=2,help="Record first admitted PPO attempts per group")
 p.add_argument("--case-fps",type=int,default=15)
-p.add_argument("--video-style",choices=["original","blue"],default="original",help="Optional blue presentation palette for recorded-state replays only")
+p.add_argument("--video-style",choices=["original","blue","gray"],default="original",help="Optional presentation palette for recorded-state replays only")
 p.add_argument("--grasp-controller",choices=["legacy","fast"],default="legacy",help="Fast sparse closed-loop trajectory controller; validate against legacy")
 p.add_argument("--grasp-control-stride",type=int,default=2,help="Physics ticks per IK update in fast grasp controller")
 AppLauncher.add_app_launcher_args(p)
@@ -103,8 +103,8 @@ try:
     if min(a.rounds,a.top_k,a.min_hard_attempts,a.index_every,a.infer_batch_size)<1 or a.reverse_per_positive<0 or a.min_hard_attempts>a.top_k: raise ValueError("Invalid collection budget")
     if min(a.case_envs,a.case_rounds,a.case_ppo_rounds)<0 or not 1<=a.case_fps<=80:raise ValueError("Invalid case recording budget")
     if not a.enable_cameras: raise ValueError("Supply --enable_cameras")
-    if a.video_style=="blue" and (a.case_envs<1 or not (a.replay_spec or a.positive_replay or a.regression_file)):
-        raise ValueError("Blue presentation style is restricted to recorded-state video replays")
+    if a.video_style!="original" and (a.case_envs<1 or not (a.replay_spec or a.positive_replay or a.regression_file)):
+        raise ValueError("Presentation styles are restricted to recorded-state video replays")
     if a.online and (min(a.horizon,a.substeps,a.min_positive,a.visual_points,a.easy_screen_count,a.easy_recheck_every)<1 or not 0<a.hard_separation_deg<=90 or a.policy_lr<=0):raise ValueError("Invalid online settings")
     if not 1<=a.grasp_control_stride<=4:raise ValueError("Invalid grasp control stride")
     if a.from_positive and (a.online or a.seed_first or a.first_positive or a.regression_file or a.replay_spec or a.positive_replay or a.resume or not a.from_positive.is_file()):raise ValueError("From-positive requires a fresh offline run and verified reference")
@@ -195,20 +195,41 @@ def main():
     stage=stage_utils.get_current_stage()
     n=a.num_envs; w=math.ceil(math.sqrt(n))
     origins=torch.tensor([[(i%w)*2.5,(i//w)*2.5,0.] for i in range(n)],device=a.device)
-    blue=a.video_style=="blue"
+    blue=a.video_style=="blue";gray=a.video_style=="gray"
+    table_color=(.32,.53,.74) if blue else (.42,.44,.46) if gray else None
     table=su.CuboidCfg(size=tuple(2*x for x in c["table"]["half_size"]),collision_props=su.CollisionPropertiesCfg(),
-        visual_material=su.PreviewSurfaceCfg(diffuse_color=(.32,.53,.74),roughness=.85) if blue else None)
+        visual_material=su.PreviewSurfaceCfg(diffuse_color=table_color,roughness=.9) if table_color is not None else None)
     if blue:
         # Below the original table: visual geometry only, never a support surface.
         backdrop=su.CuboidCfg(size=(2.4,2.4,.02),collision_props=None,
             visual_material=su.PreviewSurfaceCfg(diffuse_color=(.43,.63,.82),roughness=.95))
         write(a.out/"video_style.json",dict(style="blue",table_diffuse=[.32,.53,.74],backdrop_diffuse=[.43,.63,.82],
             backdrop_collision=False,robot_and_object_materials="original",camera_and_lighting="unchanged"))
+    if gray:
+        # A matte tiled floor underneath the workcell, spanning the external
+        # camera view. Render-only geometry: no rigid body or collider.
+        grout_color=(.065,.070,.078);tile_color=(.12,.13,.145)
+        pitch=.5;gap=.004;count=8
+        grout=su.CuboidCfg(size=(count*pitch,count*pitch,.02),collision_props=None,
+            visual_material=su.PreviewSurfaceCfg(diffuse_color=grout_color,roughness=1.))
+        tile=su.CuboidCfg(size=(pitch-gap,pitch-gap,.012),collision_props=None,
+            visual_material=su.PreviewSurfaceCfg(diffuse_color=tile_color,roughness=.96))
+        write(a.out/"video_style.json",dict(style="gray",table_diffuse=list(table_color),tile_diffuse=list(tile_color),grout_diffuse=list(grout_color),
+            tile_pitch_m=pitch,tile_gap_m=gap,floor_extent_m=count*pitch,backdrop_collision=False,
+            robot_and_object_materials="original",camera_and_lighting="unchanged"))
     for i,o in enumerate(origins.cpu().tolist()):
         env=f"/World/envs/env_{i:06d}"
         prim_utils.create_prim(env,"Xform",translation=o)
         table.func(env+"/Table",table,translation=tuple(c["table"]["position"]))
         if blue:backdrop.func(env+"/VisualBackdrop",backdrop,translation=(.5,0.,-.15))
+        if gray:
+            floor=env+"/VisualFloor"
+            prim_utils.create_prim(floor,"Xform")
+            grout.func(floor+"/Grout",grout,translation=(.25,0.,-.18))
+            for ix in range(count):
+                for iy in range(count):
+                    x=.25+(ix-(count-1)/2)*pitch;y=(iy-(count-1)/2)*pitch
+                    tile.func(floor+f"/Tile_{ix:02d}_{iy:02d}",tile,translation=(x,y,-.164))
     if source.suffix.lower()==".urdf":
         spawn=su.UrdfFileCfg(asset_path=str(source),fix_base=True,merge_fixed_joints=False,
             force_usd_conversion=True,collision_from_visuals=False,
