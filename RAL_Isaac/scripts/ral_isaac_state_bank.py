@@ -471,10 +471,10 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
         if not bool((~valid|torch.tensor(settle_report["accepted"],device=device,dtype=torch.bool)).all()):raise RuntimeError("Unsettled state reached grasp evaluator")
         case.mark("stable: capture wrist and external RGB-D")
         snap=snapshot();refs,obs=observe(folder,valid,snap)
-        case.mark("GraspNet wrist-only inference")
-        progress("graspnet_inference",wrist_eligible=len(refs))
+        case.mark("recorded candidate replay" if regression_candidate is not None else "GraspNet wrist-only inference")
+        progress("recorded_candidate_replay" if regression_candidate is not None else "graspnet_inference",wrist_eligible=len(refs))
         infer_start=time.monotonic()
-        prediction=(dict(provider=dict(mode="recorded_m3_candidate_regression_only"),results=[]) if regression_candidate is not None
+        prediction=(dict(provider=dict(mode="recorded_candidate_replay_only"),results=[]) if regression_candidate is not None
                     else predict(folder,seed) if refs else dict(provider=None,results=[]))
         progress("graspnet_complete",inference_seconds=round(time.monotonic()-infer_start,2))
         # Only temporary inference inputs created by this call are removed.
@@ -487,7 +487,8 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
             options.append(options_for(i,pred.get(e,{}),refs[e],homeq[i]) if e in refs else [])
         if regression_candidate is not None:
             if n!=1:raise RuntimeError("Regression must use exactly one world")
-            options=[[regression_candidate]] if bool(valid[0]) else [[]]
+            recorded=regression_candidate if isinstance(regression_candidate,list) else [regression_candidate]
+            options=[recorded] if bool(valid[0]) else [[]]
         write(folder/"eligible_candidates.json",dict(options={str(e):v for e,v in zip(envs,options)},top_k=a.top_k,regression_only=regression_candidate is not None))
         for k in range(max((len(x) for x in options),default=0)):
             want=torch.tensor([bool(valid[i]) and wins[i] is None and k<len(options[i]) for i in range(n)],device=device)
@@ -871,13 +872,34 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
             parent,child=spec["parent"],spec["child"]
             if any(b["object_id"]!=rows[0]["object_id"] or b["asset_sha256"]!=rows[0]["source_sha256"] for b in (parent,child)):
                 raise ValueError("Replay object identity mismatch")
+            exact_child=spec.get("child_replay")=="recorded_candidates"
+            if exact_child:
+                if spec.get("controller_revision")!=config["grasp_controller_revision"] or spec.get("grasp_control_stride")!=a.grasp_control_stride:
+                    raise ValueError("Pair replay requires original controller revision and stride")
+                keys=("grasp_controller","width","height","top_k","grasp_budget","min_hard_attempts","jaw_effort","min_down","candidate_policy","settle_window_s","settle_timeout_s","settle_linear_mps","settle_angular_radps","settle_position_m","settle_angle_deg")
+                mismatch=[k for k in keys if config.get(k)!=spec["config"].get(k)]
+                if mismatch:raise ValueError("Pair replay settings mismatch: "+", ".join(mismatch))
+                saved=spec["child_replay_candidates"]
+                if child["label"]!="HARD_BOUNDED" or len(saved)!=child["eligible_count"] or len(saved)!=len(child["trials"]) or not saved:
+                    raise ValueError("Incomplete original hard-state candidate evidence")
+                for c,trial in zip(saved,child["trials"]):
+                    if any(c[k]!=trial["candidate"][k] for k in ("tcp","rotation","approach","rank","width_m")):
+                        raise ValueError("Recorded candidate identity mismatch")
             replayed=[]
-            for name,record,initial in (("A_positive",parent,parent["pose_local"]),("D_changed",child,spec["release_pose_local"])):
+            child_initial=child["pose_local"] if exact_child else spec["release_pose_local"]
+            for name,record,initial in (("A_positive",parent,parent["pose_local"]),("D_changed",child,child_initial)):
                 folder=a.out/"batches"/name;folder.mkdir(parents=True,exist_ok=True)
                 case.start(name,[0])
-                case.mark("replay stable positive" if name=="A_positive" else "random orientation release")
+                if name=="D_changed" and exact_child:
+                    # Show the original A pose first, then explicitly reset to
+                    # the recorded D pose. This is NOT a physical flip action.
+                    before=t(parent["pose_local"]).reshape(1,7);before[:,:3]+=o
+                    reset(before,t(parent["joint_pos"]).reshape(1,-1),settle=0)
+                    case.mark("A reference before pose reset (not manipulation)")
+                    for _ in range(int(round(1.5/dt))):physics()
+                case.mark("replay stable positive" if name=="A_positive" else "recorded D stable pose reset" if exact_child else "random orientation release")
                 pose=t(initial).reshape(1,7);pose[:,:3]+=o
-                reset(pose,t(record["joint_pos"]).reshape(1,-1),settle=80)
+                reset(pose,t(record["joint_pos"]).reshape(1,-1),settle=0 if exact_child else 80)
                 ready,settle=wait_settled(allmask)
                 now=local_pose();expected=t(record["pose_local"]).reshape(1,7)
                 dp=(now[:,:3]-expected[:,:3]).norm(dim=1)
@@ -889,15 +911,28 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
                 candidate=None
                 if name=="A_positive" and spec.get("parent_replay")=="recorded_candidate":
                     candidate=dict(record["successful_grasp"]);candidate["tcp"]=(np.array(candidate["tcp_local"])+o[0].cpu().numpy()).tolist()
+                if name=="D_changed" and exact_child:
+                    candidate=[]
+                    for original in saved:
+                        c=dict(original);c["tcp"]=(np.array(c["tcp_local"])+o[0].cpu().numpy()).tolist();candidate.append(c)
+                if bool(matched[0]):
+                    case.mark("verified stable pose: begin physical grasp")
+                else:
+                    case.mark("REPLAY_MISMATCH: no physical grasp")
+                    for _ in range(int(round(1./dt))):physics()
                 states,_=evaluate(folder,matched,"pair_replay",[record["state_id"]],int(record.get("graspnet_seed",spec["seed"])),settle,regression_candidate=candidate)
+                case.mark("result: "+(states[0]["label"] if states else "REPLAY_MISMATCH"))
+                for _ in range(int(round(1./dt))):physics()
                 case.close(states)
                 replayed.append(dict(phase=name,original_label=record["label"],replayed_label=states[0]["label"] if states else "REPLAY_MISMATCH",
-                    state_id=record["state_id"],matched_pose=bool(matched[0]),trials=states[0]["trials"] if states else []))
+                    state_id=record["state_id"],matched_pose=bool(matched[0]),position_error_m=float(dp[0]),rotation_error_rad=float(dr[0]),
+                    candidate_source="recorded" if candidate is not None else "fresh_graspnet",trials=states[0]["trials"] if states else []))
             ok=all(b["matched_pose"] and b["original_label"]==b["replayed_label"] for b in replayed)
             write(a.out/"pair_result.json",dict(protocol="ral_collection_pair_replay_v1",status="PAIR_REPRODUCED" if ok else "PAIR_NOT_REPRODUCED",
-                object_id=parent["object_id"],phases=replayed,training=False))
+                object_id=parent["object_id"],phases=replayed,training=False,physical_transition=False,
+                child_pose_source="recorded_stable_pose" if exact_child else "random_release",graspnet_rerun_for_child=not exact_child))
             print("RAL_PAIR_REPLAY",json.dumps(dict(reproduced=ok,labels=[b["replayed_label"] for b in replayed])),flush=True)
-            return 0
+            return 0 if ok else 2
         for r in range(a.rounds):
             commit=done_dir/f"round_{r:07d}.json"
             if commit.exists():continue
