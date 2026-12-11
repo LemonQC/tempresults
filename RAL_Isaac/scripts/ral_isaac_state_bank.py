@@ -396,12 +396,18 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
         for j,(goal,pp,qq) in enumerate(goals):
             if not bool(live.any()):break
             cur=robot.data.joint_pos[:,ctl.arm_ids].clone();delta=goal-cur
+            seg_start,_,_=ctl.tcp_pose();seg_start=seg_start.clone()
+            seg_vector=pp-seg_start;seg_sq=seg_vector.square().sum(1).clamp_min(1e-10)
+            peak_path_error=torch.zeros(n,device=device)
             dur=(delta.abs().amax(1)*1.5/(.7*dt)).ceil().long().clamp(8,180)
             dur=torch.where(live,dur,torch.zeros_like(dur))
             streak=torch.zeros(n,dtype=torch.long,device=device)
             for k in range(int(dur.max())+80):
                 now,rot,_=ctl.tcp_pose();z=clearance(now,rot);min_z=torch.minimum(min_z,z)
-                live&=torch.isfinite(now).all(1)&torch.isfinite(rot).all(1)&(z>=-.001)
+                along=((now-seg_start)*seg_vector).sum(1)/seg_sq
+                nearest=seg_start+along.clamp(0.,1.)[:,None]*seg_vector
+                path_error=(now-nearest).norm(dim=1);peak_path_error=torch.maximum(peak_path_error,path_error)
+                live&=torch.isfinite(now).all(1)&torch.isfinite(rot).all(1)&(z>=-.001)&(path_error<.012)
                 f=((k+1)/dur.clamp_min(1)).clamp(0.,1.)[:,None];f=f*f*(3-2*f)
                 ref=cur+f*delta
                 targets=torch.where(live[:,None],ref,robot.data.joint_pos[:,ctl.arm_ids])
@@ -413,9 +419,10 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
                 if trace is not None and k%4==0:
                     peak_contact=torch.maximum(peak_contact,forces(live).amax(1))
                     trace.append(dict(phase=name,step=steps,tcp_local=cpu(now-o),tcp_quat=cpu(rot),object_pose_local=cpu(local_pose()),valid=cpu(live)))
-                if k%16==0:samples.append(dict(segment=j+1,step=steps,position_error_m=cpu(pe),rotation_error_rad=cpu(ae),reference=cpu(ref),actual=cpu(robot.data.joint_pos[:,ctl.arm_ids])))
+                if k%16==0:samples.append(dict(segment=j+1,step=steps,position_error_m=cpu(pe),rotation_error_rad=cpu(ae),path_error_m=cpu(peak_path_error),reference=cpu(ref),actual=cpu(robot.data.joint_pos[:,ctl.arm_ids])))
                 if bool((~live|(streak>=3)).all()):break
             live&=streak>=3
+            samples.append(dict(segment=j+1,step=steps,segment_complete=True,success=cpu(live),peak_path_error_m=cpu(peak_path_error)))
         pp,qq,_=ctl.tcp_pose();pe=(pp-gp).norm(dim=1);ae=orientation_error(gq,qq).norm(dim=1)
         result=live&(pe<.006)&(ae<.05)&(clearance(pp,qq)>=-.001)
         return result,dict(phase=name,controller="cartesian_joint",steps=steps,success=cpu(result),plan_success=cpu(planned),
@@ -754,6 +761,9 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
                 rec=dict(candidate=options[i][k],status=status,physical_success=bool(success[i]),reset_position_error_m=float(dp[i]),
                     reset_rotation_error_rad=float(dr[i]),approach_displacement_m=float(moved[i]),close_forces_n=cpu(close_f[i]),
                     lift_m=float(final[i,2]-before[i,2]),hold_steps=int(run[i]))
+                if a.cartesian_plan:
+                    rec["phase_plan_results"]={d["phase"]:bool(d.get("plan_success",[False]*n)[i]) for d in stages}
+                    rec["phase_execution_results"]={d["phase"]:bool(d["success"][i]) for d in stages}
                 trials[i].append(rec)
                 if status!="RESET_MISMATCH":stats["candidate_attempts"]+=1
                 if bool(success[i]):wins[i]=rec
