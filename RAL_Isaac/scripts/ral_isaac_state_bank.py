@@ -499,6 +499,8 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
     env=os.environ.copy()
     for k in ("PYTHONPATH","PYTHONHOME","LD_LIBRARY_PATH","LD_PRELOAD"):env.pop(k,None)
     env["PATH"]=str(a.graspnet_python.resolve().parent)+":"+env.get("PATH","")
+    worker_lib=a.graspnet_python.absolute().parent.parent/"lib"
+    if worker_lib.is_dir():env["LD_LIBRARY_PATH"]=str(worker_lib)
     worker=Path(__file__).with_name("ral_isaac_graspnet_daemon.py").resolve()
     cmd=[str(a.graspnet_python.absolute()),str(worker),"--graspnet-root",str(a.graspnet_root.resolve()),
          "--graspnet-checkpoint",str(a.graspnet_checkpoint.resolve()),"--graspnet-device",a.device,"--graspnet-collision-thresh",str(a.graspnet_collision_thresh),"--grasp-budget",str(a.grasp_budget),"--infer-batch-size",str(a.infer_batch_size)]
