@@ -381,21 +381,21 @@ def main():
     if a.robot_dynamics=="gomp":
         # The imported USD can have additional joint friction; explicitly clear
         # it on the six arm DOFs only and audit the effective tensor values.
-        friction=robot.root_physx_view.get_dof_friction_coefficients().clone()
-        before=friction[:,ctl.arm_ids].clone()
-        friction[:,ctl.arm_ids]=0.
-        robot.root_physx_view.set_dof_friction_coefficients(friction,torch.arange(n,device="cpu",dtype=torch.int32))
+        before=robot.root_physx_view.get_dof_friction_coefficients()[:,ctl.arm_ids].clone()
+        robot.write_joint_friction_to_sim(0.,joint_ids=ctl.arm_ids)
         after=robot.root_physx_view.get_dof_friction_coefficients()[:,ctl.arm_ids]
         gravity_audit=[]
         for prim in stage.Traverse():
             path=str(prim.GetPath())
-            if "/Robot/" in path or "/Object/" in path or path.endswith("/Object"):
+            if "/Robot/" in path or path.endswith("/Robot") or "/Object/" in path or path.endswith("/Object"):
                 if prim.HasAPI(UsdPhysics.RigidBodyAPI):
                     api=PhysxSchema.PhysxRigidBodyAPI(prim)
                     gravity_audit.append(dict(path=path,disable_gravity=api.GetDisableGravityAttr().Get()))
         write(a.out/"robot_dynamics_audit.json",dict(profile="gomp",kp=kp,kd=kd,friction_before=before.cpu().tolist(),friction_after=after.cpu().tolist(),gravity=gravity_audit,effort_limits_unchanged=True,object_dynamics_unchanged=True))
         if not bool((after.abs()<1e-6).all()):raise RuntimeError("Arm friction override failed")
-        if not gravity_audit or any(x["disable_gravity"] is not True for x in gravity_audit if "/Robot/" in x["path"]) or any(x["disable_gravity"] is True for x in gravity_audit if "/Object" in x["path"]):raise RuntimeError("Robot-only gravity profile audit failed")
+        arm_gravity=[x for x in gravity_audit if "/Robot" in x["path"]]
+        object_gravity=[x for x in gravity_audit if "/Object" in x["path"]]
+        if not arm_gravity or not object_gravity or any(x["disable_gravity"] is not True for x in arm_gravity) or any(x["disable_gravity"] is True for x in object_gravity):raise RuntimeError("Robot-only gravity profile audit failed")
     # Match robot and object view ordering independently by world position.
     def mapping(pos):
         d=torch.cdist(pos[:,:2],origins[:,:2])
