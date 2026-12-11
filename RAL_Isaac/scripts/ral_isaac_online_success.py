@@ -13,7 +13,7 @@ from isaaclab.utils.math import matrix_from_quat
 from ral_isaac_sr5_control import orientation_error
 import json
 
-PROTOCOL="external_rgbd_terminal_grasp_success_v2"
+PROTOCOL="external_rgbd_terminal_grasp_success_v3"
 
 class Policy(nn.Module):
     def __init__(self):
@@ -40,6 +40,7 @@ class Online:
         self.updates=0;self.samples=0;self.visual=SimpleNamespace(samples=0);self.screen={}
         self.ckdir=a.out/"online_checkpoints";self.ckdir.mkdir(exist_ok=True)
         self.gen=torch.Generator(device=self.device).manual_seed(a.seed+218)
+        torch.manual_seed(a.seed+219)
     def t(self,x):return torch.as_tensor(x,dtype=torch.float32,device=self.device)
     def mask(self,x):return torch.as_tensor(x,dtype=torch.bool,device=self.device)
     def save(self,r):
@@ -160,8 +161,8 @@ class Online:
             settled,report=api.wait_settled(pending);unknown|=pending&~settled
             children,_=api.evaluate(folder,settled,"ppo_terminal",[b["state_id"] if b else None for b in selected],a.seed+r*1000,report)
         found={b["env"]:b for b in children}
-        success=self.mask([e in found and found[e]["physical_success"] for e in self.ri])&ready
-        known=self.mask([e in found and found[e]["label"] in ("POSITIVE","HARD_BOUNDED","NO_ELIGIBLE_CANDIDATE") for e in self.ri])
+        success=self.mask([e in found and found[e].get("episode_physical_success",found[e]["physical_success"]) for e in self.ri])&ready
+        known=self.mask([e in found and found[e].get("episode_known",found[e]["label"] in ("POSITIVE","HARD_BOUNDED","NO_ELIGIBLE_CANDIDATE")) for e in self.ri])
         unknown|=pending&~known
         eligible=ready&(known|lost)&~unknown
         if buf:
@@ -194,10 +195,10 @@ class Online:
                 self.updates+=1;self.samples+=int(len(ix));self.visual.samples+=int(len(ix))
             count=int(len(ix))
         else:losses=[];count=0
-        direct=self.mask([bool(b and b["physical_success"]) for b in selected])
-        direct_known=self.mask([bool(b and b["label"] in ("POSITIVE","HARD_BOUNDED","NO_ELIGIBLE_CANDIDATE")) for b in selected])
+        direct=self.mask([bool(b and b.get("episode_physical_success",b["physical_success"])) for b in selected])
+        direct_known=self.mask([bool(b and b.get("episode_known",b["label"] in ("POSITIVE","HARD_BOUNDED","NO_ELIGIBLE_CANDIDATE"))) for b in selected])
         paired=ready&direct_known&eligible
-        rec=dict(protocol=PROTOCOL,round=r,updates=self.updates,ppo_samples=count,cumulative_ppo_samples=self.samples,visual_samples_this_update=count,archived_visual_samples_this_update=0,requested_rollouts=int(requested.sum()),valid_rollouts=int(ready.sum()),initial_reset_fail=int((requested&~ready).sum()),physical_success=int(success.sum()),direct_baseline_success=int((direct&ready).sum()),eligible_rollouts=int(eligible.sum()),terminal_unknown=int((ready&~eligible).sum()),paired_known=int(paired.sum()),paired_direct_success=int((paired&direct).sum()),paired_ppo_success=int((paired&success).sum()),direct_choice=int((ready&pending&(interaction_count==0)).sum()),interaction_attempts=int(interaction_count.sum()),object_lost=int(lost.sum()),loss=float(np.mean(losses)) if losses else None,formal_ready=False)
+        rec=dict(protocol=PROTOCOL,round=r,updates=self.updates,ppo_samples=count,cumulative_ppo_samples=self.samples,visual_samples_this_update=count,archived_visual_samples_this_update=0,requested_rollouts=int(requested.sum()),valid_rollouts=int(ready.sum()),initial_reset_fail=int((requested&~ready).sum()),physical_success=int(success.sum()),direct_baseline_success=int((direct&ready).sum()),eligible_rollouts=int(eligible.sum()),terminal_unknown=int((ready&~eligible).sum()),paired_known=int(paired.sum()),paired_direct_success=int((paired&direct).sum()),paired_ppo_success=int((paired&success).sum()),rescued=int((paired&~direct&success).sum()),regressed=int((paired&direct&~success).sum()),interaction_success=int((success&(interaction_count>0)).sum()),direct_choice=int((ready&pending&(interaction_count==0)).sum()),interaction_attempts=int(interaction_count.sum()),object_lost=int(lost.sum()),loss=float(np.mean(losses)) if losses else None,formal_ready=False)
         api.write(folder/"ppo_update.json",rec)
         api.write(folder/"episode_outcomes.json",dict(env_ids=self.ri,initial_state_ids=[b["state_id"] if b else None for b in selected],requested=requested.cpu().tolist(),ready=ready.cpu().tolist(),direct_baseline_success=direct.cpu().tolist(),direct_baseline_known=direct_known.cpu().tolist(),ppo_success=success.cpu().tolist(),eligible=eligible.cpu().tolist(),unknown=unknown.cpu().tolist(),interaction_count=interaction_count.cpu().tolist(),lost=lost.cpu().tolist()))
         print("RAL_SUCCESS_PPO_UPDATE",rec,flush=True)
