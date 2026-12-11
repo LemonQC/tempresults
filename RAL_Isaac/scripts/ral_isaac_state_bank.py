@@ -658,7 +658,9 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
             if not bool(valid[i]):continue
             prefix=f"/World/envs/env_{e:06d}/Object"
             pts=[];colors=[];scene=[];ref=None;viewdata={}
-            for name in ("wrist","external"):
+            # Grasp inference only needs wrist; preserve both in explicit archives.
+            names=("wrist",) if a.success_ppo and a.archive_mode=="key" else ("wrist","external")
+            for name in names:
                 cam=cameras[e,name];cam.update(dt,force_recompute=True);d=cam.data
                 rgb=d.output["rgb"][0].cpu().numpy()[:,:,:3]
                 depth=d.output["distance_to_image_plane"][0].cpu().numpy().squeeze()
@@ -702,6 +704,7 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
     def options_for(i,entry,ref,homeq,audit=None):
         pos,Rcam=ref;options=[]
         reject=dict(invalid_transform=0,approach_direction=0,finger_clearance=0,tcp_height=0)
+        corrected=0
         def fail(reason):reject[reason]+=1
         for rank,g in enumerate(entry.get("candidates",[])):
             g=np.asarray(g);G=Rcam@g[4:13].reshape(3,3);d=G[:,0]
@@ -710,13 +713,23 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
                 fail("invalid_transform");continue
             z=float((finger.cpu().numpy()@R.T+p)[:,2].min())
             if d[2]>-a.min_down:fail("approach_direction");continue
+            # Experimental bounded shallower grasp, along the original axis.
+            # Keep the original 4 mm minimum and full trajectory checks.
+            retreat=0.
+            if a.success_ppo and z<.004 and d[2]<-.25:
+                retreat=(.0045-z)/(-float(d[2]))
+                if 0.<retreat<=.008:
+                    p=p-retreat*d
+                    z=float((finger.cpu().numpy()@R.T+p)[:,2].min())
+                    corrected+=1
+                else:retreat=0.
             if z<.004:fail("finger_clearance");continue
             if p[2]>.28:fail("tcp_height");continue
             Ralt=R@np.diag([-1.,-1.,1.]);now=matrix_from_quat(homeq).cpu().numpy()
             if np.trace(now.T@Ralt)>np.trace(now.T@R):R=Ralt
-            options.append(dict(rank=rank+1,score=float(g[0]),width_m=float(g[1]),tcp=p.tolist(),rotation=R.tolist(),approach=d.tolist(),finger_clearance_m=z))
+            options.append(dict(rank=rank+1,score=float(g[0]),width_m=float(g[1]),tcp=p.tolist(),rotation=R.tolist(),approach=d.tolist(),finger_clearance_m=z,approach_retraction_m=retreat))
         options.sort(key=lambda b:(-b["approach"][2] if a.candidate_policy=="vertical" else b["score"],b["score"]),reverse=True)
-        if audit is not None:audit.update(input_count=len(entry.get("candidates",[])),rejected_first_reason=reject,eligible_before_top_k=len(options),returned_count=min(len(options),a.top_k))
+        if audit is not None:audit.update(input_count=len(entry.get("candidates",[])),rejected_first_reason=reject,eligible_before_top_k=len(options),clearance_corrected=corrected,returned_count=min(len(options),a.grasp_preflight if a.success_ppo else a.top_k))
         return options[:a.grasp_preflight if a.success_ppo else a.top_k]
     def evaluate_once(folder,valid,kind,parent_ids,seed,settle_report,regression_candidate=None,manual_candidates=None):
         folder.mkdir(parents=True,exist_ok=True)
@@ -724,7 +737,7 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
         progress("observe",stable_worlds=int(valid.sum()))
         write(folder/"settling.json",settle_report)
         if not bool((~valid|torch.tensor(settle_report["accepted"],device=device,dtype=torch.bool)).all()):raise RuntimeError("Unsettled state reached grasp evaluator")
-        case.mark("stable: capture wrist and external RGB-D")
+        case.mark("stable: capture wrist RGB-D" if a.success_ppo and a.archive_mode=="key" else "stable: capture wrist and external RGB-D")
         snap=snapshot();refs,obs=observe(folder,valid,snap)
         case.mark("recorded candidate replay" if regression_candidate is not None else "GraspNet wrist-only inference")
         progress("recorded_candidate_replay" if regression_candidate is not None else "graspnet_inference",wrist_eligible=len(refs))
@@ -770,7 +783,7 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
                         b=dict(b,rotation=cpu(matrix_from_quat(q[i])),preflight_selected=True,preflight_symmetry_flipped=bool(flipped[i]))
                         chosen[i]=[b]
             for i,e in enumerate(envs):
-                pose_filter_audit[str(e)].update(preflight_checks=checks[i],preflight_selected=len(chosen[i]),preflight_pool=len(pool[i]))
+                pose_filter_audit[str(e)].update(preflight_checks=checks[i],preflight_selected=len(chosen[i]),preflight_pool=len(pool[i]),returned_count=len(chosen[i]))
             options=chosen
         write(folder/"eligible_candidates.json",dict(options={str(e):v for e,v in zip(envs,options)},top_k=a.top_k,regression_only=regression_candidate is not None,pose_filter_audit=pose_filter_audit))
         for k in range(max((len(x) for x in options),default=0)):
@@ -848,7 +861,8 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
         states=[]
         for i,e in enumerate(envs):
             if not bool(valid[i]):continue
-            sid=f"{rows[i]['object_id']}:{a.out.parent.name}:{a.out.name}:{a.seed}:{folder.name}:env_{e:06d}"
+            batch_id=folder.parent.name+"/"+folder.name if folder.name.startswith("live_retry_") else folder.name
+            sid=f"{rows[i]['object_id']}:{a.out.parent.name}:{a.out.name}:{a.seed}:{batch_id}:env_{e:06d}"
             physical_fail={"APPROACH_DISPLACED","NO_BILATERAL_CONTACT","LIFT_OR_HOLD_FAILED"}
             if wins[i] is not None:label="POSITIVE"
             elif len(trials[i])>=a.min_hard_attempts and len(trials[i])==len(options[i]) and all(b["status"] in physical_fail for b in trials[i]):label="HARD_BOUNDED"
@@ -919,6 +933,7 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
                 base=by[r["env"]];base["episode_physical_success"]=bool(r["physical_success"])
                 base["episode_known"]=r["label"] in ("POSITIVE","HARD_BOUNDED","NO_ELIGIBLE_CANDIDATE")
                 base["episode_grasp_attempts"].append(dict(state_id=r["state_id"],label=r["label"],physical_success=r["physical_success"],pose_local=r["pose_local"],trials=r["trials"]))
+        print("RAL_LIVE_GRASP_EPISODES",folder.name,"success",sum(r["episode_physical_success"] for r in first),"known",sum(r["episode_known"] for r in first),"total",len(first),flush=True)
         write(folder/"episode_grasp_results.json",dict(attempt_budget=a.live_grasp_attempts,records=[dict(env=r["env"],object_id=r["object_id"],episode_physical_success=r["episode_physical_success"],episode_known=r["episode_known"],attempts=r["episode_grasp_attempts"]) for r in first]))
         return first,snap
     def perturb(parent_snap,parents,folder,rng,capture_before=False,fixed_actions=None):
