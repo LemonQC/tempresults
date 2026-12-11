@@ -36,6 +36,8 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
     finger=t([[x,y,z] for x in (-.052,.052) for y in (-.012,.012) for z in (-.0385,.0165)])
     home_p=o+t([.56,0.,.30])
     stats=dict(physics_steps=0,candidate_attempts=0)
+    upgrade=False;previous_candidates={}
+    reliability_rounds=[]
     progress_context=dict(round=None,batch=None)
     def progress(stage,**kw):
         data=dict(**progress_context,stage=stage,physics_world_steps=stats["physics_steps"],candidate_attempts=stats["candidate_attempts"],wall_time=time.time(),**kw)
@@ -547,7 +549,8 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
     if a.tensor_executor:
         config["grasp_controller_revision"]="tensor_free_transit_cartesian_v1"
         config["proposal_repeats"]=a.proposal_repeats
-    if a.success_ppo:config.update(online_objective="external_rgbd_terminal_grasp_success_v3",live_grasp_attempts=a.live_grasp_attempts,grasp_preflight=a.grasp_preflight)
+    if a.success_ppo:config.update(online_objective="external_rgbd_terminal_grasp_success_v3" if a.online else None,live_grasp_attempts=a.live_grasp_attempts,grasp_preflight=a.grasp_preflight)
+    if a.grasp_reliability:config.update(grasp_reliability_protocol="matched_v3_vs_wrist_geometry_v4",training=False)
     if a.foundation_test:config["foundation_fixture"]="cuboid_45x40x60mm_density600"
     if a.experience_bank is not None:
         config["experience_source"]=str(a.experience_bank.resolve())
@@ -745,6 +748,14 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
         prediction=(dict(provider=dict(mode="manual_fixture_geometry_only" if manual_candidates is not None else "recorded_candidate_replay_only"),results=[]) if regression_candidate is not None or manual_candidates is not None
                     else predict_ensemble(folder,seed) if refs else dict(provider=None,results=[]))
         progress("graspnet_complete",inference_seconds=round(time.monotonic()-infer_start,2))
+        geometry={}
+        if upgrade:
+            from ral_grasp_geometry import topdown_candidates
+            for i,e in enumerate(envs):
+                if e not in refs:continue
+                with np.load(folder/"clouds"/f"env_{e:06d}.npz") as z:
+                    geometry[e]=topdown_candidates(z["target_camera"],z["scene_camera"],z["camera_position_world"],z["camera_to_world_R"],float(o[i,2]))
+            write(folder/"geometry_proposals.json",dict(options={str(e):v for e,v in geometry.items()},source="wrist_only_visible_points"))
         # Only temporary inference inputs created by this call are removed.
         if a.archive_mode=="key":
             for f in (folder/"clouds").glob("env_*.npz"):f.unlink()
@@ -753,7 +764,13 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
         options=[];trials=[[] for _ in range(n)];wins=[None]*n;pose_filter_audit={}
         for i,e in enumerate(envs):
             audit={};pose_filter_audit[str(e)]=audit
-            options.append(options_for(i,pred.get(e,{}),refs[e],homeq[i],audit) if e in refs else [])
+            learned=options_for(i,pred.get(e,{}),refs[e],homeq[i],audit) if e in refs else []
+            if upgrade:
+                from ral_grasp_geometry import diverse_pool
+                for b in learned:b["proposal_source"]="graspnet"
+                options.append(diverse_pool(learned,geometry.get(e,[]),a.grasp_preflight,previous_candidates.get(e,[])))
+                audit.update(geometry_count=len(geometry.get(e,[])),mixed_pool=len(options[-1]))
+            else:options.append(learned)
         if manual_candidates is not None:
             options=[manual_candidates[i] if bool(valid[i]) else [] for i in range(n)]
         if regression_candidate is not None:
@@ -823,22 +840,32 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
             live&=moved<=.025
             close_ok=torch.zeros_like(live);lift_ok=torch.zeros_like(live);run=torch.zeros(n,dtype=torch.long,device=device)
             close_f=torch.zeros((n,2),device=device)
+            close_gap=torch.zeros(n,device=device);close_shift=torch.zeros(n,device=device)
+            peak_lift=torch.zeros(n,device=device);hold_force=torch.zeros((n,2),device=device)
+            max_slip=torch.zeros(n,device=device)
             if bool(live.any()):
                 case.mark(f"candidate {k+1}: close fingers")
                 for j in range(160):
                     jaw(.04*max(0.,1.-(j+1)/80.),live);physics()
-                close_f=forces(live);live&=(close_f>.1).all(1);close_ok=live.clone()
+                close_f=forces(live)
+                close_gap=robot.data.joint_pos[:,ctl.jaw_ids].sum(1).clone()
+                close_shift=(world_pose()[:,:3]-before[:,:3]).norm(dim=1)
+                live&=(close_f>.1).all(1);close_ok=live.clone()
+                # No additional force threshold or relaxed success gate in V4.
                 if bool(live.any()):
                     lift=gp.clone();lift[:,2]+=.10
                     live,d=grasp_phase("lift",lift,gq,live,90);stages.append(d);lift_ok=live.clone()
                     case.mark(f"candidate {k+1}: physical hold")
                     rel0=None
+                    peak_lift=torch.maximum(peak_lift,world_pose()[:,2]-before[:,2])
                     for j in range(80):
                         physics();p,q,_=ctl.tcp_pose();x=world_pose()
                         from ral_isaac_sr5_control import quat_inv
                         rel=quat_apply(quat_inv(q),x[:,:3]-p)
                         if rel0 is None:rel0=rel.clone()
-                        good=live&(x[:,2]-before[:,2]>=.06)&((rel-rel0).norm(dim=1)<.012)&(forces(live)>.1).all(1)
+                        hold_force=forces(live);slip=(rel-rel0).norm(dim=1)
+                        peak_lift=torch.maximum(peak_lift,x[:,2]-before[:,2]);max_slip=torch.maximum(max_slip,slip)
+                        good=live&(x[:,2]-before[:,2]>=.06)&(slip<.012)&(hold_force>.1).all(1)
                         run=torch.where(good,run+1,torch.zeros_like(run))
             final=world_pose();success=live&(run>=40)
             for i in torch.where(want)[0].cpu().tolist():
@@ -848,11 +875,14 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
                     "PHYSICAL_GRASP_SUCCESS" if bool(success[i]) else "LIFT_OR_HOLD_FAILED")
                 rec=dict(candidate=options[i][k],status=status,physical_success=bool(success[i]),reset_position_error_m=float(dp[i]),
                     reset_rotation_error_rad=float(dr[i]),approach_displacement_m=float(moved[i]),close_forces_n=cpu(close_f[i]),
-                    lift_m=float(final[i,2]-before[i,2]),hold_steps=int(run[i]))
+                    lift_m=float(final[i,2]-before[i,2]),hold_steps=int(run[i]),
+                    jaw_gap_after_close_m=float(close_gap[i]),object_shift_during_close_m=float(close_shift[i]),
+                    peak_lift_after_motion_m=float(peak_lift[i]),last_hold_forces_n=cpu(hold_force[i]),max_hold_relative_slip_m=float(max_slip[i]))
                 if a.cartesian_plan:
                     rec["phase_plan_results"]={d["phase"]:bool(d.get("plan_success",[False]*n)[i]) for d in stages}
                     rec["phase_execution_results"]={d["phase"]:bool(d["success"][i]) for d in stages}
                 trials[i].append(rec)
+                if upgrade:previous_candidates.setdefault(envs[i],[]).append(rec["candidate"])
                 if status!="RESET_MISMATCH":stats["candidate_attempts"]+=1
                 if bool(success[i]):wins[i]=rec
             write(folder/f"trial_{k:02d}.json",dict(stages=stages,replay_settling=replay_settle,trials={str(e):trials[i][-1] for i,e in enumerate(envs) if bool(want[i])}))
@@ -899,6 +929,7 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
         print("RAL_BANK_BATCH",folder.name,"positive",sum(b["label"]=="POSITIVE" for b in states),"hard",sum(b["label"]=="HARD_BOUNDED" for b in states),"states",len(states),flush=True)
         return states,snap
     def evaluate(folder,valid,kind,parent_ids,seed,settle_report,regression_candidate=None,manual_candidates=None):
+        previous_candidates.clear()
         first,snap=evaluate_once(folder,valid,kind,parent_ids,seed,settle_report,regression_candidate,manual_candidates)
         if not a.success_ppo:return first,snap
         # Keep initial pose labels untouched. Episode-level success may occur
@@ -1681,6 +1712,46 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
             valid,settle_report=drop(rng,r,requested)
             print("RAL_DISCOVERY_MASK",dict(round=r,requested=int(requested.sum()),settled=int(valid.sum()),easy_skipped=n-int(requested.sum())),flush=True)
             base=a.out/"batches"/f"r{r:07d}_random";base.mkdir(parents=True,exist_ok=True)
+            if a.grasp_reliability:
+                # Independent A/B episodes from a shared measured stable pose.
+                # Counterbalance order. Never reset between attempts within either episode.
+                original=snapshot();case.close(reason="matched_audit_initialization")
+                variants={};restores={}
+                for method in (("v3","v4") if r%2==0 else ("v4","v3")):
+                    upgrade=method=="v4"
+                    folder=a.out/"batches"/f"r{r:07d}_{method}"
+                    progress_context["batch"]=folder.name
+                    matched,dp,dr,report=restore(original,valid)
+                    restores[method]=dict(accepted=cpu(matched),position_error_m=cpu(dp),rotation_error_rad=cpu(dr))
+                    if case.enabled and r<a.case_rounds:
+                        case.start(folder.name,torch.where(matched)[0].cpu().tolist())
+                    result,_=evaluate(folder,matched,"random_drop" if method=="v3" else "grasp_upgrade",[None]*n,a.seed+r*1000,report)
+                    case.close(result);variants[method]=result
+                upgrade=False
+                b3={x["env"]:x for x in variants["v3"]};b4={x["env"]:x for x in variants["v4"]}
+                pairs=[]
+                for i,e in enumerate(envs):
+                    if not bool(valid[i]):continue
+                    left,right=b3.get(e),b4.get(e)
+                    pairs.append(dict(env=e,object_id=rows[i]["object_id"],matched=left is not None and right is not None,
+                        v3_known=bool(left and left["episode_known"]),v4_known=bool(right and right["episode_known"]),
+                        v3_success=bool(left and left["episode_physical_success"]),v4_success=bool(right and right["episode_physical_success"]),
+                        v3_attempts=left["episode_grasp_attempts"] if left else [],v4_attempts=right["episode_grasp_attempts"] if right else []))
+                row=dict(round=r,requested=int(requested.sum()),stable=int(valid.sum()),restores=restores,pairs=pairs,wall_seconds=time.time()-start)
+                reliability_rounds.append(row)
+                write(a.out/f"reliability_round_{r:07d}.json",row)
+                allpairs=[p for rr in reliability_rounds for p in rr["pairs"]]
+                both=[p for p in allpairs if p["matched"]];known=[p for p in both if p["v3_known"] and p["v4_known"]]
+                by_object={}
+                for pp in both:
+                    v=by_object.setdefault(pp["object_id"],dict(matched=0,v3_success=0,v4_success=0,both_known=0))
+                    v["matched"]+=1;v["v3_success"]+=int(pp["v3_success"]);v["v4_success"]+=int(pp["v4_success"]);v["both_known"]+=int(pp["v3_known"] and pp["v4_known"])
+                def totals(ps):return dict(total=len(ps),v3_success=sum(p["v3_success"] for p in ps),v4_success=sum(p["v4_success"] for p in ps),rescued=sum(p["v4_success"] and not p["v3_success"] for p in ps),regressed=sum(p["v3_success"] and not p["v4_success"] for p in ps))
+                audit=dict(protocol="matched_v3_vs_wrist_geometry_v4",training=False,rounds_completed=len(reliability_rounds),requested=sum(rr["requested"] for rr in reliability_rounds),stable=len(allpairs),matched=totals(both),both_known=totals(known),by_object=by_object,physics_world_steps=stats["physics_steps"],candidate_attempts=stats["candidate_attempts"],wall_seconds=sum(rr["wall_seconds"] for rr in reliability_rounds),formal_ready=False)
+                write(a.out/"grasp_reliability_summary.json",audit)
+                print("RAL_GRASP_RELIABILITY",json.dumps(audit),flush=True)
+                write(commit,dict(round=r,states=variants["v3"]+variants["v4"],transitions=[],online_update=None,random_requested=int(requested.sum()),stable_random=int(valid.sum()),wall_seconds=time.time()-start))
+                continue
             random_states,snap=evaluate(base,valid,"random_drop",[None]*n,a.seed+r*1000,settle_report)
             recorded=[i for i in case.writers]
             case.close(random_states)
