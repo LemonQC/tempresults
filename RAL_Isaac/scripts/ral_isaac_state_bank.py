@@ -74,6 +74,10 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
         peak_v=torch.zeros(n,device=device);peak_w=peak_v.clone()
         peak_dp=peak_v.clone();peak_dr=peak_v.clone()
         elapsed=0
+        gate_names=("object_workspace_or_bounds","object_linear_velocity","object_angular_velocity","tcp_home_position","tcp_home_orientation","arm_velocity","jaw_opening","window_position_drift","window_rotation_drift")
+        violations=torch.zeros((n,len(gate_names)),dtype=torch.long,device=device)
+        max_streak=torch.zeros_like(streak)
+        last_metrics={}
         for k in range(budget if bool(requested.any()) else 0):
             physics();elapsed=k+1
             p=world_pose();vel=obj.data.root_vel_w[order]
@@ -81,17 +85,25 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
             tcp,tcp_q,_=ctl.tcp_pose()
             arm_vel=robot.data.joint_vel[:,ctl.arm_ids].abs().amax(1)
             jaw_pos=robot.data.joint_pos[:,ctl.jaw_ids]
-            home_ok=((tcp-home_p).norm(dim=1)<.025)&(orientation_error(down,tcp_q).norm(dim=1)<.15)&(arm_vel<.05)&((jaw_pos-.04).abs().amax(1)<.006)
+            home_pe=(tcp-home_p).norm(dim=1);home_ae=orientation_error(down,tcp_q).norm(dim=1)
+            jaw_err=(jaw_pos-.04).abs().amax(1)
+            home_ok=(home_pe<.025)&(home_ae<.15)&(arm_vel<.05)&(jaw_err<.006)
             fresh=streak==0
             anchor=torch.where(fresh[:,None],p,anchor)
             dp=(p[:,:3]-anchor[:,:3]).norm(dim=1)
             dr=orientation_error(p[:,3:7],anchor[:,3:7]).norm(dim=1)
-            good=requested&stable()&home_ok&(dp<=a.settle_position_m)&(dr<=math.radians(a.settle_angle_deg))
+            stable_ok=stable()
+            good=requested&stable_ok&home_ok&(dp<=a.settle_position_m)&(dr<=math.radians(a.settle_angle_deg))
+            workspace_bad=~stable_ok&(v<=a.settle_linear_mps)&(w<=a.settle_angular_radps)
+            failures=torch.stack((workspace_bad,~(v<=a.settle_linear_mps),~(w<=a.settle_angular_radps),~(home_pe<.025),~(home_ae<.15),~(arm_vel<.05),~(jaw_err<.006),~(dp<=a.settle_position_m),~(dr<=math.radians(a.settle_angle_deg))),dim=1)
+            violations+=(failures&requested[:,None]).long()
+            last_metrics=dict(object_linear_mps=v,object_angular_radps=w,tcp_home_position_error_m=home_pe,tcp_home_rotation_error_rad=home_ae,arm_velocity_radps=arm_vel,jaw_open_error_m=jaw_err,window_position_drift_m=dp,window_rotation_drift_rad=dr)
             def peak(prev,x):
                 return torch.where(good,torch.where(fresh,x,torch.maximum(prev,x)),torch.zeros_like(prev))
             peak_v=peak(peak_v,v);peak_w=peak(peak_w,w)
             peak_dp=peak(peak_dp,dp);peak_dr=peak(peak_dr,dr)
             streak=torch.where(good,streak+1,torch.zeros_like(streak))
+            max_streak=torch.maximum(max_streak,streak)
             # Device-to-host synchronization only occasionally; the gate itself
             # is evaluated on EVERY physical step for EVERY world.
             if (k+1)%8==0 and bool(((streak>=required)|~requested).all()):break
@@ -100,7 +112,9 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
             elapsed_sim_seconds=elapsed*dt,required_steps=required,continuous_steps=cpu(streak),
             peak_linear_mps=cpu(peak_v),peak_angular_radps=cpu(peak_w),
             peak_position_drift_m=cpu(peak_dp),peak_rotation_drift_rad=cpu(peak_dr),
-            window_s=a.settle_window_s,timeout_s=a.settle_timeout_s,env_ids=envs)
+            window_s=a.settle_window_s,timeout_s=a.settle_timeout_s,env_ids=envs,
+            maximum_continuous_steps=cpu(max_streak),gate_violation_steps={name:cpu(violations[:,i]) for i,name in enumerate(gate_names)},
+            final_gate_metrics={k:cpu(v) for k,v in last_metrics.items()},gate_note="Overlapping violation counts; original acceptance criteria unchanged.")
         return accepted,report
     def jaw(x,mask=None):
         if mask is None:cmd=torch.full((n,2),x,device=device)
