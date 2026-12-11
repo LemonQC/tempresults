@@ -16,6 +16,7 @@ p.add_argument("--hard-audit-repeats",type=int,default=0,help="Revalidate every 
 p.add_argument("--foundation-test",action="store_true",help="Physical motion and grasp tests with a simple dimensioned cuboid instead of YCB asset")
 p.add_argument("--cartesian-plan",action="store_true",help="Preplan Cartesian waypoints and joint continuity before physical execution")
 p.add_argument("--tensor-executor",action="store_true",help="Shared batched executor with free-space transit and linear approach/lift")
+p.add_argument("--proposal-repeats",type=int,default=1,help="Independent GraspNet sampling passes over the same observation, merge before top-k")
 p.add_argument("--batch-foundation",action="store_true",help="Camera-free physical grasp stress test, up to 512 simultaneous worlds")
 p.add_argument("--robot-usd",type=Path)
 p.add_argument("--num-envs",type=int,default=16)
@@ -137,6 +138,7 @@ try:
     if (a.cartesian_plan or a.tensor_executor) and a.grasp_controller!="joint":raise ValueError("Cartesian plan requires joint controller")
     if a.tensor_executor and not a.cartesian_plan:raise ValueError("Tensor executor requires --cartesian-plan")
     if a.tensor_executor and not a.foundation_test:raise ValueError("First validate the shared executor on the engineering fixture")
+    if not 1<=a.proposal_repeats<=4 or (a.proposal_repeats>1 and (not a.tensor_executor or a.batch_foundation)):raise ValueError("Proposal ensemble only for camera-based tensor fixture tests; 1..4 passes")
     if a.experience_bank is not None and (not joint_collection_pilot or not (a.experience_bank/"campaign_config.json").is_file() or a.observe_only):
         raise ValueError("Experience collection requires the GOMP joint labeled offline profile and an existing campaign")
     if a.grasp_controller=="joint" and not (a.replay_spec or a.candidate_replay or joint_collection_pilot):
