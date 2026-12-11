@@ -36,10 +36,12 @@ p.add_argument("--device",default="cuda:0")
 p.add_argument("--robot-urdf",default="../RAL_MuJoCo/RobotSR5/source/assembled_portable.urdf")
 p.add_argument("--graspnet-python",default=str(Path.home()/"miniconda3/envs/ral/bin/python"))
 p.add_argument("--points-only",action="store_true")
-p.add_argument("--grasp-controller",choices=["legacy","fast"],default="legacy")
+p.add_argument("--grasp-controller",choices=["legacy","fast","joint"],default="legacy")
 p.add_argument("--candidate-policy",choices=["vertical","score"],default="score")
-p.add_argument("--drop-mode",choices=["identity","so3"],default="identity")
+p.add_argument("--drop-mode",choices=["identity","so3","support"],default="identity")
 p.add_argument("--archive-mode",choices=["key","full","labeled"],default="key")
+p.add_argument("--robot-dynamics",choices=["original","gomp"],default="original")
+p.add_argument("--graspnet-collision-thresh",type=float,default=.01)
 p.add_argument("--retry-fatal",action="store_true")
 a=p.parse_args()
 if min(a.group_size,a.replicas,a.rounds,a.top_k,a.min_hard_attempts,a.infer_batch_size)<1 or a.group_size*a.replicas>32:raise ValueError("Invalid batch budget")
@@ -57,7 +59,7 @@ config=dict(protocol="ral_state_campaign_v1",manifest_sha256=sha(a.manifest),con
             skipped=a.skip_asset,groups=groups,replicas=a.replicas,seed=a.seed,top_k=a.top_k,min_hard_attempts=a.min_hard_attempts,
             reverse_per_positive=a.reverse_per_positive,infer_batch_size=a.infer_batch_size,min_down=a.min_down,jaw_effort=a.jaw_effort,
             width=a.width,height=a.height,keep_rgbd=not a.points_only,robot_urdf=str(Path(a.robot_urdf).resolve()),
-            grasp_input="wrist_only_rgbd",candidate_policy=a.candidate_policy,grasp_controller=a.grasp_controller,drop_mode=a.drop_mode,archive_mode=a.archive_mode,settle_window_s=a.settle_window_s,settle_timeout_s=a.settle_timeout_s,
+            grasp_input="wrist_only_rgbd",candidate_policy=a.candidate_policy,grasp_controller=a.grasp_controller,drop_mode=a.drop_mode,archive_mode=a.archive_mode,robot_dynamics=a.robot_dynamics,graspnet_collision_thresh=a.graspnet_collision_thresh,settle_window_s=a.settle_window_s,settle_timeout_s=a.settle_timeout_s,
             settle_linear_mps=a.settle_linear_mps,settle_angular_radps=a.settle_angular_radps,settle_position_m=a.settle_position_m,settle_angle_deg=a.settle_angle_deg)
 cf=a.out/"campaign_config.json"
 if cf.exists() and read(cf)!=config:raise RuntimeError("Campaign settings changed; use a new output directory")
@@ -121,7 +123,7 @@ for i,group in enumerate(groups):
          "--min-hard-attempts",str(a.min_hard_attempts),"--reverse-per-positive",str(a.reverse_per_positive),
          "--infer-batch-size",str(a.infer_batch_size),"--min-down",str(a.min_down),"--jaw-effort",str(a.jaw_effort),
          "--width",str(a.width),"--height",str(a.height),"--seed",str(a.seed+i*1000003),"--graspnet-python",a.graspnet_python,
-         "--reference-camera","wrist","--candidate-policy",a.candidate_policy,"--grasp-controller",a.grasp_controller,"--drop-mode",a.drop_mode,"--archive-mode",a.archive_mode,"--settle-window-s",str(a.settle_window_s),"--settle-timeout-s",str(a.settle_timeout_s),
+         "--reference-camera","wrist","--candidate-policy",a.candidate_policy,"--grasp-controller",a.grasp_controller,"--robot-dynamics",a.robot_dynamics,"--graspnet-collision-thresh",str(a.graspnet_collision_thresh),"--drop-mode",a.drop_mode,"--archive-mode",a.archive_mode,"--settle-window-s",str(a.settle_window_s),"--settle-timeout-s",str(a.settle_timeout_s),
          "--settle-linear-mps",str(a.settle_linear_mps),"--settle-angular-radps",str(a.settle_angular_radps),"--settle-position-m",str(a.settle_position_m),"--settle-angle-deg",str(a.settle_angle_deg),
          "--headless","--enable_cameras","--device",a.device,"--out",str(d),"--exit-on-complete"]
     if (d/"collection_config.json").exists():cmd.append("--resume")
