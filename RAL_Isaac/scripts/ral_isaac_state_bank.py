@@ -464,6 +464,9 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
         config["experience_source"]=str(a.experience_bank.resolve())
         config["experience_source_hashes"]={k:sha(a.experience_bank/k) for k in ("campaign_config.json","positive_bank.json","hard_state_bank.json")}
         config["experience_protocol"]="alternating_reset_and_physical_v1"
+        if a.experience_audit is not None:
+            config["experience_audit_sha256"]=sha(a.experience_audit)
+            config["experience_protocol"]="paired_direct_vs_recorded_sweep_v1"
     cf=a.out/"collection_config.json"
     if cf.exists():
         if not a.resume:raise RuntimeError("Existing dataset; use --resume or a fresh --out")
@@ -720,7 +723,7 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
         case.mark("grasp evaluation complete")
         print("RAL_BANK_BATCH",folder.name,"positive",sum(b["label"]=="POSITIVE" for b in states),"hard",sum(b["label"]=="HARD_BOUNDED" for b in states),"states",len(states),flush=True)
         return states,snap
-    def perturb(parent_snap,parents,folder,rng,capture_before=False):
+    def perturb(parent_snap,parents,folder,rng,capture_before=False,fixed_actions=None):
         requested=torch.tensor([p is not None for p in parents],device=device)
         valid,replay_p,replay_r,replay_settle=restore(parent_snap,requested)
         mask=requested&valid
@@ -737,6 +740,11 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
         # never claimed to be a flip from the command name.
         tang=torch.stack((-d[:,1],d[:,0],torch.zeros_like(radius)),1)
         end+=tang*t(rng.uniform(-.03,.03,n))[:,None]
+        if fixed_actions is not None:
+            commands=t(fixed_actions).reshape(n,2,3)
+            near=commands[:,0]+o;end=commands[:,1]+o
+            d=end-near;d=d/d.norm(dim=1,keepdim=True).clamp_min(1e-8)
+            high=near.clone();high[:,2]=torch.maximum(hi[:,2]+.12,torch.full_like(radius,.25))
         trace=[];stages=[]
         def move(name,p,q,live,waypoints):
             if capture_before and a.grasp_controller=="joint":return joint_grasp_phase(name,p,q,live,trace)
@@ -806,6 +814,61 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
             for b in read(source/fn)["records"]:add(b)
         for f in sorted(done_dir.glob("round_*.json")):
             for b in read(f)["states"]:add(b)
+        if a.experience_audit is not None:
+            from collections import Counter
+            if len({row["object_id"] for row in rows})!=1:raise ValueError("Audit requires one distinct object")
+            oid=rows[0]["object_id"]
+            lookup={b["state_id"]:b for b in bank["HARD_BOUNDED"].get(oid,[])}
+            refs=[tr for tr in read(a.experience_audit)["records"] if tr.get("kind")=="physical_interaction" and tr.get("accepted") and tr.get("child_label")=="POSITIVE" and tr.get("parent_state_id") in lookup and tr.get("object_id")==oid]
+            if not refs:raise ValueError("No compatible recorded successful sweep")
+            for tr in refs:
+                if tr.get("action_definition")!="closed_jaw_sweep_local_start_xyz_end_xyz" or np.asarray(tr["action"]).shape!=(6,) or not np.isfinite(tr["action"]).all():raise ValueError("Invalid recorded action")
+            def audit_report():
+                pairs=[x for f in sorted(done_dir.glob("round_*.json")) for x in read(f)["pairs"]]
+                cross=Counter((p["direct_label"],p["after_label"]) for p in pairs)
+                write(a.out/"paired_audit_summary.json",dict(status="COMPLETE" if len(list(done_dir.glob("round_*.json")))>=a.rounds else "RUNNING",formal_ready=False,
+                    planned_pairs=a.rounds*n,completed_pairs=len(pairs),distinct_source_parents=len({p["parent_state_id"] for p in pairs}),
+                    direct_positive=sum(p["direct_label"]=="POSITIVE" for p in pairs),after_positive=sum(p["after_label"]=="POSITIVE" for p in pairs),
+                    matched_verified_recovery=sum(p["direct_label"]=="HARD_BOUNDED" and p["after_label"]=="POSITIVE" for p in pairs),
+                    pipeline_failure_to_success=sum(p["direct_label"]=="NO_ELIGIBLE_CANDIDATE" and p["after_label"]=="POSITIVE" for p in pairs),
+                    cross_counts={str(k[0])+" -> "+str(k[1]):v for k,v in cross.items()},pairs=pairs,
+                    note="Development matched reset branches, same inference seed per env; not independent end-to-end continuous-policy evaluation"))
+                print("RAL_PAIRED_AUDIT",json.dumps(dict(completed_pairs=len(pairs),counts={str(k):v for k,v in cross.items()})),flush=True)
+            for r in range(a.rounds):
+                commit=done_dir/f"round_{r:07d}.json"
+                if commit.exists():continue
+                start=time.time();rng=np.random.default_rng(a.seed+10007*r)
+                selected=[refs[(r*n+i)%len(refs)] for i in range(n)]
+                records=[lookup[tr["parent_state_id"]] for tr in selected]
+                parents=[b["state_id"] for b in records]
+                snap=snapshot()
+                for i,b in enumerate(records):
+                    p=t(b["pose_local"]);p[:3]+=o[i]
+                    snap["pose"][i]=p;snap["joints"][i]=t(b["joint_pos"])
+                seed=a.seed+10007*r
+                root=a.out/"batches"/f"audit_{r:07d}";root.mkdir(parents=True,exist_ok=True)
+                progress_context.update(round=r,batch=root.name)
+                direct=root/"direct";direct.mkdir(exist_ok=True)
+                if case.enabled and r<a.case_rounds:case.start("audit_direct_"+str(r),envs)
+                valid,dp,dr,settle=restore(snap,allmask)
+                dstate,_=evaluate(direct,valid,"audit_direct",parents,seed,settle)
+                case.close(dstate)
+                physical=root/"interaction";physical.mkdir(exist_ok=True)
+                if case.enabled and r<a.case_rounds:case.start("audit_interaction_"+str(r),envs)
+                ok,shift,rot,settle=perturb(snap,parents,physical,rng,capture_before=True,fixed_actions=[tr["action"] for tr in selected])
+                pstate,_=evaluate(physical,ok,"audit_interaction",parents,seed,settle)
+                case.close(pstate)
+                by_d={b["env"]:b for b in dstate};by_p={b["env"]:b for b in pstate}
+                pairs=[]
+                for i,b in enumerate(records):
+                    before=by_d.get(envs[i]);after=by_p.get(envs[i])
+                    pairs.append(dict(round=r,env=envs[i],parent_state_id=b["state_id"],recorded_child_state_id=selected[i]["child_state_id"],
+                        graspnet_seed=seed,direct_label=before["label"] if before else "RESET_MISMATCH",after_label=after["label"] if after else "INTERACTION_NOT_ACCEPTED",
+                        direct_state_id=before["state_id"] if before else None,after_state_id=after["state_id"] if after else None,
+                        action=selected[i]["action"],shift_m=float(shift[i]),rotation_rad=float(rot[i]),interaction_accepted=bool(ok[i])))
+                write(commit,dict(round=r,states=dstate+pstate,transitions=[],pairs=pairs,random_requested=0,stable_random=0,wall_seconds=time.time()-start))
+                audit_report()
+            audit_report();return 0
         def report():
             from collections import Counter
             out=aggregate()
