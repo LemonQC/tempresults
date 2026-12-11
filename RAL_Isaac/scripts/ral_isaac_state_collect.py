@@ -58,6 +58,7 @@ p.add_argument("--online",action="store_true",help="Interleave discovery and PPO
 p.add_argument("--live-grasp-attempts",type=int,default=1,help="Fresh visual grasp attempts without object reset in success PPO")
 p.add_argument("--grasp-preflight",type=int,default=6,help="Maximum scored candidates checked for endpoint IK before one live grasp")
 p.add_argument("--grasp-local-v5",action="store_true",help="Use V5 wrist geometry in the matched audit or success PPO")
+p.add_argument("--interaction-collect-only",action="store_true",help="Random physical interaction data only; no PPO optimization")
 p.add_argument("--random-baseline-every",type=int,default=0,help="Independent random-interaction control on matched starts; no policy update")
 p.add_argument("--grasp-reliability",action="store_true",help="Paired V3 versus upgraded wrist geometry grasp audit, no PPO")
 p.add_argument("--success-ppo",action="store_true",help="External RGB-D PPO with optional grasp and terminal physical success; fresh development protocol")
@@ -134,6 +135,7 @@ try:
     if a.candidate_replay and (a.num_envs!=1 or not a.candidate_replay.is_file() or a.online or a.resume or a.replay_spec or a.regression_file or a.positive_replay or a.from_positive or a.first_positive or a.seed_first):
         raise ValueError("Candidate replay requires one world and an independent recorded reference")
     if a.grasp_local_v5 and not (a.grasp_reliability or (a.online and a.success_ppo)):raise ValueError("V5 requires matched audit or success PPO")
+    if a.interaction_collect_only and not (a.online and a.success_ppo and a.grasp_local_v5 and a.visual_archive=="all" and not a.resume and a.online_init is None):raise ValueError("Collection requires fresh online success V5 with all visual archives, no checkpoint")
     if a.random_baseline_every<0 or (a.random_baseline_every and not (a.online and a.success_ppo)):raise ValueError("Random control requires success PPO")
     if a.grasp_reliability and (not a.success_ppo or a.online or a.resume or a.online_init is not None):raise ValueError("Grasp reliability requires fresh --success-ppo without --online")
     success_pilot=(a.success_ppo and (a.online or a.grasp_reliability) and a.tensor_executor and a.cartesian_plan and a.grasp_controller=="joint" and a.robot_dynamics=="gomp" and a.num_envs<=32 and 1<=a.horizon<=4 and a.reverse_per_positive==0 and a.top_k==1 and a.min_hard_attempts==1 and a.drop_mode in ("so3","support") and not any((a.experience_bank,a.foundation_test,a.tensor_ycb_test,a.batch_foundation,a.replay_spec,a.candidate_replay,a.regression_file,a.positive_replay,a.from_positive,a.first_positive,a.seed_first,a.collection_reset,a.observe_only)))
