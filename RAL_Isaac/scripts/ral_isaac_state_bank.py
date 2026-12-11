@@ -547,7 +547,7 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
     if a.tensor_executor:
         config["grasp_controller_revision"]="tensor_free_transit_cartesian_v1"
         config["proposal_repeats"]=a.proposal_repeats
-    if a.success_ppo:config["online_objective"]="external_rgbd_terminal_grasp_success_v2"
+    if a.success_ppo:config.update(online_objective="external_rgbd_terminal_grasp_success_v3",live_grasp_attempts=a.live_grasp_attempts,grasp_preflight=a.grasp_preflight)
     if a.foundation_test:config["foundation_fixture"]="cuboid_45x40x60mm_density600"
     if a.experience_bank is not None:
         config["experience_source"]=str(a.experience_bank.resolve())
@@ -717,8 +717,8 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
             options.append(dict(rank=rank+1,score=float(g[0]),width_m=float(g[1]),tcp=p.tolist(),rotation=R.tolist(),approach=d.tolist(),finger_clearance_m=z))
         options.sort(key=lambda b:(-b["approach"][2] if a.candidate_policy=="vertical" else b["score"],b["score"]),reverse=True)
         if audit is not None:audit.update(input_count=len(entry.get("candidates",[])),rejected_first_reason=reject,eligible_before_top_k=len(options),returned_count=min(len(options),a.top_k))
-        return options[:a.top_k]
-    def evaluate(folder,valid,kind,parent_ids,seed,settle_report,regression_candidate=None,manual_candidates=None):
+        return options[:a.grasp_preflight if a.success_ppo else a.top_k]
+    def evaluate_once(folder,valid,kind,parent_ids,seed,settle_report,regression_candidate=None,manual_candidates=None):
         folder.mkdir(parents=True,exist_ok=True)
         progress_context["batch"]=folder.name
         progress("observe",stable_worlds=int(valid.sum()))
@@ -747,13 +747,38 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
             if n!=1:raise RuntimeError("Regression must use exactly one world")
             recorded=regression_candidate if isinstance(regression_candidate,list) else [regression_candidate]
             options=[recorded] if bool(valid[0]) else [[]]
+        if a.success_ppo:
+            # Search candidate ranks without moving the robot or resetting the object.
+            # The selected candidate is still subject to full physical path checks.
+            from ral_isaac_tensor_executor import TensorExecutor
+            exe=TensorExecutor(robot,ctl,joint_ik,o,physics,dt)
+            chosen=[[] for _ in range(n)]
+            pool=options
+            checks=[[] for _ in range(n)]
+            for rank in range(max((len(v) for v in pool),default=0)):
+                active=torch.tensor([bool(valid[i]) and not chosen[i] and rank<len(pool[i]) for i in range(n)],device=device)
+                if not bool(active.any()):break
+                gp,gq,_=ctl.tcp_pose();gp=gp.clone();gq=gq.clone()
+                direction=torch.zeros_like(gp);direction[:,2]=-1.
+                indices=torch.where(active)[0].cpu().tolist()
+                for i in indices:
+                    b=pool[i][rank];gp[i]=t(b["tcp"]);gq[i]=quat_from_matrix(t(b["rotation"]));direction[i]=t(b["approach"])
+                q,ok,flipped=exe.choose_grasp_orientation(gp,gq,direction,active)
+                for i in indices:
+                    b=pool[i][rank];checks[i].append(dict(rank=b["rank"],score=b["score"],accepted=bool(ok[i])))
+                    if bool(ok[i]):
+                        b=dict(b,rotation=cpu(matrix_from_quat(q[i])),preflight_selected=True,preflight_symmetry_flipped=bool(flipped[i]))
+                        chosen[i]=[b]
+            for i,e in enumerate(envs):
+                pose_filter_audit[str(e)].update(preflight_checks=checks[i],preflight_selected=len(chosen[i]),preflight_pool=len(pool[i]))
+            options=chosen
         write(folder/"eligible_candidates.json",dict(options={str(e):v for e,v in zip(envs,options)},top_k=a.top_k,regression_only=regression_candidate is not None,pose_filter_audit=pose_filter_audit))
         for k in range(max((len(x) for x in options),default=0)):
             want=torch.tensor([bool(valid[i]) and wins[i] is None and k<len(options[i]) for i in range(n)],device=device)
             if not bool(want.any()):break
             progress("candidate_restore",candidate=k+1,max_candidates=a.top_k,worlds=int(want.sum()),positive_so_far=sum(w is not None for w in wins))
             candidate_start=time.monotonic()
-            case.mark(f"candidate {k+1}: restore initial state")
+            case.mark(f"candidate {k+1}: live state" if a.success_ppo else f"candidate {k+1}: restore initial state")
             if a.success_ppo and k==0:
                 # The single live candidate starts from the current physical state.
                 replay=want.clone();dp=torch.zeros(n,device=device);dr=dp.clone();replay_settle=settle_report
@@ -859,6 +884,43 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
         case.mark("grasp evaluation complete")
         print("RAL_BANK_BATCH",folder.name,"positive",sum(b["label"]=="POSITIVE" for b in states),"hard",sum(b["label"]=="HARD_BOUNDED" for b in states),"states",len(states),flush=True)
         return states,snap
+    def evaluate(folder,valid,kind,parent_ids,seed,settle_report,regression_candidate=None,manual_candidates=None):
+        first,snap=evaluate_once(folder,valid,kind,parent_ids,seed,settle_report,regression_candidate,manual_candidates)
+        if not a.success_ppo:return first,snap
+        # Keep initial pose labels untouched. Episode-level success may occur
+        # after a failed grasp has physically changed the object pose.
+        by={r["env"]:r for r in first}
+        for r in first:
+            r["episode_physical_success"]=r["physical_success"]
+            r["episode_known"]=r["label"] in ("POSITIVE","HARD_BOUNDED","NO_ELIGIBLE_CANDIDATE")
+            r["episode_grasp_attempts"]=[dict(state_id=r["state_id"],label=r["label"],physical_success=r["physical_success"],trials=r["trials"])]
+        for attempt in range(1,a.live_grasp_attempts):
+            # Retry only if the last attempt had a physical failure or no
+            # candidate, never train on execution/sensor errors as task failures.
+            retry=torch.tensor([e in by and not by[e]["episode_physical_success"] and by[e]["episode_known"] for e in envs],device=device)
+            if not bool(retry.any()):break
+            sub=folder/f"live_retry_{attempt:02d}";sub.mkdir(parents=True,exist_ok=True)
+            # Release and return to the calibrated observation pose. All objects
+            # continue under physics; no reset/restore is called here.
+            jaw(.04)
+            for _ in range(80):physics()
+            p,q,_=ctl.tcp_pose();ret=p.clone();ret[:,2]=torch.maximum(ret[:,2],torch.full_like(ret[:,2],.29))
+            live,z=grasp_phase("retry_retreat",ret,q.clone(),retry,75)
+            live,z2=grasp_phase("ppo_home",home_p,down,live,100)
+            settled,report=wait_settled(live)
+            write(sub/"recovery.json",dict(stages=[z,z2],settling=report,requested=cpu(retry),accepted=cpu(settled)))
+            for i,e in enumerate(envs):
+                if bool(retry[i]) and not bool(settled[i]):
+                    by[e]["episode_known"]=False
+                    by[e]["episode_grasp_attempts"].append(dict(label="UNKNOWN_RECOVERY",physical_success=False,trials=[]))
+            if not bool(settled.any()):break
+            children,_=evaluate_once(sub,settled,kind,[by[e]["state_id"] if e in by else None for e in envs],seed+7919*attempt,report)
+            for r in children:
+                base=by[r["env"]];base["episode_physical_success"]=bool(r["physical_success"])
+                base["episode_known"]=r["label"] in ("POSITIVE","HARD_BOUNDED","NO_ELIGIBLE_CANDIDATE")
+                base["episode_grasp_attempts"].append(dict(state_id=r["state_id"],label=r["label"],physical_success=r["physical_success"],pose_local=r["pose_local"],trials=r["trials"]))
+        write(folder/"episode_grasp_results.json",dict(attempt_budget=a.live_grasp_attempts,records=[dict(env=r["env"],object_id=r["object_id"],episode_physical_success=r["episode_physical_success"],episode_known=r["episode_known"],attempts=r["episode_grasp_attempts"]) for r in first]))
+        return first,snap
     def perturb(parent_snap,parents,folder,rng,capture_before=False,fixed_actions=None):
         requested=torch.tensor([p is not None for p in parents],device=device)
         valid,replay_p,replay_r,replay_settle=restore(parent_snap,requested)
