@@ -151,7 +151,7 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
             q=t(rng.normal(size=(n,4)));q=q/q.norm(dim=1,keepdim=True)
         return q
     def drop(rng,r,requested=None):
-        if a.first_positive and a.drop_mode=="so3":
+        if a.drop_mode=="so3":
             q=t(rng.normal(size=(n,4)));q=q/q.norm(dim=1,keepdim=True)
         else:q=discovery_quats(rng,r)
         p=o.clone();p[:,0]+=.56;p[:,:2]+=t(rng.uniform(-.045,.045,(n,2)))
@@ -378,18 +378,18 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
                 reference_camera="wrist",grasp_input="wrist_only_rgbd",min_down=a.min_down,candidate_policy=a.candidate_policy,infer_batch_size=a.infer_batch_size,
                 settle_window_s=a.settle_window_s,settle_timeout_s=a.settle_timeout_s,settle_linear_mps=a.settle_linear_mps,
                 settle_angular_radps=a.settle_angular_radps,settle_position_m=a.settle_position_m,settle_angle_deg=a.settle_angle_deg,
-                online=a.online,online_perturb=a.online_perturb if a.online else None,horizon=a.horizon if a.online else None,substeps=a.substeps if a.online else None,min_positive=a.min_positive if a.online else None,hard_separation_deg=a.hard_separation_deg if a.online else None,easy_screen_count=a.easy_screen_count if a.online else None,easy_recheck_every=a.easy_recheck_every if a.online else None,drop_protocol="uniform_so3" if a.first_positive and a.drop_mode=="so3" else "six_support_directions_plus_so3_v2",visual_points=a.visual_points if a.online else None,policy_lr=a.policy_lr if a.online else None,
+                online=a.online,online_perturb=a.online_perturb if a.online else None,horizon=a.horizon if a.online else None,substeps=a.substeps if a.online else None,min_positive=a.min_positive if a.online else None,hard_separation_deg=a.hard_separation_deg if a.online else None,easy_screen_count=a.easy_screen_count if a.online else None,easy_recheck_every=a.easy_recheck_every if a.online else None,drop_protocol="uniform_so3" if a.drop_mode=="so3" else "six_support_directions_plus_so3_v2",visual_points=a.visual_points if a.online else None,policy_lr=a.policy_lr if a.online else None,
                 grasp_controller=a.grasp_controller,grasp_control_stride=a.grasp_control_stride,collection_reset=a.collection_reset,
                 grasp_controller_revision={"fast":"fast_live_endpoint_v3","legacy":"legacy_v1","direct":"direct_endpoint_pilot_v1"}[a.grasp_controller],
                 seed_first=a.seed_first,seed_search_rounds=a.seed_search_rounds if a.seed_first else None,
                 first_positive=a.first_positive,from_positive_sha256=sha(a.from_positive) if a.from_positive else None,
-                keep_rgbd=a.keep_rgbd,checkpoint=str(a.graspnet_checkpoint.resolve()),
+                archive_mode=a.archive_mode,keep_rgbd=a.keep_rgbd,checkpoint=str(a.graspnet_checkpoint.resolve()),
                 label_definition="positive=physical lift+bilateral hold; hard=bounded eligible candidates tried with physical failure only; unknown separate",
                 coordinate="local environment XYZ, WXYZ quaternion",formal_ready=False)
     cf=a.out/"collection_config.json"
     if cf.exists():
         if not a.resume:raise RuntimeError("Existing dataset; use --resume or a fresh --out")
-        old=read(cf);old.setdefault("grasp_controller","legacy");old.setdefault("grasp_control_stride",2);old.setdefault("collection_reset",False);old.setdefault("grasp_controller_revision","fast_latched_endpoint_v2" if old["grasp_controller"]=="fast" else "legacy_v1");old.setdefault("seed_first",False);old.setdefault("seed_search_rounds",None);old.setdefault("first_positive",False);old.setdefault("from_positive_sha256",None)
+        old=read(cf);old.setdefault("grasp_controller","legacy");old.setdefault("grasp_control_stride",2);old.setdefault("collection_reset",False);old.setdefault("grasp_controller_revision","fast_latched_endpoint_v2" if old["grasp_controller"]=="fast" else "legacy_v1");old.setdefault("seed_first",False);old.setdefault("seed_search_rounds",None);old.setdefault("first_positive",False);old.setdefault("from_positive_sha256",None);old.setdefault("archive_mode","key")
         if old!=config:raise RuntimeError("Cannot resume with changed collection configuration")
     else:write(cf,config)
     # Per-round atomic commits; incomplete rounds are never counted.
@@ -449,7 +449,7 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
     def observe(folder,valid,snap):
         clouds=folder/"clouds";clouds.mkdir(parents=True,exist_ok=True)
         rgbfolder=folder/"rgbd"
-        if a.archive_mode=="full":rgbfolder.mkdir(exist_ok=True)
+        if a.archive_mode in ("full","labeled"):rgbfolder.mkdir(exist_ok=True)
         # No stale input files from incomplete previous attempts.
         for f in clouds.glob("env_*.npz"):f.unlink()
         for _ in range(4):sim.render()
@@ -485,14 +485,14 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
                 if name=="wrist":scene.append(world[crop][::2])
                 meta=dict(points=len(pc),alignment=alignment,intrinsics=K.tolist(),position_local=(pos-o[i].cpu().numpy()).tolist(),rotation_ros=R.tolist())
                 obs.append(dict(env=e,camera=name,**meta));viewdata[name]=meta
-                if a.archive_mode=="full":
+                if a.archive_mode in ("full","labeled"):
                     payload=dict(target_points_local=(pc-o[i].cpu().numpy()).astype(np.float32),target_rgb=rgbpc,
                                  intrinsics=K,camera_position_world=pos,camera_to_world_R=R)
                     if a.keep_rgbd:payload.update(rgb=rgb,depth_m=depth,segmentation=seg,target_mask=mask)
                     np.savez_compressed(rgbfolder/f"env_{e:06d}_{name}.npz",**payload)
             if ref is not None and sum(map(len,pts))>=128 and sum(map(len,scene))>=128:
                 pos,R=ref;refs[e]=ref
-                saver=np.savez_compressed if a.archive_mode=="full" else np.savez
+                saver=np.savez_compressed if a.archive_mode in ("full","labeled") else np.savez
                 saver(clouds/f"env_{e:06d}.npz",target_camera=((np.concatenate(pts)-pos)@R).astype(np.float32),
                     target_rgb=np.concatenate(colors),scene_camera=((np.concatenate(scene)-pos)@R).astype(np.float32),
                     camera_position_world=pos,camera_to_world_R=R,object_pose_local=cpu(snap["pose"][i]-torch.cat((o[i],t([0.,0.,0.,0.])))),
@@ -612,6 +612,10 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
             grasp=None
             if win:
                 grasp=dict(win["candidate"]);grasp["tcp_local"]=(np.array(grasp["tcp"])-o[i].cpu().numpy()).tolist()
+            retain=a.archive_mode=="full" or (a.archive_mode=="labeled" and label in ("POSITIVE","HARD_BOUNDED"))
+            if a.archive_mode=="labeled" and not retain:
+                (folder/"clouds"/f"env_{e:06d}.npz").unlink(missing_ok=True)
+                for name in ("external","wrist"):(folder/"rgbd"/f"env_{e:06d}_{name}.npz").unlink(missing_ok=True)
             states.append(dict(state_id=sid,object_id=rows[i]["object_id"],asset_sha256=rows[i]["source_sha256"],
                 source=kind,parent_state_id=parent_ids[i],env=e,label=label,pose_local=cpu(lp),joint_pos=cpu(snap["joints"][i]),
                 object_velocity=cpu(snap["vel"][i]),joint_velocity=cpu(snap["jvel"][i]),
@@ -622,8 +626,8 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
                 trials=trials[i],eligible_count=len(options[i]),graspnet_counts=pred.get(e,{}).get("counts"),
                 archive_mode=a.archive_mode,graspnet_seed=seed,grasp_controller=a.grasp_controller,
                 observation=[v for v in obs if v["env"]==e],
-                cloud=str((folder/"clouds"/f"env_{e:06d}.npz").relative_to(a.out)) if e in refs and a.archive_mode=="full" else None,
-                views={name:str((folder/"rgbd"/f"env_{e:06d}_{name}.npz").relative_to(a.out)) for name in ("external","wrist")} if a.archive_mode=="full" and any(v["env"]==e for v in obs) else {},
+                cloud=str((folder/"clouds"/f"env_{e:06d}.npz").relative_to(a.out)) if e in refs and retain else None,
+                views={name:str((folder/"rgbd"/f"env_{e:06d}_{name}.npz").relative_to(a.out)) for name in ("external","wrist")} if retain and any(v["env"]==e for v in obs) else {},
                 formal_ready=False))
         write(folder/"states.json",dict(states=states,provider=prediction["provider"],archive_mode=a.archive_mode))
         case.mark("grasp evaluation complete")
