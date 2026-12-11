@@ -1,0 +1,212 @@
+{
+  "stages": [
+    {
+      "phase": "pregrasp",
+      "controller": "direct",
+      "steps": 94,
+      "success": [
+        true
+      ],
+      "wall_seconds": 0.81,
+      "peak_error_m": [
+        0.11134786158800125
+      ],
+      "clearance_checks": "endpoint_only",
+      "endpoint_finger_z_m": [
+        0.17031392455101013
+      ],
+      "min_finger_z_m": null,
+      "final_position_error_m": [
+        0.005639478098601103
+      ],
+      "final_rotation_error_rad": [
+        0.01090237032622099
+      ],
+      "done": [
+        true
+      ],
+      "bad": [
+        false
+      ],
+      "target_local": [
+        [
+          0.5019932985305786,
+          0.00900944508612156,
+          0.18715991079807281
+        ]
+      ],
+      "actual_local": [
+        [
+          0.4974658489227295,
+          0.006318161264061928,
+          0.1891755759716034
+        ]
+      ],
+      "target_quaternion": [
+        [
+          0.024741021916270256,
+          -0.2804480493068695,
+          0.9580256342887878,
+          -0.054070815443992615
+        ]
+      ],
+      "actual_quaternion": [
+        [
+          0.026351777836680412,
+          -0.2757145166397095,
+          0.9592530727386475,
+          -0.05586181953549385
+        ]
+      ],
+      "joint_limit_margin_rad": [
+        0.8598923683166504
+      ]
+    },
+    {
+      "phase": "approach",
+      "controller": "direct",
+      "steps": 240,
+      "success": [
+        false
+      ],
+      "wall_seconds": 2.138,
+      "peak_error_m": [
+        0.10224565863609314
+      ],
+      "clearance_checks": "endpoint_only",
+      "endpoint_finger_z_m": [
+        0.061031524091959
+      ],
+      "min_finger_z_m": null,
+      "final_position_error_m": [
+        0.00988678727298975
+      ],
+      "final_rotation_error_rad": [
+        0.023176290094852448
+      ],
+      "done": [
+        false
+      ],
+      "bad": [
+        false
+      ],
+      "target_local": [
+        [
+          0.5097666382789612,
+          3.691371966851875e-05,
+          0.08786707371473312
+        ]
+      ],
+      "actual_local": [
+        [
+          0.5072793960571289,
+          0.0029547344893217087,
+          0.07875397801399231
+        ]
+      ],
+      "target_quaternion": [
+        [
+          0.024741021916270256,
+          -0.2804480493068695,
+          0.9580256342887878,
+          -0.054070815443992615
+        ]
+      ],
+      "actual_quaternion": [
+        [
+          0.015295134857296944,
+          -0.284201979637146,
+          0.9574127197265625,
+          -0.048539891839027405
+        ]
+      ],
+      "joint_limit_margin_rad": [
+        0.9053478240966797
+      ]
+    }
+  ],
+  "replay_settling": {
+    "requested": [
+      true
+    ],
+    "accepted": [
+      true
+    ],
+    "elapsed_physics_steps": 160,
+    "elapsed_sim_seconds": 2.0,
+    "required_steps": 160,
+    "continuous_steps": [
+      160
+    ],
+    "peak_linear_mps": [
+      0.00422058068215847
+    ],
+    "peak_angular_radps": [
+      0.07852304726839066
+    ],
+    "peak_position_drift_m": [
+      3.046121491934173e-06
+    ],
+    "peak_rotation_drift_rad": [
+      5.556061660172418e-05
+    ],
+    "window_s": 2.0,
+    "timeout_s": 12.0,
+    "env_ids": [
+      0
+    ]
+  },
+  "trials": {
+    "0": {
+      "candidate": {
+        "rank": 1,
+        "score": 1.5669074058532715,
+        "width_m": 0.07364094257354736,
+        "tcp": [
+          0.5097666091859905,
+          3.6913720188991306e-05,
+          0.08786707520007046
+        ],
+        "rotation": [
+          [
+            -0.841473525200408,
+            -0.5346773330259272,
+            0.07773317770378121
+          ],
+          [
+            -0.5400283798011842,
+            0.8368504652710018,
+            -0.08972531075193904
+          ],
+          [
+            -0.017076955321525755,
+            -0.11747959737019498,
+            -0.9929284094701989
+          ]
+        ],
+        "approach": [
+          0.07773317770378121,
+          -0.08972531075193904,
+          -0.9929284094701989
+        ],
+        "finger_clearance_m": 0.06918599965684956,
+        "tcp_local": [
+          0.5097666091859905,
+          3.6913720188991306e-05,
+          0.08786707520007046
+        ]
+      },
+      "status": "TRACKING_FAILED_APPROACH",
+      "physical_success": false,
+      "reset_position_error_m": 9.431681746718823e-08,
+      "reset_rotation_error_rad": 1.0533548220337252e-06,
+      "approach_displacement_m": 2.0495733679126715e-06,
+      "close_forces_n": [
+        0.0,
+        0.0
+      ],
+      "lift_m": -2.0116567611694336e-07,
+      "hold_steps": 0
+    }
+  }
+}

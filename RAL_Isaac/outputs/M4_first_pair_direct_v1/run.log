@@ -1,0 +1,65 @@
+Loading user config located at: '/home/soft/cipan/xlb/isaacsim/kit/data/Kit/Isaac-Sim/4.5/user.config.json'
+[Info] [carb] Logging to file: /home/soft/cipan/xlb/isaacsim/kit/logs/Kit/Isaac-Sim/4.5/kit_20261211_100407.log
+2026-12-11 02:04:07 [0ms] [Warning] [omni.kit.app.plugin] No crash reporter present, dumps uploading isn't available.
+2026-12-11 02:04:07 [2ms] [Warning] [omni.ext.plugin] [ext: rendering_modes] Extensions config 'extension.toml' doesn't exist '/home/soft/cipan/xlb/IsaacLab/apps/rendering_modes' or '/home/soft/cipan/xlb/IsaacLab/apps/rendering_modes/config'
+2026-12-11 02:04:07 [228ms] [Warning] [omni.datastore] OmniHub is inaccessible
+2026-12-11 02:04:08 [338ms] [Warning] [carb.windowing-glfw.plugin] GLFW initialization failed.
+2026-12-11 02:04:08 [338ms] [Warning] [carb] Failed to startup plugin carb.windowing-glfw.plugin (interfaces: [carb::windowing::IGLContext v1.0],[carb::windowing::IWindowing v1.5]) (impl: carb.windowing-glfw.plugin)
+2026-12-11 02:04:08 [466ms] [Warning] [omni.platforminfo.plugin] failed to open the default display.  Can't verify X Server version.
+2026-12-11 02:04:08 [659ms] [Warning] [carb.cudainterop.plugin] CUDA_VISIBLE_DEVICES environment variable is set.
+2026-12-11 02:04:08 [659ms] [Warning] [carb.cudainterop.plugin] Note CUDA device enumeration and Omniverse device enumeration are different.
+2026-12-11 02:04:08 [659ms] [Warning] [carb.cudainterop.plugin] Setting CUDA_VISIBLE_DEVICES can lead to undesired behavior or crashes.
+
+|---------------------------------------------------------------------------------------------|
+| Driver Version: 570.133.07    | Graphics API: Vulkan
+|=============================================================================================|
+| GPU | Name                             | Active | LDA | GPU Memory | Vendor-ID | LUID       |
+|     |                                  |        |     |            | Device-ID | UUID       |
+|     |                                  |        |     |            | Bus-ID    |            |
+|---------------------------------------------------------------------------------------------|
+| 0   | NVIDIA GeForce RTX 4090          | Yes: 0 |     | 24564   MB | 10de      | 0          |
+|     |                                  |        |     |            | 2684      | 8bb6801e.. |
+|     |                                  |        |     |            | 1         |            |
+|=============================================================================================|
+| OS: 20.04.6 LTS (Focal Fossa) ubuntu, Version: 20.04.6, Kernel: 5.15.0-139-generic
+| Processor: Intel(R) Core(TM) i9-14900K
+| Cores: 24 | Logical Cores: 32
+|---------------------------------------------------------------------------------------------|
+| Total Memory (MB): 64012 | Free Memory: 14737
+| Total Page/Swap (MB): 61966 | Free Page/Swap: 17592186044414
+|---------------------------------------------------------------------------------------------|
+2026-12-11 02:04:09 [1,489ms] [Warning] [carb.windowing-glfw.plugin] GLFW initialization failed.
+2026-12-11 02:04:09 [1,489ms] [Warning] [carb] Failed to startup plugin carb.windowing-glfw.plugin (interfaces: [carb::windowing::IGLContext v1.0],[carb::windowing::IWindowing v1.5]) (impl: carb.windowing-glfw.plugin)
+2026-12-11 02:04:09 [1,581ms] [Warning] [carb.windowing-glfw.plugin] GLFW initialization failed.
+2026-12-11 02:04:09 [1,581ms] [Warning] [carb] Failed to startup plugin carb.windowing-glfw.plugin (interfaces: [carb::windowing::IGLContext v1.0],[carb::windowing::IWindowing v1.5]) (impl: carb.windowing-glfw.plugin)
+2026-12-11 02:04:09 [1,661ms] [Warning] [carb.windowing-glfw.plugin] GLFW initialization failed.
+2026-12-11 02:04:09 [1,661ms] [Warning] [carb] Failed to startup plugin carb.windowing-glfw.plugin (interfaces: [carb::windowing::IGLContext v1.0],[carb::windowing::IWindowing v1.5]) (impl: carb.windowing-glfw.plugin)
+2026-12-11 02:04:09 [1,760ms] [Warning] [carb.windowing-glfw.plugin] GLFW initialization failed.
+2026-12-11 02:04:09 [1,760ms] [Warning] [carb] Failed to startup plugin carb.windowxcb_connection_has_error() returned true
+[INFO][AppLauncher]: The argument 'width' will be used to configure the SimulationApp.
+[INFO][AppLauncher]: The argument 'height' will be used to configure the SimulationApp.
+[INFO][AppLauncher]: Using device: cuda:0
+[INFO][AppLauncher]: Loading experience file: /home/soft/cipan/xlb/IsaacLab/apps/isaaclab.python.headless.rendering.kit
+RAL_LIVE {"round": null, "batch": "A_positive", "stage": "observe", "physics_world_steps": 160, "candidate_attempts": 0, "wall_time": 1796954660.326756, "stable_worlds": 1}
+RAL_LIVE {"round": null, "batch": "A_positive", "stage": "recorded_candidate_replay", "physics_world_steps": 160, "candidate_attempts": 0, "wall_time": 1796954660.3844216, "wrist_eligible": 1}
+RAL_LIVE {"round": null, "batch": "A_positive", "stage": "graspnet_complete", "physics_world_steps": 160, "candidate_attempts": 0, "wall_time": 1796954660.3846054, "inference_seconds": 0.0}
+RAL_LIVE {"round": null, "batch": "A_positive", "stage": "candidate_restore", "physics_world_steps": 160, "candidate_attempts": 0, "wall_time": 1796954660.3857796, "candidate": 1, "max_candidates": 10, "worlds": 1, "positive_so_far": 0}
+RAL_LIVE {"round": null, "batch": "A_positive", "stage": "pregrasp", "physics_world_steps": 320, "candidate_attempts": 0, "wall_time": 1796954661.938321, "controller": "direct", "active": 1, "budget": 360, "stride": 2}
+RAL_LIVE {"round": null, "batch": "A_positive", "stage": "approach", "physics_world_steps": 414, "candidate_attempts": 0, "wall_time": 1796954662.7483015, "controller": "direct", "active": 1, "budget": 240, "stride": 2}
+RAL_LIVE {"round": null, "batch": "A_positive", "stage": "candidate_complete", "physics_world_steps": 654, "candidate_attempts": 1, "wall_time": 1796954664.8871295, "candidate": 1, "seconds": 4.5, "positive_so_far": 0}
+RAL_BANK_BATCH A_positive positive 0 hard 0 states 1
+RAL_CASE_VIDEO_SAVED outputs/M4_first_pair_direct_v1/case_videos/A_positive frames 275 cases 1 errors []
+RAL_LIVE {"round": null, "batch": "D_changed", "stage": "observe", "physics_world_steps": 1014, "candidate_attempts": 1, "wall_time": 1796954668.3225424, "stable_worlds": 1}
+RAL_LIVE {"round": null, "batch": "D_changed", "stage": "recorded_candidate_replay", "physics_world_steps": 1014, "candidate_attempts": 1, "wall_time": 1796954668.375987, "wrist_eligible": 1}
+RAL_LIVE {"round": null, "batch": "D_changed", "stage": "graspnet_complete", "physics_world_steps": 1014, "candidate_attempts": 1, "wall_time": 1796954668.3761752, "inference_seconds": 0.0}
+RAL_LIVE {"round": null, "batch": "D_changed", "stage": "candidate_restore", "physics_world_steps": 1014, "candidate_attempts": 1, "wall_time": 1796954668.381867, "candidate": 1, "max_candidates": 10, "worlds": 1, "positive_so_far": 0}
+RAL_LIVE {"round": null, "batch": "D_changed", "stage": "pregrasp", "physics_world_steps": 1174, "candidate_attempts": 1, "wall_time": 1796954669.9314594, "controller": "direct", "active": 1, "budget": 360, "stride": 2}
+RAL_LIVE {"round": null, "batch": "D_changed", "stage": "approach", "physics_world_steps": 1534, "candidate_attempts": 1, "wall_time": 1796954673.016819, "controller": "direct", "active": 0, "budget": 240, "stride": 2}
+RAL_LIVE {"round": null, "batch": "D_changed", "stage": "candidate_complete", "physics_world_steps": 1534, "candidate_attempts": 2, "wall_time": 1796954673.018378, "candidate": 1, "seconds": 4.64, "positive_so_far": 0}
+RAL_LIVE {"round": null, "batch": "D_changed", "stage": "candidate_restore", "physics_world_steps": 1534, "candidate_attempts": 2, "wall_time": 1796954673.0185657, "candidate": 2, "max_candidates": 10, "worlds": 1, "positive_so_far": 0}
+RAL_LIVE {"round": null, "batch": "D_changed", "stage": "pregrasp", "physics_world_steps": 1694, "candidate_attempts": 2, "wall_time": 1796954674.501764, "controller": "direct", "active": 1, "budget": 360, "stride": 2}
+RAL_LIVE {"round": null, "batch": "D_changed", "stage": "approach", "physics_world_steps": 2054, "candidate_attempts": 2, "wall_time": 1796954677.6302574, "controller": "direct", "active": 0, "budget": 240, "stride": 2}
+RAL_LIVE {"round": null, "batch": "D_changed", "stage": "candidate_complete", "physics_world_steps": 2054, "candidate_attempts": 3, "wall_time": 1796954677.6317487, "candidate": 2, "seconds": 4.61, "positive_so_far": 0}
+RAL_BANK_BATCH D_changed positive 0 hard 0 states 1
+RAL_CASE_VIDEO_SAVED outputs/M4_first_pair_direct_v1/case_videos/D_changed frames 525 cases 1 errors []
+RAL_PAIR_REPLAY {"status": "DIRECT_PILOT_LABELS_CHANGED", "reproduced": false, "label_match": false, "labels": ["UNKNOWN_INFERENCE", "UNKNOWN_INFERENCE"]}
