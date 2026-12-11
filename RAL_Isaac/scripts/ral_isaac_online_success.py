@@ -13,7 +13,7 @@ from isaaclab.utils.math import matrix_from_quat
 from ral_isaac_sr5_control import orientation_error
 import json
 
-PROTOCOL="external_rgbd_terminal_grasp_success_v3"
+PROTOCOL="external_rgbd_terminal_grasp_success_v6"
 
 class Policy(nn.Module):
     def __init__(self):
@@ -120,14 +120,21 @@ class Online:
         ok=requested&completed&settled&inside
         api.write(folder,dict(stages=stages,settling=report,completed=completed.cpu().tolist(),ready=ok.cpu().tolist(),lost=lost.cpu().tolist(),shift_m=(api.world_pose()[:,:3]-before[:,:3]).norm(dim=1).cpu().tolist(),rotation_rad=orientation_error(api.world_pose()[:,3:7],before[:,3:7]).norm(dim=1).cpu().tolist()))
         return ok,lost
-    def train(self,r,records,folder,rng):
+    def train(self,r,records,folder,rng,policy_mode="ppo"):
+        if policy_mode not in ("ppo","random"):raise ValueError("Unknown policy mode")
+        learning=policy_mode=="ppo"
+        # Separate RNG for the random control, including observation sampling.
+        old_gen=self.gen
+        if not learning:self.gen=torch.Generator(device=self.device).manual_seed(self.a.seed+10007*r+931)
         a=self.a;api=self.api;n=self.n;dev=self.device
         by={b["env"]:b for b in records if b["source"]=="random_drop"}
         selected=[by.get(e) for e in self.ri]
         requested=self.mask([b is not None for b in selected])
-        if not bool(requested.any()):return [],None
+        if not bool(requested.any()):
+            self.gen=old_gen
+            return [],None
         folder.mkdir(parents=True,exist_ok=True)
-        if api.case.enabled and len(list(api.case.root.glob("*_ppo/video_metadata.json")))<a.case_ppo_rounds:
+        if learning and api.case.enabled and len(list(api.case.root.glob("*_ppo/video_metadata.json")))<a.case_ppo_rounds:
             api.case.start(folder.name,torch.where(requested)[0].cpu().tolist())
         init=api.world_pose()
         for i,b in enumerate(selected):
@@ -139,6 +146,9 @@ class Online:
         active=ready.clone();pending=torch.zeros_like(active);lost=torch.zeros_like(active);unknown=torch.zeros_like(active)
         interaction_count=torch.zeros(n,dtype=torch.long,device=dev);last_step=torch.full((n,),-1,dtype=torch.long,device=dev)
         buf=[]
+        action_log=[]
+        control_failure=torch.zeros_like(active)
+        random_steps=torch.randint(1,a.horizon+1,(n,),device=dev,generator=self.gen) if not learning else None
         for k in range(a.horizon):
             if not bool(active.any()):break
             with torch.no_grad():
@@ -146,25 +156,35 @@ class Online:
                 unknown|=active&~visible;active&=visible
                 if not bool(active.any()):break
                 m=active.clone();mode,d,val=self.model(cloud,prop)
-                g=mode.sample();z=d.sample();act=z.tanh();lp=self.model.logp(mode,d,g,z)
+                if learning:
+                    g=(torch.rand(n,device=dev,generator=self.gen)<mode.probs).float()
+                    z=d.loc+d.scale*torch.randn(d.loc.shape,device=dev,generator=self.gen)
+                    act=z.tanh()
+                else:
+                    g=(k>=random_steps).float()
+                    act=torch.rand((n,4),device=dev,generator=self.gen)*2-1
+                    z=torch.atanh(act.clamp(-.9999,.9999))
+                lp=self.model.logp(mode,d,g,z)
                 grasp=m&g.bool();interact=m&~g.bool()
                 pending|=grasp;last_step[m]=k
                 reward=-.01*interact.float();interaction_count+=interact.long()
                 if bool(interact.any()):
                     ok,failed_out=self.interaction(act,interact,lo,hi,folder/f"interaction_{k:02d}.json")
-                    lost|=failed_out;unknown|=interact&~ok&~failed_out;active=ok
+                    lost|=failed_out;control_failure|=interact&~ok&~failed_out;active=ok
                 else:active=torch.zeros_like(active)
+                action_log.append(dict(step=k,env_ids=self.ri,active=m.cpu().tolist(),grasp=grasp.cpu().tolist(),interaction=interact.cpu().tolist(),action=act.cpu().tolist()))
                 buf.append(dict(cloud=cloud,prop=prop,g=g,z=z,lp=lp,val=val,reward=reward,mask=m,cont=active.clone()))
         # A grasp is the terminal task action; at budget expiry try it once.
         pending|=active
         with torch.no_grad():
-            settled,report=api.wait_settled(pending);unknown|=pending&~settled
+            settled,report=api.wait_settled(pending);control_failure|=pending&~settled
             children,_=api.evaluate(folder,settled,"ppo_terminal",[b["state_id"] if b else None for b in selected],a.seed+r*1000,report)
         found={b["env"]:b for b in children}
         success=self.mask([e in found and found[e].get("episode_physical_success",found[e]["physical_success"]) for e in self.ri])&ready
         known=self.mask([e in found and found[e].get("episode_known",found[e]["label"] in ("POSITIVE","HARD_BOUNDED","NO_ELIGIBLE_CANDIDATE")) for e in self.ri])
-        unknown|=pending&~known
-        eligible=ready&(known|lost)&~unknown
+        task_observed=self.mask([e in found and found[e].get("episode_task_observed",found[e].get("episode_known",False)) for e in self.ri])
+        unknown|=settled&~task_observed
+        eligible=ready&(task_observed|lost|control_failure)&~unknown
         if buf:
             for k,b in enumerate(buf):
                 terminal=last_step==k
@@ -182,10 +202,10 @@ class Online:
             stack=lambda key:torch.cat([b[key] for b in buf])
             cloud,prop,g,z,lp=map(stack,("cloud","prop","g","z","lp"))
             losses=[]
-            if len(ix):
+            if len(ix) and learning:
                 with torch.enable_grad():
                     for _ in range(4):
-                        for j in ix[torch.randperm(len(ix),device=dev)].split(64):
+                        for j in ix[torch.randperm(len(ix),device=dev,generator=self.gen)].split(64):
                             mode,d,v=self.model(cloud[j],prop[j])
                             ratio=(self.model.logp(mode,d,g[j],z[j])-lp[j]).clamp(-20,20).exp()
                             entropy=mode.entropy()+(1-mode.probs)*d.entropy().sum(1)
@@ -193,13 +213,22 @@ class Online:
                             if not torch.isfinite(loss):raise RuntimeError("Nonfinite PPO loss")
                             self.optim.zero_grad();loss.backward();nn.utils.clip_grad_norm_(self.model.parameters(),.5);self.optim.step();losses.append(float(loss.detach()))
                 self.updates+=1;self.samples+=int(len(ix));self.visual.samples+=int(len(ix))
-            count=int(len(ix))
+            count=int(len(ix)) if learning else 0
+            if a.visual_archive=="all" and len(ix):
+                # Store on-policy observations locally, not in GitHub. Random
+                # controls are never fed to PPO as off-policy samples.
+                np.savez_compressed(folder/"rollout_samples.npz",cloud=cloud[ix].cpu().numpy().astype(np.float16),prop=prop[ix].cpu().numpy(),grasp=g[ix].cpu().numpy(),latent_action=z[ix].cpu().numpy(),returns=returns[ix].cpu().numpy(),env_index=(ix%n).cpu().numpy(),decision_index=(ix//n).cpu().numpy(),policy_mode=policy_mode)
         else:losses=[];count=0
         direct=self.mask([bool(b and b.get("episode_physical_success",b["physical_success"])) for b in selected])
         direct_known=self.mask([bool(b and b.get("episode_known",b["label"] in ("POSITIVE","HARD_BOUNDED","NO_ELIGIBLE_CANDIDATE"))) for b in selected])
-        paired=ready&direct_known&eligible
-        rec=dict(protocol=PROTOCOL,round=r,updates=self.updates,ppo_samples=count,cumulative_ppo_samples=self.samples,visual_samples_this_update=count,archived_visual_samples_this_update=0,requested_rollouts=int(requested.sum()),valid_rollouts=int(ready.sum()),initial_reset_fail=int((requested&~ready).sum()),physical_success=int(success.sum()),direct_baseline_success=int((direct&ready).sum()),eligible_rollouts=int(eligible.sum()),terminal_unknown=int((ready&~eligible).sum()),paired_known=int(paired.sum()),paired_direct_success=int((paired&direct).sum()),paired_ppo_success=int((paired&success).sum()),rescued=int((paired&~direct&success).sum()),regressed=int((paired&direct&~success).sum()),interaction_success=int((success&(interaction_count>0)).sum()),direct_choice=int((ready&pending&(interaction_count==0)).sum()),interaction_attempts=int(interaction_count.sum()),object_lost=int(lost.sum()),loss=float(np.mean(losses)) if losses else None,formal_ready=False)
+        paired=ready&direct_known&known&~unknown
+        end_to_end=ready
+        direct_task=self.mask([bool(b and b.get("episode_task_observed",b.get("episode_known",False))) for b in selected])
+        observed_pair=ready&direct_task&eligible
+        rec=dict(protocol=PROTOCOL,policy_mode=policy_mode,training=learning,round=r,updates=self.updates,ppo_samples=count,cumulative_ppo_samples=self.samples,visual_samples_this_update=count,archived_visual_samples_this_update=(int(len(ix)) if buf and a.visual_archive=="all" else 0),requested_rollouts=int(requested.sum()),valid_rollouts=int(ready.sum()),initial_reset_fail=int((requested&~ready).sum()),physical_success=int(success.sum()),direct_baseline_success=int((direct&ready).sum()),eligible_rollouts=int(eligible.sum()),terminal_unknown=int((ready&~eligible).sum()),paired_known=int(paired.sum()),paired_direct_success=int((paired&direct).sum()),paired_ppo_success=int((paired&success).sum()),rescued=int((paired&~direct&success).sum()),regressed=int((paired&direct&~success).sum()),interaction_success=int((success&(interaction_count>0)).sum()),interaction_rescued=int((observed_pair&~direct&success&(interaction_count>0)).sum()),interaction_trials=int((ready&(interaction_count>0)).sum()),control_failures=int(control_failure.sum()),paired_end_to_end=int(end_to_end.sum()),paired_end_to_end_direct=int((end_to_end&direct).sum()),paired_end_to_end_policy=int((end_to_end&success).sum()),paired_observed=int(observed_pair.sum()),paired_observed_direct=int((observed_pair&direct).sum()),paired_observed_policy=int((observed_pair&success).sum()),direct_choice=int((ready&pending&(interaction_count==0)).sum()),interaction_attempts=int(interaction_count.sum()),object_lost=int(lost.sum()),loss=float(np.mean(losses)) if losses else None,formal_ready=False)
         api.write(folder/"ppo_update.json",rec)
-        api.write(folder/"episode_outcomes.json",dict(env_ids=self.ri,initial_state_ids=[b["state_id"] if b else None for b in selected],requested=requested.cpu().tolist(),ready=ready.cpu().tolist(),direct_baseline_success=direct.cpu().tolist(),direct_baseline_known=direct_known.cpu().tolist(),ppo_success=success.cpu().tolist(),eligible=eligible.cpu().tolist(),unknown=unknown.cpu().tolist(),interaction_count=interaction_count.cpu().tolist(),lost=lost.cpu().tolist()))
-        print("RAL_SUCCESS_PPO_UPDATE",rec,flush=True)
+        api.write(folder/"episode_outcomes.json",dict(policy_mode=policy_mode,object_ids=self.ids,env_ids=self.ri,initial_state_ids=[b["state_id"] if b else None for b in selected],requested=requested.cpu().tolist(),ready=ready.cpu().tolist(),direct_baseline_success=direct.cpu().tolist(),direct_baseline_known=direct_known.cpu().tolist(),ppo_success=success.cpu().tolist(),eligible=eligible.cpu().tolist(),terminal_known=known.cpu().tolist(),task_observed=task_observed.cpu().tolist(),control_failure=control_failure.cpu().tolist(),unknown=unknown.cpu().tolist(),interaction_count=interaction_count.cpu().tolist(),lost=lost.cpu().tolist()))
+        api.write(folder/"decision_actions.json",dict(policy_mode=policy_mode,actions=action_log))
+        print("RAL_SUCCESS_PPO_UPDATE" if learning else "RAL_RANDOM_INTERACTION_CONTROL",rec,flush=True)
+        self.gen=old_gen
         return children,rec
