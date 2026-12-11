@@ -1,0 +1,1557 @@
+{
+  "source": "/home/soft/cipan/lemon/RAL_Isaac/datasets/state_bank_gomp_pilot_v2/sanitized_robot/sr5_sanitized.urdf",
+  "worlds": [
+    {
+      "path": "/World/envs/env_000000/Robot",
+      "valid": true,
+      "roots": [
+        "/World/envs/env_000000/Robot/root_joint"
+      ],
+      "bodies": [
+        "/World/envs/env_000000/Robot/world",
+        "/World/envs/env_000000/Robot/xMateSR5_base",
+        "/World/envs/env_000000/Robot/xMateSR5_link1",
+        "/World/envs/env_000000/Robot/xMateSR5_link2",
+        "/World/envs/env_000000/Robot/xMateSR5_link3",
+        "/World/envs/env_000000/Robot/xMateSR5_link4",
+        "/World/envs/env_000000/Robot/xMateSR5_link5",
+        "/World/envs/env_000000/Robot/xMateSR5_link6",
+        "/World/envs/env_000000/Robot/ral_plate",
+        "/World/envs/env_000000/Robot/ral_camera",
+        "/World/envs/env_000000/Robot/ral_optical",
+        "/World/envs/env_000000/Robot/ral_gripper",
+        "/World/envs/env_000000/Robot/ral_left_finger",
+        "/World/envs/env_000000/Robot/ral_right_finger",
+        "/World/envs/env_000000/Robot/ral_tcp"
+      ],
+      "joints": [
+        {
+          "path": "/World/envs/env_000000/Robot/joints/fixed",
+          "type": "PhysicsFixedJoint",
+          "body0": [
+            "/World/envs/env_000000/Robot/world"
+          ],
+          "body1": [
+            "/World/envs/env_000000/Robot/xMateSR5_base"
+          ]
+        },
+        {
+          "path": "/World/envs/env_000000/Robot/joints/joint1",
+          "type": "PhysicsRevoluteJoint",
+          "body0": [
+            "/World/envs/env_000000/Robot/xMateSR5_base"
+          ],
+          "body1": [
+            "/World/envs/env_000000/Robot/xMateSR5_link1"
+          ]
+        },
+        {
+          "path": "/World/envs/env_000000/Robot/joints/joint2",
+          "type": "PhysicsRevoluteJoint",
+          "body0": [
+            "/World/envs/env_000000/Robot/xMateSR5_link1"
+          ],
+          "body1": [
+            "/World/envs/env_000000/Robot/xMateSR5_link2"
+          ]
+        },
+        {
+          "path": "/World/envs/env_000000/Robot/joints/joint3",
+          "type": "PhysicsRevoluteJoint",
+          "body0": [
+            "/World/envs/env_000000/Robot/xMateSR5_link2"
+          ],
+          "body1": [
+            "/World/envs/env_000000/Robot/xMateSR5_link3"
+          ]
+        },
+        {
+          "path": "/World/envs/env_000000/Robot/joints/joint4",
+          "type": "PhysicsRevoluteJoint",
+          "body0": [
+            "/World/envs/env_000000/Robot/xMateSR5_link3"
+          ],
+          "body1": [
+            "/World/envs/env_000000/Robot/xMateSR5_link4"
+          ]
+        },
+        {
+          "path": "/World/envs/env_000000/Robot/joints/joint5",
+          "type": "PhysicsRevoluteJoint",
+          "body0": [
+            "/World/envs/env_000000/Robot/xMateSR5_link4"
+          ],
+          "body1": [
+            "/World/envs/env_000000/Robot/xMateSR5_link5"
+          ]
+        },
+        {
+          "path": "/World/envs/env_000000/Robot/joints/joint6",
+          "type": "PhysicsRevoluteJoint",
+          "body0": [
+            "/World/envs/env_000000/Robot/xMateSR5_link5"
+          ],
+          "body1": [
+            "/World/envs/env_000000/Robot/xMateSR5_link6"
+          ]
+        },
+        {
+          "path": "/World/envs/env_000000/Robot/joints/ral_plate_fixed",
+          "type": "PhysicsFixedJoint",
+          "body0": [
+            "/World/envs/env_000000/Robot/xMateSR5_link6"
+          ],
+          "body1": [
+            "/World/envs/env_000000/Robot/ral_plate"
+          ]
+        },
+        {
+          "path": "/World/envs/env_000000/Robot/joints/ral_camera_fixed",
+          "type": "PhysicsFixedJoint",
+          "body0": [
+            "/World/envs/env_000000/Robot/ral_plate"
+          ],
+          "body1": [
+            "/World/envs/env_000000/Robot/ral_camera"
+          ]
+        },
+        {
+          "path": "/World/envs/env_000000/Robot/joints/ral_optical_fixed",
+          "type": "PhysicsFixedJoint",
+          "body0": [
+            "/World/envs/env_000000/Robot/ral_camera"
+          ],
+          "body1": [
+            "/World/envs/env_000000/Robot/ral_optical"
+          ]
+        },
+        {
+          "path": "/World/envs/env_000000/Robot/joints/ral_gripper_fixed",
+          "type": "PhysicsFixedJoint",
+          "body0": [
+            "/World/envs/env_000000/Robot/ral_plate"
+          ],
+          "body1": [
+            "/World/envs/env_000000/Robot/ral_gripper"
+          ]
+        },
+        {
+          "path": "/World/envs/env_000000/Robot/joints/ral_left_jaw",
+          "type": "PhysicsPrismaticJoint",
+          "body0": [
+            "/World/envs/env_000000/Robot/ral_gripper"
+          ],
+          "body1": [
+            "/World/envs/env_000000/Robot/ral_left_finger"
+          ]
+        },
+        {
+          "path": "/World/envs/env_000000/Robot/joints/ral_right_jaw",
+          "type": "PhysicsPrismaticJoint",
+          "body0": [
+            "/World/envs/env_000000/Robot/ral_gripper"
+          ],
+          "body1": [
+            "/World/envs/env_000000/Robot/ral_right_finger"
+          ]
+        },
+        {
+          "path": "/World/envs/env_000000/Robot/joints/ral_tcp_fixed",
+          "type": "PhysicsFixedJoint",
+          "body0": [
+            "/World/envs/env_000000/Robot/ral_gripper"
+          ],
+          "body1": [
+            "/World/envs/env_000000/Robot/ral_tcp"
+          ]
+        },
+        {
+          "path": "/World/envs/env_000000/Robot/root_joint",
+          "type": "PhysicsFixedJoint",
+          "body0": [],
+          "body1": [
+            "/World/envs/env_000000/Robot/world"
+          ]
+        }
+      ],
+      "children": [
+        "/World/envs/env_000000/Robot/Looks",
+        "/World/envs/env_000000/Robot/joints",
+        "/World/envs/env_000000/Robot/world",
+        "/World/envs/env_000000/Robot/xMateSR5_base",
+        "/World/envs/env_000000/Robot/xMateSR5_link1",
+        "/World/envs/env_000000/Robot/xMateSR5_link2",
+        "/World/envs/env_000000/Robot/xMateSR5_link3",
+        "/World/envs/env_000000/Robot/xMateSR5_link4",
+        "/World/envs/env_000000/Robot/xMateSR5_link5",
+        "/World/envs/env_000000/Robot/xMateSR5_link6",
+        "/World/envs/env_000000/Robot/ral_plate",
+        "/World/envs/env_000000/Robot/ral_camera",
+        "/World/envs/env_000000/Robot/ral_optical",
+        "/World/envs/env_000000/Robot/ral_gripper",
+        "/World/envs/env_000000/Robot/ral_left_finger",
+        "/World/envs/env_000000/Robot/ral_right_finger",
+        "/World/envs/env_000000/Robot/ral_tcp",
+        "/World/envs/env_000000/Robot/root_joint"
+      ]
+    },
+    {
+      "path": "/World/envs/env_000001/Robot",
+      "valid": true,
+      "roots": [
+        "/World/envs/env_000001/Robot/root_joint"
+      ],
+      "bodies": [
+        "/World/envs/env_000001/Robot/world",
+        "/World/envs/env_000001/Robot/xMateSR5_base",
+        "/World/envs/env_000001/Robot/xMateSR5_link1",
+        "/World/envs/env_000001/Robot/xMateSR5_link2",
+        "/World/envs/env_000001/Robot/xMateSR5_link3",
+        "/World/envs/env_000001/Robot/xMateSR5_link4",
+        "/World/envs/env_000001/Robot/xMateSR5_link5",
+        "/World/envs/env_000001/Robot/xMateSR5_link6",
+        "/World/envs/env_000001/Robot/ral_plate",
+        "/World/envs/env_000001/Robot/ral_camera",
+        "/World/envs/env_000001/Robot/ral_optical",
+        "/World/envs/env_000001/Robot/ral_gripper",
+        "/World/envs/env_000001/Robot/ral_left_finger",
+        "/World/envs/env_000001/Robot/ral_right_finger",
+        "/World/envs/env_000001/Robot/ral_tcp"
+      ],
+      "joints": [
+        {
+          "path": "/World/envs/env_000001/Robot/joints/fixed",
+          "type": "PhysicsFixedJoint",
+          "body0": [
+            "/World/envs/env_000001/Robot/world"
+          ],
+          "body1": [
+            "/World/envs/env_000001/Robot/xMateSR5_base"
+          ]
+        },
+        {
+          "path": "/World/envs/env_000001/Robot/joints/joint1",
+          "type": "PhysicsRevoluteJoint",
+          "body0": [
+            "/World/envs/env_000001/Robot/xMateSR5_base"
+          ],
+          "body1": [
+            "/World/envs/env_000001/Robot/xMateSR5_link1"
+          ]
+        },
+        {
+          "path": "/World/envs/env_000001/Robot/joints/joint2",
+          "type": "PhysicsRevoluteJoint",
+          "body0": [
+            "/World/envs/env_000001/Robot/xMateSR5_link1"
+          ],
+          "body1": [
+            "/World/envs/env_000001/Robot/xMateSR5_link2"
+          ]
+        },
+        {
+          "path": "/World/envs/env_000001/Robot/joints/joint3",
+          "type": "PhysicsRevoluteJoint",
+          "body0": [
+            "/World/envs/env_000001/Robot/xMateSR5_link2"
+          ],
+          "body1": [
+            "/World/envs/env_000001/Robot/xMateSR5_link3"
+          ]
+        },
+        {
+          "path": "/World/envs/env_000001/Robot/joints/joint4",
+          "type": "PhysicsRevoluteJoint",
+          "body0": [
+            "/World/envs/env_000001/Robot/xMateSR5_link3"
+          ],
+          "body1": [
+            "/World/envs/env_000001/Robot/xMateSR5_link4"
+          ]
+        },
+        {
+          "path": "/World/envs/env_000001/Robot/joints/joint5",
+          "type": "PhysicsRevoluteJoint",
+          "body0": [
+            "/World/envs/env_000001/Robot/xMateSR5_link4"
+          ],
+          "body1": [
+            "/World/envs/env_000001/Robot/xMateSR5_link5"
+          ]
+        },
+        {
+          "path": "/World/envs/env_000001/Robot/joints/joint6",
+          "type": "PhysicsRevoluteJoint",
+          "body0": [
+            "/World/envs/env_000001/Robot/xMateSR5_link5"
+          ],
+          "body1": [
+            "/World/envs/env_000001/Robot/xMateSR5_link6"
+          ]
+        },
+        {
+          "path": "/World/envs/env_000001/Robot/joints/ral_plate_fixed",
+          "type": "PhysicsFixedJoint",
+          "body0": [
+            "/World/envs/env_000001/Robot/xMateSR5_link6"
+          ],
+          "body1": [
+            "/World/envs/env_000001/Robot/ral_plate"
+          ]
+        },
+        {
+          "path": "/World/envs/env_000001/Robot/joints/ral_camera_fixed",
+          "type": "PhysicsFixedJoint",
+          "body0": [
+            "/World/envs/env_000001/Robot/ral_plate"
+          ],
+          "body1": [
+            "/World/envs/env_000001/Robot/ral_camera"
+          ]
+        },
+        {
+          "path": "/World/envs/env_000001/Robot/joints/ral_optical_fixed",
+          "type": "PhysicsFixedJoint",
+          "body0": [
+            "/World/envs/env_000001/Robot/ral_camera"
+          ],
+          "body1": [
+            "/World/envs/env_000001/Robot/ral_optical"
+          ]
+        },
+        {
+          "path": "/World/envs/env_000001/Robot/joints/ral_gripper_fixed",
+          "type": "PhysicsFixedJoint",
+          "body0": [
+            "/World/envs/env_000001/Robot/ral_plate"
+          ],
+          "body1": [
+            "/World/envs/env_000001/Robot/ral_gripper"
+          ]
+        },
+        {
+          "path": "/World/envs/env_000001/Robot/joints/ral_left_jaw",
+          "type": "PhysicsPrismaticJoint",
+          "body0": [
+            "/World/envs/env_000001/Robot/ral_gripper"
+          ],
+          "body1": [
+            "/World/envs/env_000001/Robot/ral_left_finger"
+          ]
+        },
+        {
+          "path": "/World/envs/env_000001/Robot/joints/ral_right_jaw",
+          "type": "PhysicsPrismaticJoint",
+          "body0": [
+            "/World/envs/env_000001/Robot/ral_gripper"
+          ],
+          "body1": [
+            "/World/envs/env_000001/Robot/ral_right_finger"
+          ]
+        },
+        {
+          "path": "/World/envs/env_000001/Robot/joints/ral_tcp_fixed",
+          "type": "PhysicsFixedJoint",
+          "body0": [
+            "/World/envs/env_000001/Robot/ral_gripper"
+          ],
+          "body1": [
+            "/World/envs/env_000001/Robot/ral_tcp"
+          ]
+        },
+        {
+          "path": "/World/envs/env_000001/Robot/root_joint",
+          "type": "PhysicsFixedJoint",
+          "body0": [],
+          "body1": [
+            "/World/envs/env_000001/Robot/world"
+          ]
+        }
+      ],
+      "children": [
+        "/World/envs/env_000001/Robot/Looks",
+        "/World/envs/env_000001/Robot/joints",
+        "/World/envs/env_000001/Robot/world",
+        "/World/envs/env_000001/Robot/xMateSR5_base",
+        "/World/envs/env_000001/Robot/xMateSR5_link1",
+        "/World/envs/env_000001/Robot/xMateSR5_link2",
+        "/World/envs/env_000001/Robot/xMateSR5_link3",
+        "/World/envs/env_000001/Robot/xMateSR5_link4",
+        "/World/envs/env_000001/Robot/xMateSR5_link5",
+        "/World/envs/env_000001/Robot/xMateSR5_link6",
+        "/World/envs/env_000001/Robot/ral_plate",
+        "/World/envs/env_000001/Robot/ral_camera",
+        "/World/envs/env_000001/Robot/ral_optical",
+        "/World/envs/env_000001/Robot/ral_gripper",
+        "/World/envs/env_000001/Robot/ral_left_finger",
+        "/World/envs/env_000001/Robot/ral_right_finger",
+        "/World/envs/env_000001/Robot/ral_tcp",
+        "/World/envs/env_000001/Robot/root_joint"
+      ]
+    },
+    {
+      "path": "/World/envs/env_000002/Robot",
+      "valid": true,
+      "roots": [
+        "/World/envs/env_000002/Robot/root_joint"
+      ],
+      "bodies": [
+        "/World/envs/env_000002/Robot/world",
+        "/World/envs/env_000002/Robot/xMateSR5_base",
+        "/World/envs/env_000002/Robot/xMateSR5_link1",
+        "/World/envs/env_000002/Robot/xMateSR5_link2",
+        "/World/envs/env_000002/Robot/xMateSR5_link3",
+        "/World/envs/env_000002/Robot/xMateSR5_link4",
+        "/World/envs/env_000002/Robot/xMateSR5_link5",
+        "/World/envs/env_000002/Robot/xMateSR5_link6",
+        "/World/envs/env_000002/Robot/ral_plate",
+        "/World/envs/env_000002/Robot/ral_camera",
+        "/World/envs/env_000002/Robot/ral_optical",
+        "/World/envs/env_000002/Robot/ral_gripper",
+        "/World/envs/env_000002/Robot/ral_left_finger",
+        "/World/envs/env_000002/Robot/ral_right_finger",
+        "/World/envs/env_000002/Robot/ral_tcp"
+      ],
+      "joints": [
+        {
+          "path": "/World/envs/env_000002/Robot/joints/fixed",
+          "type": "PhysicsFixedJoint",
+          "body0": [
+            "/World/envs/env_000002/Robot/world"
+          ],
+          "body1": [
+            "/World/envs/env_000002/Robot/xMateSR5_base"
+          ]
+        },
+        {
+          "path": "/World/envs/env_000002/Robot/joints/joint1",
+          "type": "PhysicsRevoluteJoint",
+          "body0": [
+            "/World/envs/env_000002/Robot/xMateSR5_base"
+          ],
+          "body1": [
+            "/World/envs/env_000002/Robot/xMateSR5_link1"
+          ]
+        },
+        {
+          "path": "/World/envs/env_000002/Robot/joints/joint2",
+          "type": "PhysicsRevoluteJoint",
+          "body0": [
+            "/World/envs/env_000002/Robot/xMateSR5_link1"
+          ],
+          "body1": [
+            "/World/envs/env_000002/Robot/xMateSR5_link2"
+          ]
+        },
+        {
+          "path": "/World/envs/env_000002/Robot/joints/joint3",
+          "type": "PhysicsRevoluteJoint",
+          "body0": [
+            "/World/envs/env_000002/Robot/xMateSR5_link2"
+          ],
+          "body1": [
+            "/World/envs/env_000002/Robot/xMateSR5_link3"
+          ]
+        },
+        {
+          "path": "/World/envs/env_000002/Robot/joints/joint4",
+          "type": "PhysicsRevoluteJoint",
+          "body0": [
+            "/World/envs/env_000002/Robot/xMateSR5_link3"
+          ],
+          "body1": [
+            "/World/envs/env_000002/Robot/xMateSR5_link4"
+          ]
+        },
+        {
+          "path": "/World/envs/env_000002/Robot/joints/joint5",
+          "type": "PhysicsRevoluteJoint",
+          "body0": [
+            "/World/envs/env_000002/Robot/xMateSR5_link4"
+          ],
+          "body1": [
+            "/World/envs/env_000002/Robot/xMateSR5_link5"
+          ]
+        },
+        {
+          "path": "/World/envs/env_000002/Robot/joints/joint6",
+          "type": "PhysicsRevoluteJoint",
+          "body0": [
+            "/World/envs/env_000002/Robot/xMateSR5_link5"
+          ],
+          "body1": [
+            "/World/envs/env_000002/Robot/xMateSR5_link6"
+          ]
+        },
+        {
+          "path": "/World/envs/env_000002/Robot/joints/ral_plate_fixed",
+          "type": "PhysicsFixedJoint",
+          "body0": [
+            "/World/envs/env_000002/Robot/xMateSR5_link6"
+          ],
+          "body1": [
+            "/World/envs/env_000002/Robot/ral_plate"
+          ]
+        },
+        {
+          "path": "/World/envs/env_000002/Robot/joints/ral_camera_fixed",
+          "type": "PhysicsFixedJoint",
+          "body0": [
+            "/World/envs/env_000002/Robot/ral_plate"
+          ],
+          "body1": [
+            "/World/envs/env_000002/Robot/ral_camera"
+          ]
+        },
+        {
+          "path": "/World/envs/env_000002/Robot/joints/ral_optical_fixed",
+          "type": "PhysicsFixedJoint",
+          "body0": [
+            "/World/envs/env_000002/Robot/ral_camera"
+          ],
+          "body1": [
+            "/World/envs/env_000002/Robot/ral_optical"
+          ]
+        },
+        {
+          "path": "/World/envs/env_000002/Robot/joints/ral_gripper_fixed",
+          "type": "PhysicsFixedJoint",
+          "body0": [
+            "/World/envs/env_000002/Robot/ral_plate"
+          ],
+          "body1": [
+            "/World/envs/env_000002/Robot/ral_gripper"
+          ]
+        },
+        {
+          "path": "/World/envs/env_000002/Robot/joints/ral_left_jaw",
+          "type": "PhysicsPrismaticJoint",
+          "body0": [
+            "/World/envs/env_000002/Robot/ral_gripper"
+          ],
+          "body1": [
+            "/World/envs/env_000002/Robot/ral_left_finger"
+          ]
+        },
+        {
+          "path": "/World/envs/env_000002/Robot/joints/ral_right_jaw",
+          "type": "PhysicsPrismaticJoint",
+          "body0": [
+            "/World/envs/env_000002/Robot/ral_gripper"
+          ],
+          "body1": [
+            "/World/envs/env_000002/Robot/ral_right_finger"
+          ]
+        },
+        {
+          "path": "/World/envs/env_000002/Robot/joints/ral_tcp_fixed",
+          "type": "PhysicsFixedJoint",
+          "body0": [
+            "/World/envs/env_000002/Robot/ral_gripper"
+          ],
+          "body1": [
+            "/World/envs/env_000002/Robot/ral_tcp"
+          ]
+        },
+        {
+          "path": "/World/envs/env_000002/Robot/root_joint",
+          "type": "PhysicsFixedJoint",
+          "body0": [],
+          "body1": [
+            "/World/envs/env_000002/Robot/world"
+          ]
+        }
+      ],
+      "children": [
+        "/World/envs/env_000002/Robot/Looks",
+        "/World/envs/env_000002/Robot/joints",
+        "/World/envs/env_000002/Robot/world",
+        "/World/envs/env_000002/Robot/xMateSR5_base",
+        "/World/envs/env_000002/Robot/xMateSR5_link1",
+        "/World/envs/env_000002/Robot/xMateSR5_link2",
+        "/World/envs/env_000002/Robot/xMateSR5_link3",
+        "/World/envs/env_000002/Robot/xMateSR5_link4",
+        "/World/envs/env_000002/Robot/xMateSR5_link5",
+        "/World/envs/env_000002/Robot/xMateSR5_link6",
+        "/World/envs/env_000002/Robot/ral_plate",
+        "/World/envs/env_000002/Robot/ral_camera",
+        "/World/envs/env_000002/Robot/ral_optical",
+        "/World/envs/env_000002/Robot/ral_gripper",
+        "/World/envs/env_000002/Robot/ral_left_finger",
+        "/World/envs/env_000002/Robot/ral_right_finger",
+        "/World/envs/env_000002/Robot/ral_tcp",
+        "/World/envs/env_000002/Robot/root_joint"
+      ]
+    },
+    {
+      "path": "/World/envs/env_000003/Robot",
+      "valid": true,
+      "roots": [
+        "/World/envs/env_000003/Robot/root_joint"
+      ],
+      "bodies": [
+        "/World/envs/env_000003/Robot/world",
+        "/World/envs/env_000003/Robot/xMateSR5_base",
+        "/World/envs/env_000003/Robot/xMateSR5_link1",
+        "/World/envs/env_000003/Robot/xMateSR5_link2",
+        "/World/envs/env_000003/Robot/xMateSR5_link3",
+        "/World/envs/env_000003/Robot/xMateSR5_link4",
+        "/World/envs/env_000003/Robot/xMateSR5_link5",
+        "/World/envs/env_000003/Robot/xMateSR5_link6",
+        "/World/envs/env_000003/Robot/ral_plate",
+        "/World/envs/env_000003/Robot/ral_camera",
+        "/World/envs/env_000003/Robot/ral_optical",
+        "/World/envs/env_000003/Robot/ral_gripper",
+        "/World/envs/env_000003/Robot/ral_left_finger",
+        "/World/envs/env_000003/Robot/ral_right_finger",
+        "/World/envs/env_000003/Robot/ral_tcp"
+      ],
+      "joints": [
+        {
+          "path": "/World/envs/env_000003/Robot/joints/fixed",
+          "type": "PhysicsFixedJoint",
+          "body0": [
+            "/World/envs/env_000003/Robot/world"
+          ],
+          "body1": [
+            "/World/envs/env_000003/Robot/xMateSR5_base"
+          ]
+        },
+        {
+          "path": "/World/envs/env_000003/Robot/joints/joint1",
+          "type": "PhysicsRevoluteJoint",
+          "body0": [
+            "/World/envs/env_000003/Robot/xMateSR5_base"
+          ],
+          "body1": [
+            "/World/envs/env_000003/Robot/xMateSR5_link1"
+          ]
+        },
+        {
+          "path": "/World/envs/env_000003/Robot/joints/joint2",
+          "type": "PhysicsRevoluteJoint",
+          "body0": [
+            "/World/envs/env_000003/Robot/xMateSR5_link1"
+          ],
+          "body1": [
+            "/World/envs/env_000003/Robot/xMateSR5_link2"
+          ]
+        },
+        {
+          "path": "/World/envs/env_000003/Robot/joints/joint3",
+          "type": "PhysicsRevoluteJoint",
+          "body0": [
+            "/World/envs/env_000003/Robot/xMateSR5_link2"
+          ],
+          "body1": [
+            "/World/envs/env_000003/Robot/xMateSR5_link3"
+          ]
+        },
+        {
+          "path": "/World/envs/env_000003/Robot/joints/joint4",
+          "type": "PhysicsRevoluteJoint",
+          "body0": [
+            "/World/envs/env_000003/Robot/xMateSR5_link3"
+          ],
+          "body1": [
+            "/World/envs/env_000003/Robot/xMateSR5_link4"
+          ]
+        },
+        {
+          "path": "/World/envs/env_000003/Robot/joints/joint5",
+          "type": "PhysicsRevoluteJoint",
+          "body0": [
+            "/World/envs/env_000003/Robot/xMateSR5_link4"
+          ],
+          "body1": [
+            "/World/envs/env_000003/Robot/xMateSR5_link5"
+          ]
+        },
+        {
+          "path": "/World/envs/env_000003/Robot/joints/joint6",
+          "type": "PhysicsRevoluteJoint",
+          "body0": [
+            "/World/envs/env_000003/Robot/xMateSR5_link5"
+          ],
+          "body1": [
+            "/World/envs/env_000003/Robot/xMateSR5_link6"
+          ]
+        },
+        {
+          "path": "/World/envs/env_000003/Robot/joints/ral_plate_fixed",
+          "type": "PhysicsFixedJoint",
+          "body0": [
+            "/World/envs/env_000003/Robot/xMateSR5_link6"
+          ],
+          "body1": [
+            "/World/envs/env_000003/Robot/ral_plate"
+          ]
+        },
+        {
+          "path": "/World/envs/env_000003/Robot/joints/ral_camera_fixed",
+          "type": "PhysicsFixedJoint",
+          "body0": [
+            "/World/envs/env_000003/Robot/ral_plate"
+          ],
+          "body1": [
+            "/World/envs/env_000003/Robot/ral_camera"
+          ]
+        },
+        {
+          "path": "/World/envs/env_000003/Robot/joints/ral_optical_fixed",
+          "type": "PhysicsFixedJoint",
+          "body0": [
+            "/World/envs/env_000003/Robot/ral_camera"
+          ],
+          "body1": [
+            "/World/envs/env_000003/Robot/ral_optical"
+          ]
+        },
+        {
+          "path": "/World/envs/env_000003/Robot/joints/ral_gripper_fixed",
+          "type": "PhysicsFixedJoint",
+          "body0": [
+            "/World/envs/env_000003/Robot/ral_plate"
+          ],
+          "body1": [
+            "/World/envs/env_000003/Robot/ral_gripper"
+          ]
+        },
+        {
+          "path": "/World/envs/env_000003/Robot/joints/ral_left_jaw",
+          "type": "PhysicsPrismaticJoint",
+          "body0": [
+            "/World/envs/env_000003/Robot/ral_gripper"
+          ],
+          "body1": [
+            "/World/envs/env_000003/Robot/ral_left_finger"
+          ]
+        },
+        {
+          "path": "/World/envs/env_000003/Robot/joints/ral_right_jaw",
+          "type": "PhysicsPrismaticJoint",
+          "body0": [
+            "/World/envs/env_000003/Robot/ral_gripper"
+          ],
+          "body1": [
+            "/World/envs/env_000003/Robot/ral_right_finger"
+          ]
+        },
+        {
+          "path": "/World/envs/env_000003/Robot/joints/ral_tcp_fixed",
+          "type": "PhysicsFixedJoint",
+          "body0": [
+            "/World/envs/env_000003/Robot/ral_gripper"
+          ],
+          "body1": [
+            "/World/envs/env_000003/Robot/ral_tcp"
+          ]
+        },
+        {
+          "path": "/World/envs/env_000003/Robot/root_joint",
+          "type": "PhysicsFixedJoint",
+          "body0": [],
+          "body1": [
+            "/World/envs/env_000003/Robot/world"
+          ]
+        }
+      ],
+      "children": [
+        "/World/envs/env_000003/Robot/Looks",
+        "/World/envs/env_000003/Robot/joints",
+        "/World/envs/env_000003/Robot/world",
+        "/World/envs/env_000003/Robot/xMateSR5_base",
+        "/World/envs/env_000003/Robot/xMateSR5_link1",
+        "/World/envs/env_000003/Robot/xMateSR5_link2",
+        "/World/envs/env_000003/Robot/xMateSR5_link3",
+        "/World/envs/env_000003/Robot/xMateSR5_link4",
+        "/World/envs/env_000003/Robot/xMateSR5_link5",
+        "/World/envs/env_000003/Robot/xMateSR5_link6",
+        "/World/envs/env_000003/Robot/ral_plate",
+        "/World/envs/env_000003/Robot/ral_camera",
+        "/World/envs/env_000003/Robot/ral_optical",
+        "/World/envs/env_000003/Robot/ral_gripper",
+        "/World/envs/env_000003/Robot/ral_left_finger",
+        "/World/envs/env_000003/Robot/ral_right_finger",
+        "/World/envs/env_000003/Robot/ral_tcp",
+        "/World/envs/env_000003/Robot/root_joint"
+      ]
+    },
+    {
+      "path": "/World/envs/env_000004/Robot",
+      "valid": true,
+      "roots": [
+        "/World/envs/env_000004/Robot/root_joint"
+      ],
+      "bodies": [
+        "/World/envs/env_000004/Robot/world",
+        "/World/envs/env_000004/Robot/xMateSR5_base",
+        "/World/envs/env_000004/Robot/xMateSR5_link1",
+        "/World/envs/env_000004/Robot/xMateSR5_link2",
+        "/World/envs/env_000004/Robot/xMateSR5_link3",
+        "/World/envs/env_000004/Robot/xMateSR5_link4",
+        "/World/envs/env_000004/Robot/xMateSR5_link5",
+        "/World/envs/env_000004/Robot/xMateSR5_link6",
+        "/World/envs/env_000004/Robot/ral_plate",
+        "/World/envs/env_000004/Robot/ral_camera",
+        "/World/envs/env_000004/Robot/ral_optical",
+        "/World/envs/env_000004/Robot/ral_gripper",
+        "/World/envs/env_000004/Robot/ral_left_finger",
+        "/World/envs/env_000004/Robot/ral_right_finger",
+        "/World/envs/env_000004/Robot/ral_tcp"
+      ],
+      "joints": [
+        {
+          "path": "/World/envs/env_000004/Robot/joints/fixed",
+          "type": "PhysicsFixedJoint",
+          "body0": [
+            "/World/envs/env_000004/Robot/world"
+          ],
+          "body1": [
+            "/World/envs/env_000004/Robot/xMateSR5_base"
+          ]
+        },
+        {
+          "path": "/World/envs/env_000004/Robot/joints/joint1",
+          "type": "PhysicsRevoluteJoint",
+          "body0": [
+            "/World/envs/env_000004/Robot/xMateSR5_base"
+          ],
+          "body1": [
+            "/World/envs/env_000004/Robot/xMateSR5_link1"
+          ]
+        },
+        {
+          "path": "/World/envs/env_000004/Robot/joints/joint2",
+          "type": "PhysicsRevoluteJoint",
+          "body0": [
+            "/World/envs/env_000004/Robot/xMateSR5_link1"
+          ],
+          "body1": [
+            "/World/envs/env_000004/Robot/xMateSR5_link2"
+          ]
+        },
+        {
+          "path": "/World/envs/env_000004/Robot/joints/joint3",
+          "type": "PhysicsRevoluteJoint",
+          "body0": [
+            "/World/envs/env_000004/Robot/xMateSR5_link2"
+          ],
+          "body1": [
+            "/World/envs/env_000004/Robot/xMateSR5_link3"
+          ]
+        },
+        {
+          "path": "/World/envs/env_000004/Robot/joints/joint4",
+          "type": "PhysicsRevoluteJoint",
+          "body0": [
+            "/World/envs/env_000004/Robot/xMateSR5_link3"
+          ],
+          "body1": [
+            "/World/envs/env_000004/Robot/xMateSR5_link4"
+          ]
+        },
+        {
+          "path": "/World/envs/env_000004/Robot/joints/joint5",
+          "type": "PhysicsRevoluteJoint",
+          "body0": [
+            "/World/envs/env_000004/Robot/xMateSR5_link4"
+          ],
+          "body1": [
+            "/World/envs/env_000004/Robot/xMateSR5_link5"
+          ]
+        },
+        {
+          "path": "/World/envs/env_000004/Robot/joints/joint6",
+          "type": "PhysicsRevoluteJoint",
+          "body0": [
+            "/World/envs/env_000004/Robot/xMateSR5_link5"
+          ],
+          "body1": [
+            "/World/envs/env_000004/Robot/xMateSR5_link6"
+          ]
+        },
+        {
+          "path": "/World/envs/env_000004/Robot/joints/ral_plate_fixed",
+          "type": "PhysicsFixedJoint",
+          "body0": [
+            "/World/envs/env_000004/Robot/xMateSR5_link6"
+          ],
+          "body1": [
+            "/World/envs/env_000004/Robot/ral_plate"
+          ]
+        },
+        {
+          "path": "/World/envs/env_000004/Robot/joints/ral_camera_fixed",
+          "type": "PhysicsFixedJoint",
+          "body0": [
+            "/World/envs/env_000004/Robot/ral_plate"
+          ],
+          "body1": [
+            "/World/envs/env_000004/Robot/ral_camera"
+          ]
+        },
+        {
+          "path": "/World/envs/env_000004/Robot/joints/ral_optical_fixed",
+          "type": "PhysicsFixedJoint",
+          "body0": [
+            "/World/envs/env_000004/Robot/ral_camera"
+          ],
+          "body1": [
+            "/World/envs/env_000004/Robot/ral_optical"
+          ]
+        },
+        {
+          "path": "/World/envs/env_000004/Robot/joints/ral_gripper_fixed",
+          "type": "PhysicsFixedJoint",
+          "body0": [
+            "/World/envs/env_000004/Robot/ral_plate"
+          ],
+          "body1": [
+            "/World/envs/env_000004/Robot/ral_gripper"
+          ]
+        },
+        {
+          "path": "/World/envs/env_000004/Robot/joints/ral_left_jaw",
+          "type": "PhysicsPrismaticJoint",
+          "body0": [
+            "/World/envs/env_000004/Robot/ral_gripper"
+          ],
+          "body1": [
+            "/World/envs/env_000004/Robot/ral_left_finger"
+          ]
+        },
+        {
+          "path": "/World/envs/env_000004/Robot/joints/ral_right_jaw",
+          "type": "PhysicsPrismaticJoint",
+          "body0": [
+            "/World/envs/env_000004/Robot/ral_gripper"
+          ],
+          "body1": [
+            "/World/envs/env_000004/Robot/ral_right_finger"
+          ]
+        },
+        {
+          "path": "/World/envs/env_000004/Robot/joints/ral_tcp_fixed",
+          "type": "PhysicsFixedJoint",
+          "body0": [
+            "/World/envs/env_000004/Robot/ral_gripper"
+          ],
+          "body1": [
+            "/World/envs/env_000004/Robot/ral_tcp"
+          ]
+        },
+        {
+          "path": "/World/envs/env_000004/Robot/root_joint",
+          "type": "PhysicsFixedJoint",
+          "body0": [],
+          "body1": [
+            "/World/envs/env_000004/Robot/world"
+          ]
+        }
+      ],
+      "children": [
+        "/World/envs/env_000004/Robot/Looks",
+        "/World/envs/env_000004/Robot/joints",
+        "/World/envs/env_000004/Robot/world",
+        "/World/envs/env_000004/Robot/xMateSR5_base",
+        "/World/envs/env_000004/Robot/xMateSR5_link1",
+        "/World/envs/env_000004/Robot/xMateSR5_link2",
+        "/World/envs/env_000004/Robot/xMateSR5_link3",
+        "/World/envs/env_000004/Robot/xMateSR5_link4",
+        "/World/envs/env_000004/Robot/xMateSR5_link5",
+        "/World/envs/env_000004/Robot/xMateSR5_link6",
+        "/World/envs/env_000004/Robot/ral_plate",
+        "/World/envs/env_000004/Robot/ral_camera",
+        "/World/envs/env_000004/Robot/ral_optical",
+        "/World/envs/env_000004/Robot/ral_gripper",
+        "/World/envs/env_000004/Robot/ral_left_finger",
+        "/World/envs/env_000004/Robot/ral_right_finger",
+        "/World/envs/env_000004/Robot/ral_tcp",
+        "/World/envs/env_000004/Robot/root_joint"
+      ]
+    },
+    {
+      "path": "/World/envs/env_000005/Robot",
+      "valid": true,
+      "roots": [
+        "/World/envs/env_000005/Robot/root_joint"
+      ],
+      "bodies": [
+        "/World/envs/env_000005/Robot/world",
+        "/World/envs/env_000005/Robot/xMateSR5_base",
+        "/World/envs/env_000005/Robot/xMateSR5_link1",
+        "/World/envs/env_000005/Robot/xMateSR5_link2",
+        "/World/envs/env_000005/Robot/xMateSR5_link3",
+        "/World/envs/env_000005/Robot/xMateSR5_link4",
+        "/World/envs/env_000005/Robot/xMateSR5_link5",
+        "/World/envs/env_000005/Robot/xMateSR5_link6",
+        "/World/envs/env_000005/Robot/ral_plate",
+        "/World/envs/env_000005/Robot/ral_camera",
+        "/World/envs/env_000005/Robot/ral_optical",
+        "/World/envs/env_000005/Robot/ral_gripper",
+        "/World/envs/env_000005/Robot/ral_left_finger",
+        "/World/envs/env_000005/Robot/ral_right_finger",
+        "/World/envs/env_000005/Robot/ral_tcp"
+      ],
+      "joints": [
+        {
+          "path": "/World/envs/env_000005/Robot/joints/fixed",
+          "type": "PhysicsFixedJoint",
+          "body0": [
+            "/World/envs/env_000005/Robot/world"
+          ],
+          "body1": [
+            "/World/envs/env_000005/Robot/xMateSR5_base"
+          ]
+        },
+        {
+          "path": "/World/envs/env_000005/Robot/joints/joint1",
+          "type": "PhysicsRevoluteJoint",
+          "body0": [
+            "/World/envs/env_000005/Robot/xMateSR5_base"
+          ],
+          "body1": [
+            "/World/envs/env_000005/Robot/xMateSR5_link1"
+          ]
+        },
+        {
+          "path": "/World/envs/env_000005/Robot/joints/joint2",
+          "type": "PhysicsRevoluteJoint",
+          "body0": [
+            "/World/envs/env_000005/Robot/xMateSR5_link1"
+          ],
+          "body1": [
+            "/World/envs/env_000005/Robot/xMateSR5_link2"
+          ]
+        },
+        {
+          "path": "/World/envs/env_000005/Robot/joints/joint3",
+          "type": "PhysicsRevoluteJoint",
+          "body0": [
+            "/World/envs/env_000005/Robot/xMateSR5_link2"
+          ],
+          "body1": [
+            "/World/envs/env_000005/Robot/xMateSR5_link3"
+          ]
+        },
+        {
+          "path": "/World/envs/env_000005/Robot/joints/joint4",
+          "type": "PhysicsRevoluteJoint",
+          "body0": [
+            "/World/envs/env_000005/Robot/xMateSR5_link3"
+          ],
+          "body1": [
+            "/World/envs/env_000005/Robot/xMateSR5_link4"
+          ]
+        },
+        {
+          "path": "/World/envs/env_000005/Robot/joints/joint5",
+          "type": "PhysicsRevoluteJoint",
+          "body0": [
+            "/World/envs/env_000005/Robot/xMateSR5_link4"
+          ],
+          "body1": [
+            "/World/envs/env_000005/Robot/xMateSR5_link5"
+          ]
+        },
+        {
+          "path": "/World/envs/env_000005/Robot/joints/joint6",
+          "type": "PhysicsRevoluteJoint",
+          "body0": [
+            "/World/envs/env_000005/Robot/xMateSR5_link5"
+          ],
+          "body1": [
+            "/World/envs/env_000005/Robot/xMateSR5_link6"
+          ]
+        },
+        {
+          "path": "/World/envs/env_000005/Robot/joints/ral_plate_fixed",
+          "type": "PhysicsFixedJoint",
+          "body0": [
+            "/World/envs/env_000005/Robot/xMateSR5_link6"
+          ],
+          "body1": [
+            "/World/envs/env_000005/Robot/ral_plate"
+          ]
+        },
+        {
+          "path": "/World/envs/env_000005/Robot/joints/ral_camera_fixed",
+          "type": "PhysicsFixedJoint",
+          "body0": [
+            "/World/envs/env_000005/Robot/ral_plate"
+          ],
+          "body1": [
+            "/World/envs/env_000005/Robot/ral_camera"
+          ]
+        },
+        {
+          "path": "/World/envs/env_000005/Robot/joints/ral_optical_fixed",
+          "type": "PhysicsFixedJoint",
+          "body0": [
+            "/World/envs/env_000005/Robot/ral_camera"
+          ],
+          "body1": [
+            "/World/envs/env_000005/Robot/ral_optical"
+          ]
+        },
+        {
+          "path": "/World/envs/env_000005/Robot/joints/ral_gripper_fixed",
+          "type": "PhysicsFixedJoint",
+          "body0": [
+            "/World/envs/env_000005/Robot/ral_plate"
+          ],
+          "body1": [
+            "/World/envs/env_000005/Robot/ral_gripper"
+          ]
+        },
+        {
+          "path": "/World/envs/env_000005/Robot/joints/ral_left_jaw",
+          "type": "PhysicsPrismaticJoint",
+          "body0": [
+            "/World/envs/env_000005/Robot/ral_gripper"
+          ],
+          "body1": [
+            "/World/envs/env_000005/Robot/ral_left_finger"
+          ]
+        },
+        {
+          "path": "/World/envs/env_000005/Robot/joints/ral_right_jaw",
+          "type": "PhysicsPrismaticJoint",
+          "body0": [
+            "/World/envs/env_000005/Robot/ral_gripper"
+          ],
+          "body1": [
+            "/World/envs/env_000005/Robot/ral_right_finger"
+          ]
+        },
+        {
+          "path": "/World/envs/env_000005/Robot/joints/ral_tcp_fixed",
+          "type": "PhysicsFixedJoint",
+          "body0": [
+            "/World/envs/env_000005/Robot/ral_gripper"
+          ],
+          "body1": [
+            "/World/envs/env_000005/Robot/ral_tcp"
+          ]
+        },
+        {
+          "path": "/World/envs/env_000005/Robot/root_joint",
+          "type": "PhysicsFixedJoint",
+          "body0": [],
+          "body1": [
+            "/World/envs/env_000005/Robot/world"
+          ]
+        }
+      ],
+      "children": [
+        "/World/envs/env_000005/Robot/Looks",
+        "/World/envs/env_000005/Robot/joints",
+        "/World/envs/env_000005/Robot/world",
+        "/World/envs/env_000005/Robot/xMateSR5_base",
+        "/World/envs/env_000005/Robot/xMateSR5_link1",
+        "/World/envs/env_000005/Robot/xMateSR5_link2",
+        "/World/envs/env_000005/Robot/xMateSR5_link3",
+        "/World/envs/env_000005/Robot/xMateSR5_link4",
+        "/World/envs/env_000005/Robot/xMateSR5_link5",
+        "/World/envs/env_000005/Robot/xMateSR5_link6",
+        "/World/envs/env_000005/Robot/ral_plate",
+        "/World/envs/env_000005/Robot/ral_camera",
+        "/World/envs/env_000005/Robot/ral_optical",
+        "/World/envs/env_000005/Robot/ral_gripper",
+        "/World/envs/env_000005/Robot/ral_left_finger",
+        "/World/envs/env_000005/Robot/ral_right_finger",
+        "/World/envs/env_000005/Robot/ral_tcp",
+        "/World/envs/env_000005/Robot/root_joint"
+      ]
+    },
+    {
+      "path": "/World/envs/env_000006/Robot",
+      "valid": true,
+      "roots": [
+        "/World/envs/env_000006/Robot/root_joint"
+      ],
+      "bodies": [
+        "/World/envs/env_000006/Robot/world",
+        "/World/envs/env_000006/Robot/xMateSR5_base",
+        "/World/envs/env_000006/Robot/xMateSR5_link1",
+        "/World/envs/env_000006/Robot/xMateSR5_link2",
+        "/World/envs/env_000006/Robot/xMateSR5_link3",
+        "/World/envs/env_000006/Robot/xMateSR5_link4",
+        "/World/envs/env_000006/Robot/xMateSR5_link5",
+        "/World/envs/env_000006/Robot/xMateSR5_link6",
+        "/World/envs/env_000006/Robot/ral_plate",
+        "/World/envs/env_000006/Robot/ral_camera",
+        "/World/envs/env_000006/Robot/ral_optical",
+        "/World/envs/env_000006/Robot/ral_gripper",
+        "/World/envs/env_000006/Robot/ral_left_finger",
+        "/World/envs/env_000006/Robot/ral_right_finger",
+        "/World/envs/env_000006/Robot/ral_tcp"
+      ],
+      "joints": [
+        {
+          "path": "/World/envs/env_000006/Robot/joints/fixed",
+          "type": "PhysicsFixedJoint",
+          "body0": [
+            "/World/envs/env_000006/Robot/world"
+          ],
+          "body1": [
+            "/World/envs/env_000006/Robot/xMateSR5_base"
+          ]
+        },
+        {
+          "path": "/World/envs/env_000006/Robot/joints/joint1",
+          "type": "PhysicsRevoluteJoint",
+          "body0": [
+            "/World/envs/env_000006/Robot/xMateSR5_base"
+          ],
+          "body1": [
+            "/World/envs/env_000006/Robot/xMateSR5_link1"
+          ]
+        },
+        {
+          "path": "/World/envs/env_000006/Robot/joints/joint2",
+          "type": "PhysicsRevoluteJoint",
+          "body0": [
+            "/World/envs/env_000006/Robot/xMateSR5_link1"
+          ],
+          "body1": [
+            "/World/envs/env_000006/Robot/xMateSR5_link2"
+          ]
+        },
+        {
+          "path": "/World/envs/env_000006/Robot/joints/joint3",
+          "type": "PhysicsRevoluteJoint",
+          "body0": [
+            "/World/envs/env_000006/Robot/xMateSR5_link2"
+          ],
+          "body1": [
+            "/World/envs/env_000006/Robot/xMateSR5_link3"
+          ]
+        },
+        {
+          "path": "/World/envs/env_000006/Robot/joints/joint4",
+          "type": "PhysicsRevoluteJoint",
+          "body0": [
+            "/World/envs/env_000006/Robot/xMateSR5_link3"
+          ],
+          "body1": [
+            "/World/envs/env_000006/Robot/xMateSR5_link4"
+          ]
+        },
+        {
+          "path": "/World/envs/env_000006/Robot/joints/joint5",
+          "type": "PhysicsRevoluteJoint",
+          "body0": [
+            "/World/envs/env_000006/Robot/xMateSR5_link4"
+          ],
+          "body1": [
+            "/World/envs/env_000006/Robot/xMateSR5_link5"
+          ]
+        },
+        {
+          "path": "/World/envs/env_000006/Robot/joints/joint6",
+          "type": "PhysicsRevoluteJoint",
+          "body0": [
+            "/World/envs/env_000006/Robot/xMateSR5_link5"
+          ],
+          "body1": [
+            "/World/envs/env_000006/Robot/xMateSR5_link6"
+          ]
+        },
+        {
+          "path": "/World/envs/env_000006/Robot/joints/ral_plate_fixed",
+          "type": "PhysicsFixedJoint",
+          "body0": [
+            "/World/envs/env_000006/Robot/xMateSR5_link6"
+          ],
+          "body1": [
+            "/World/envs/env_000006/Robot/ral_plate"
+          ]
+        },
+        {
+          "path": "/World/envs/env_000006/Robot/joints/ral_camera_fixed",
+          "type": "PhysicsFixedJoint",
+          "body0": [
+            "/World/envs/env_000006/Robot/ral_plate"
+          ],
+          "body1": [
+            "/World/envs/env_000006/Robot/ral_camera"
+          ]
+        },
+        {
+          "path": "/World/envs/env_000006/Robot/joints/ral_optical_fixed",
+          "type": "PhysicsFixedJoint",
+          "body0": [
+            "/World/envs/env_000006/Robot/ral_camera"
+          ],
+          "body1": [
+            "/World/envs/env_000006/Robot/ral_optical"
+          ]
+        },
+        {
+          "path": "/World/envs/env_000006/Robot/joints/ral_gripper_fixed",
+          "type": "PhysicsFixedJoint",
+          "body0": [
+            "/World/envs/env_000006/Robot/ral_plate"
+          ],
+          "body1": [
+            "/World/envs/env_000006/Robot/ral_gripper"
+          ]
+        },
+        {
+          "path": "/World/envs/env_000006/Robot/joints/ral_left_jaw",
+          "type": "PhysicsPrismaticJoint",
+          "body0": [
+            "/World/envs/env_000006/Robot/ral_gripper"
+          ],
+          "body1": [
+            "/World/envs/env_000006/Robot/ral_left_finger"
+          ]
+        },
+        {
+          "path": "/World/envs/env_000006/Robot/joints/ral_right_jaw",
+          "type": "PhysicsPrismaticJoint",
+          "body0": [
+            "/World/envs/env_000006/Robot/ral_gripper"
+          ],
+          "body1": [
+            "/World/envs/env_000006/Robot/ral_right_finger"
+          ]
+        },
+        {
+          "path": "/World/envs/env_000006/Robot/joints/ral_tcp_fixed",
+          "type": "PhysicsFixedJoint",
+          "body0": [
+            "/World/envs/env_000006/Robot/ral_gripper"
+          ],
+          "body1": [
+            "/World/envs/env_000006/Robot/ral_tcp"
+          ]
+        },
+        {
+          "path": "/World/envs/env_000006/Robot/root_joint",
+          "type": "PhysicsFixedJoint",
+          "body0": [],
+          "body1": [
+            "/World/envs/env_000006/Robot/world"
+          ]
+        }
+      ],
+      "children": [
+        "/World/envs/env_000006/Robot/Looks",
+        "/World/envs/env_000006/Robot/joints",
+        "/World/envs/env_000006/Robot/world",
+        "/World/envs/env_000006/Robot/xMateSR5_base",
+        "/World/envs/env_000006/Robot/xMateSR5_link1",
+        "/World/envs/env_000006/Robot/xMateSR5_link2",
+        "/World/envs/env_000006/Robot/xMateSR5_link3",
+        "/World/envs/env_000006/Robot/xMateSR5_link4",
+        "/World/envs/env_000006/Robot/xMateSR5_link5",
+        "/World/envs/env_000006/Robot/xMateSR5_link6",
+        "/World/envs/env_000006/Robot/ral_plate",
+        "/World/envs/env_000006/Robot/ral_camera",
+        "/World/envs/env_000006/Robot/ral_optical",
+        "/World/envs/env_000006/Robot/ral_gripper",
+        "/World/envs/env_000006/Robot/ral_left_finger",
+        "/World/envs/env_000006/Robot/ral_right_finger",
+        "/World/envs/env_000006/Robot/ral_tcp",
+        "/World/envs/env_000006/Robot/root_joint"
+      ]
+    },
+    {
+      "path": "/World/envs/env_000007/Robot",
+      "valid": true,
+      "roots": [
+        "/World/envs/env_000007/Robot/root_joint"
+      ],
+      "bodies": [
+        "/World/envs/env_000007/Robot/world",
+        "/World/envs/env_000007/Robot/xMateSR5_base",
+        "/World/envs/env_000007/Robot/xMateSR5_link1",
+        "/World/envs/env_000007/Robot/xMateSR5_link2",
+        "/World/envs/env_000007/Robot/xMateSR5_link3",
+        "/World/envs/env_000007/Robot/xMateSR5_link4",
+        "/World/envs/env_000007/Robot/xMateSR5_link5",
+        "/World/envs/env_000007/Robot/xMateSR5_link6",
+        "/World/envs/env_000007/Robot/ral_plate",
+        "/World/envs/env_000007/Robot/ral_camera",
+        "/World/envs/env_000007/Robot/ral_optical",
+        "/World/envs/env_000007/Robot/ral_gripper",
+        "/World/envs/env_000007/Robot/ral_left_finger",
+        "/World/envs/env_000007/Robot/ral_right_finger",
+        "/World/envs/env_000007/Robot/ral_tcp"
+      ],
+      "joints": [
+        {
+          "path": "/World/envs/env_000007/Robot/joints/fixed",
+          "type": "PhysicsFixedJoint",
+          "body0": [
+            "/World/envs/env_000007/Robot/world"
+          ],
+          "body1": [
+            "/World/envs/env_000007/Robot/xMateSR5_base"
+          ]
+        },
+        {
+          "path": "/World/envs/env_000007/Robot/joints/joint1",
+          "type": "PhysicsRevoluteJoint",
+          "body0": [
+            "/World/envs/env_000007/Robot/xMateSR5_base"
+          ],
+          "body1": [
+            "/World/envs/env_000007/Robot/xMateSR5_link1"
+          ]
+        },
+        {
+          "path": "/World/envs/env_000007/Robot/joints/joint2",
+          "type": "PhysicsRevoluteJoint",
+          "body0": [
+            "/World/envs/env_000007/Robot/xMateSR5_link1"
+          ],
+          "body1": [
+            "/World/envs/env_000007/Robot/xMateSR5_link2"
+          ]
+        },
+        {
+          "path": "/World/envs/env_000007/Robot/joints/joint3",
+          "type": "PhysicsRevoluteJoint",
+          "body0": [
+            "/World/envs/env_000007/Robot/xMateSR5_link2"
+          ],
+          "body1": [
+            "/World/envs/env_000007/Robot/xMateSR5_link3"
+          ]
+        },
+        {
+          "path": "/World/envs/env_000007/Robot/joints/joint4",
+          "type": "PhysicsRevoluteJoint",
+          "body0": [
+            "/World/envs/env_000007/Robot/xMateSR5_link3"
+          ],
+          "body1": [
+            "/World/envs/env_000007/Robot/xMateSR5_link4"
+          ]
+        },
+        {
+          "path": "/World/envs/env_000007/Robot/joints/joint5",
+          "type": "PhysicsRevoluteJoint",
+          "body0": [
+            "/World/envs/env_000007/Robot/xMateSR5_link4"
+          ],
+          "body1": [
+            "/World/envs/env_000007/Robot/xMateSR5_link5"
+          ]
+        },
+        {
+          "path": "/World/envs/env_000007/Robot/joints/joint6",
+          "type": "PhysicsRevoluteJoint",
+          "body0": [
+            "/World/envs/env_000007/Robot/xMateSR5_link5"
+          ],
+          "body1": [
+            "/World/envs/env_000007/Robot/xMateSR5_link6"
+          ]
+        },
+        {
+          "path": "/World/envs/env_000007/Robot/joints/ral_plate_fixed",
+          "type": "PhysicsFixedJoint",
+          "body0": [
+            "/World/envs/env_000007/Robot/xMateSR5_link6"
+          ],
+          "body1": [
+            "/World/envs/env_000007/Robot/ral_plate"
+          ]
+        },
+        {
+          "path": "/World/envs/env_000007/Robot/joints/ral_camera_fixed",
+          "type": "PhysicsFixedJoint",
+          "body0": [
+            "/World/envs/env_000007/Robot/ral_plate"
+          ],
+          "body1": [
+            "/World/envs/env_000007/Robot/ral_camera"
+          ]
+        },
+        {
+          "path": "/World/envs/env_000007/Robot/joints/ral_optical_fixed",
+          "type": "PhysicsFixedJoint",
+          "body0": [
+            "/World/envs/env_000007/Robot/ral_camera"
+          ],
+          "body1": [
+            "/World/envs/env_000007/Robot/ral_optical"
+          ]
+        },
+        {
+          "path": "/World/envs/env_000007/Robot/joints/ral_gripper_fixed",
+          "type": "PhysicsFixedJoint",
+          "body0": [
+            "/World/envs/env_000007/Robot/ral_plate"
+          ],
+          "body1": [
+            "/World/envs/env_000007/Robot/ral_gripper"
+          ]
+        },
+        {
+          "path": "/World/envs/env_000007/Robot/joints/ral_left_jaw",
+          "type": "PhysicsPrismaticJoint",
+          "body0": [
+            "/World/envs/env_000007/Robot/ral_gripper"
+          ],
+          "body1": [
+            "/World/envs/env_000007/Robot/ral_left_finger"
+          ]
+        },
+        {
+          "path": "/World/envs/env_000007/Robot/joints/ral_right_jaw",
+          "type": "PhysicsPrismaticJoint",
+          "body0": [
+            "/World/envs/env_000007/Robot/ral_gripper"
+          ],
+          "body1": [
+            "/World/envs/env_000007/Robot/ral_right_finger"
+          ]
+        },
+        {
+          "path": "/World/envs/env_000007/Robot/joints/ral_tcp_fixed",
+          "type": "PhysicsFixedJoint",
+          "body0": [
+            "/World/envs/env_000007/Robot/ral_gripper"
+          ],
+          "body1": [
+            "/World/envs/env_000007/Robot/ral_tcp"
+          ]
+        },
+        {
+          "path": "/World/envs/env_000007/Robot/root_joint",
+          "type": "PhysicsFixedJoint",
+          "body0": [],
+          "body1": [
+            "/World/envs/env_000007/Robot/world"
+          ]
+        }
+      ],
+      "children": [
+        "/World/envs/env_000007/Robot/Looks",
+        "/World/envs/env_000007/Robot/joints",
+        "/World/envs/env_000007/Robot/world",
+        "/World/envs/env_000007/Robot/xMateSR5_base",
+        "/World/envs/env_000007/Robot/xMateSR5_link1",
+        "/World/envs/env_000007/Robot/xMateSR5_link2",
+        "/World/envs/env_000007/Robot/xMateSR5_link3",
+        "/World/envs/env_000007/Robot/xMateSR5_link4",
+        "/World/envs/env_000007/Robot/xMateSR5_link5",
+        "/World/envs/env_000007/Robot/xMateSR5_link6",
+        "/World/envs/env_000007/Robot/ral_plate",
+        "/World/envs/env_000007/Robot/ral_camera",
+        "/World/envs/env_000007/Robot/ral_optical",
+        "/World/envs/env_000007/Robot/ral_gripper",
+        "/World/envs/env_000007/Robot/ral_left_finger",
+        "/World/envs/env_000007/Robot/ral_right_finger",
+        "/World/envs/env_000007/Robot/ral_tcp",
+        "/World/envs/env_000007/Robot/root_joint"
+      ]
+    }
+  ]
+}
