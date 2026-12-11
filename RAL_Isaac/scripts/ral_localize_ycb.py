@@ -10,7 +10,12 @@ import json
 import os
 from pathlib import Path
 import subprocess
+import sys
+import traceback
 from urllib.parse import urljoin, urlsplit
+
+# Capture the user's shell proxy and certificate environment before Kit startup.
+_CURL_ENV = os.environ.copy()
 
 # In an IsaacLab conda environment pxr is exposed after Kit starts.
 # Prefer an already available OpenUSD installation; never pip-install into Isaac.
@@ -58,7 +63,17 @@ def main():
         if not f.is_file():
             tmp=f.with_name(f.name+".part")
             print("DOWNLOAD",origin,flush=True)
-            subprocess.run(["curl","--fail","--location","--retry","2","--connect-timeout","10","--max-time","120","--silent","--show-error","--output",str(tmp),origin],check=True)
+            tmp.unlink(missing_ok=True)
+            cmd=["curl","--fail","--location","--http1.1","--retry","4",
+                 "--retry-all-errors","--retry-delay","2","--connect-timeout","15",
+                 "--max-time","120","--retry-max-time","300","--silent",
+                 "--show-error","--output",str(tmp),origin]
+            try:
+                subprocess.run(cmd,env=_CURL_ENV,check=True)
+            except subprocess.CalledProcessError as exc:
+                tmp.unlink(missing_ok=True)
+                raise RuntimeError(f"curl exit {exc.returncode}; failed to download {origin}. "
+                                   f"Download in your shell into {f} and rerun.") from exc
             if not tmp.stat().st_size:raise RuntimeError("Empty remote asset: "+origin)
             tmp.replace(f)
         downloads[origin]=dict(path=str(f),sha256=digest(f))
@@ -129,6 +144,13 @@ def main():
 if __name__=="__main__":
     try:
         main()
-    finally:
+    except Exception:
+        traceback.print_exc()
+        sys.stdout.flush()
+        sys.stderr.flush()
+        # Kit shutdown can otherwise conceal a failure or replace its exit code.
         if _app is not None:
-            _app.close()
+            os._exit(1)
+        raise
+    if _app is not None:
+        _app.close()
