@@ -25,6 +25,7 @@ p.add_argument("--drop-mode",choices=["identity","yaw","so3"],default="identity"
 p.add_argument("--jaw-effort",type=float,default=35.)
 p.add_argument("--min-down",type=float,default=.25)
 p.add_argument("--grasp-budget",type=int,default=30)
+p.add_argument("--graspnet-collision-thresh",type=float,default=.01,help="GraspNet point-cloud collision filter threshold; default is original 0.01")
 p.add_argument("--candidate-policy",choices=["vertical","score"],default="score")
 p.add_argument("--reference-camera",choices=["wrist","external"],default="wrist")
 p.add_argument("--keep-rgbd",action="store_true",default=True)
@@ -130,6 +131,9 @@ try:
     if a.reference_camera!="wrist":raise ValueError("State-bank grasp proposals must use wrist camera only")
     if not 1<=a.top_k<=10 or a.grasp_budget<a.top_k:raise ValueError("Use at most ten executable candidates")
     if not (a.settle_timeout_s>=a.settle_window_s>=.5 and min(a.settle_linear_mps,a.settle_angular_radps,a.settle_position_m,a.settle_angle_deg)>0):raise ValueError("Invalid continuous settling settings")
+    if not .005<=a.graspnet_collision_thresh<=.05:raise ValueError("Collision threshold pilot must be in [0.005,0.05]")
+    if a.graspnet_collision_thresh!=.01 and (not joint_collection_pilot or a.robot_dynamics!="gomp"):
+        raise ValueError("Changed collision threshold is restricted to the bounded offline joint collection pilot")
     if a.rank_offset<0: raise ValueError("Rank offset must be nonnegative")
     if not 0<a.jaw_effort<=140 or not 0<=a.min_down<=1: raise ValueError("Invalid grasp pilot settings")
     if c["protocol"]!="ral_sr5_calibrated_contract_v1": raise ValueError("Wrong contract")
