@@ -69,8 +69,8 @@ p.add_argument("--case-envs",type=int,default=0,help="Number of audit-video worl
 p.add_argument("--case-rounds",type=int,default=2,help="Record early discovery/perturbation rounds per group")
 p.add_argument("--case-ppo-rounds",type=int,default=2,help="Record first admitted PPO attempts per group")
 p.add_argument("--case-fps",type=int,default=15)
-p.add_argument("--video-style",choices=["original","blue","gray"],default="original",help="Optional presentation palette for recorded-state replays only")
-p.add_argument("--grasp-controller",choices=["legacy","fast"],default="legacy",help="Fast sparse closed-loop trajectory controller; validate against legacy")
+p.add_argument("--video-style",choices=["original","blue","gray","white"],default="original",help="Optional presentation palette for recorded-state replays only")
+p.add_argument("--grasp-controller",choices=["legacy","fast","direct"],default="legacy",help="Legacy, sparse fast, or experimental direct endpoint IK (simulation only)")
 p.add_argument("--grasp-control-stride",type=int,default=2,help="Physics ticks per IK update in fast grasp controller")
 AppLauncher.add_app_launcher_args(p)
 a=p.parse_args()
@@ -107,6 +107,8 @@ try:
         raise ValueError("Presentation styles are restricted to recorded-state video replays")
     if a.online and (min(a.horizon,a.substeps,a.min_positive,a.visual_points,a.easy_screen_count,a.easy_recheck_every)<1 or not 0<a.hard_separation_deg<=90 or a.policy_lr<=0):raise ValueError("Invalid online settings")
     if not 1<=a.grasp_control_stride<=4:raise ValueError("Invalid grasp control stride")
+    if a.grasp_controller=="direct" and not a.replay_spec:
+        raise ValueError("Experimental direct controller is currently limited to recorded pair replay validation")
     if a.from_positive and (a.online or a.seed_first or a.first_positive or a.regression_file or a.replay_spec or a.positive_replay or a.resume or not a.from_positive.is_file()):raise ValueError("From-positive requires a fresh offline run and verified reference")
     if a.first_positive and (a.online or a.seed_first or a.regression_file or a.replay_spec or a.positive_replay or a.resume):raise ValueError("First-positive is a fresh independent offline search")
     if a.positive_replay and (a.online or a.seed_first or a.first_positive or a.regression_file or a.replay_spec or a.resume or a.num_envs!=1 or not a.positive_replay.is_file()):raise ValueError("Positive replay requires a fresh one-world run and first_positive.json")
@@ -195,8 +197,8 @@ def main():
     stage=stage_utils.get_current_stage()
     n=a.num_envs; w=math.ceil(math.sqrt(n))
     origins=torch.tensor([[(i%w)*2.5,(i//w)*2.5,0.] for i in range(n)],device=a.device)
-    blue=a.video_style=="blue";gray=a.video_style=="gray"
-    table_color=(.32,.53,.74) if blue else (.42,.44,.46) if gray else None
+    blue=a.video_style=="blue";gray=a.video_style in ("gray","white")
+    table_color=(.32,.53,.74) if blue else (.82,.82,.82) if a.video_style=="white" else (.42,.44,.46) if gray else None
     table=su.CuboidCfg(size=tuple(2*x for x in c["table"]["half_size"]),collision_props=su.CollisionPropertiesCfg(),
         visual_material=su.PreviewSurfaceCfg(diffuse_color=table_color,roughness=.9) if table_color is not None else None)
     if blue:
@@ -214,7 +216,7 @@ def main():
             visual_material=su.PreviewSurfaceCfg(diffuse_color=grout_color,roughness=1.))
         tile=su.CuboidCfg(size=(pitch-gap,pitch-gap,.012),collision_props=None,
             visual_material=su.PreviewSurfaceCfg(diffuse_color=tile_color,roughness=.96))
-        write(a.out/"video_style.json",dict(style="gray",table_diffuse=list(table_color),tile_diffuse=list(tile_color),grout_diffuse=list(grout_color),
+        write(a.out/"video_style.json",dict(style=a.video_style,table_diffuse=list(table_color),tile_diffuse=list(tile_color),grout_diffuse=list(grout_color),
             tile_pitch_m=pitch,tile_gap_m=gap,floor_extent_m=count*pitch,backdrop_collision=False,
             robot_and_object_materials="original",camera_and_lighting="unchanged"))
     for i,o in enumerate(origins.cpu().tolist()):
