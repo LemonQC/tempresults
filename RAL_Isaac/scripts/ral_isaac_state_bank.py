@@ -1728,6 +1728,7 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
                 # Independent A/B episodes from a shared measured stable pose.
                 # Counterbalance order. Never reset between attempts within either episode.
                 original=snapshot();case.close(reason="matched_audit_initialization")
+                write(base/"initial_drop_settling.json",settle_report)
                 variants={};restores={}
                 for method in ((audit_baseline,audit_variant) if r%2==0 else (audit_variant,audit_baseline)):
                     upgrade=method!="v3"
@@ -1750,16 +1751,20 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
                         v3_known=bool(left and left["episode_known"]),v4_known=bool(right and right["episode_known"]),
                         v3_success=bool(left and left["episode_physical_success"]),v4_success=bool(right and right["episode_physical_success"]),
                         v3_attempts=left["episode_grasp_attempts"] if left else [],v4_attempts=right["episode_grasp_attempts"] if right else []))
-                row=dict(round=r,baseline=audit_baseline,variant=audit_variant,requested=int(requested.sum()),stable=int(valid.sum()),restores=restores,pairs=pairs,wall_seconds=time.time()-start)
+                row=dict(round=r,baseline=audit_baseline,variant=audit_variant,requested=int(requested.sum()),stable=int(valid.sum()),initial_objects=[dict(env=e,object_id=rows[i]["object_id"],requested=bool(requested[i]),stable=bool(valid[i])) for i,e in enumerate(envs)],restores=restores,pairs=pairs,wall_seconds=time.time()-start)
                 reliability_rounds.append(row)
                 write(a.out/f"reliability_round_{r:07d}.json",row)
                 allpairs=[p for rr in reliability_rounds for p in rr["pairs"]]
                 both=[p for p in allpairs if p["matched"]];known=[p for p in both if p["v3_known"] and p["v4_known"]]
                 by_object={}
+                for rr in reliability_rounds:
+                    for oo in rr["initial_objects"]:
+                        v=by_object.setdefault(oo["object_id"],dict(matched=0,v3_success=0,v4_success=0,both_known=0,requested=0,stable=0))
+                        v["requested"]+=int(oo["requested"]);v["stable"]+=int(oo["stable"])
                 for pp in both:
                     v=by_object.setdefault(pp["object_id"],dict(matched=0,v3_success=0,v4_success=0,both_known=0))
                     v["matched"]+=1;v["v3_success"]+=int(pp["v3_success"]);v["v4_success"]+=int(pp["v4_success"]);v["both_known"]+=int(pp["v3_known"] and pp["v4_known"])
-                def totals(ps):return dict(total=len(ps),v3_success=sum(p["v3_success"] for p in ps),v4_success=sum(p["v4_success"] for p in ps),rescued=sum(p["v4_success"] and not p["v3_success"] for p in ps),regressed=sum(p["v3_success"] and not p["v4_success"] for p in ps))
+                def totals(ps):return dict(total=len(ps),v3_success=sum(p["v3_success"] for p in ps),v4_success=sum(p["v4_success"] for p in ps),baseline_success=sum(p["v3_success"] for p in ps),variant_success=sum(p["v4_success"] for p in ps),rescued=sum(p["v4_success"] and not p["v3_success"] for p in ps),regressed=sum(p["v3_success"] and not p["v4_success"] for p in ps))
                 audit=dict(protocol=audit_protocol,baseline=audit_baseline,variant=audit_variant,legacy_metric_keys={"v3":audit_baseline,"v4":audit_variant},training=False,rounds_completed=len(reliability_rounds),requested=sum(rr["requested"] for rr in reliability_rounds),stable=len(allpairs),matched=totals(both),both_known=totals(known),by_object=by_object,physics_world_steps=stats["physics_steps"],candidate_attempts=stats["candidate_attempts"],wall_seconds=sum(rr["wall_seconds"] for rr in reliability_rounds),formal_ready=False)
                 write(a.out/"grasp_reliability_summary.json",audit)
                 print("RAL_GRASP_RELIABILITY",json.dumps(audit),flush=True)
