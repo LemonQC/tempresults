@@ -16,6 +16,8 @@ class GraspNetProvider:
             raise RuntimeError("Set --graspnet-root to installed graspnet-baseline and --graspnet-checkpoint to existing trained weights")
         for sub in ("","models","utils","dataset","pointnet2","knn"):
             sys.path.insert(0,str(root/sub))
+        ext=root.parent/"graspnet_extensions"
+        if ext.is_dir():sys.path.insert(0,str(ext))
         from graspnet import GraspNet,pred_decode
         from graspnetAPI import GraspGroup
         from collision_detector import ModelFreeCollisionDetector
