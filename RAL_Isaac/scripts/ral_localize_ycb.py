@@ -33,6 +33,8 @@ except ModuleNotFoundError as exc:
 IDS={"gomp_seen_001","gomp_seen_002","gomp_seen_004","gomp_seen_005","gomp_seen_006","gomp_seen_007"}
 USD_EXT={".usd",".usdc",".usda"}
 HOST="omniverse-content-production.s3-us-west-2.amazonaws.com"
+# NVIDIA Kit built-in MDL modules are not relative to the USD layer.
+BUILTIN_MDL={"OmniPBR.mdl","OmniPBR_ClearCoat.mdl","OmniSurface.mdl","OmniSurfaceLite.mdl","OmniGlass.mdl","OmniUE4Base.mdl","nvidia/aux_definitions.mdl","nvidia/core_definitions.mdl"}
 
 def digest(p):
     return hashlib.sha256(p.read_bytes()).hexdigest()
@@ -48,7 +50,7 @@ def main():
     dst=copy.deepcopy(src)
     raw=a.cache/"raw"; localized=a.cache/"localized"
     raw.mkdir(parents=True,exist_ok=True); localized.mkdir(parents=True,exist_ok=True)
-    memo={}; downloads={}; layers={}
+    memo={}; downloads={}; layers={}; builtin_mdl=set()
     def remote(s):
         return urlsplit(s).scheme in ("http","https")
     def get_raw(origin):
@@ -102,6 +104,10 @@ def main():
         errors=[]
         def modify(path):
             if not path:return path
+            if path in BUILTIN_MDL:
+                builtin_mdl.add(path)
+                print("KIT_BUILTIN_MDL",path,flush=True)
+                return path
             try:
                 if "<UDIM>" in path or "[" in path:raise RuntimeError("Pattern/package dependency needs explicit handling: "+path)
                 return localize(resolve(origin,path))
@@ -123,7 +129,10 @@ def main():
         target=Path(localize(str(original)))
         # Verify recursively resolved dependencies and actual composed physics.
         dep_layers,assets,unresolved=UsdUtils.ComputeAllDependencies(Sdf.AssetPath(str(target)))
-        if unresolved:raise RuntimeError("Unresolved USD dependencies: "+str(unresolved))
+        # USD dependency walking need not resolve Kit/RTX built-in MDL search
+        # names. Do not waive missing textures, geometry or arbitrary MDL files.
+        remaining=[str(x) for x in unresolved if str(x) not in BUILTIN_MDL]
+        if remaining:raise RuntimeError("Unresolved USD dependencies: "+str(remaining))
         for dep in list(assets)+[x.realPath for x in dep_layers if x.realPath]:
             if remote(str(dep)):raise RuntimeError("Remote dependency remains: "+str(dep))
         stage=Usd.Stage.Open(str(target))
@@ -139,7 +148,7 @@ def main():
         converted.append(row["object_id"])
         print("YCB_LOCAL_OK",row["object_id"],"rigid",len(bodies),"colliders",len(colliders),flush=True)
     if set(converted)!=IDS:raise RuntimeError("Missing expected objects")
-    report=dict(protocol="exact_source_usd_localization_v1",source_manifest=str(a.manifest.resolve()),source_manifest_sha256=digest(a.manifest),objects=converted,downloads=downloads,layers=layers,notes="Asset paths rewritten only; original GOMP files untouched; no 4.5 substitutions.")
+    report=dict(protocol="exact_source_usd_localization_v1",source_manifest=str(a.manifest.resolve()),source_manifest_sha256=digest(a.manifest),objects=converted,downloads=downloads,layers=layers,builtin_mdl=sorted(builtin_mdl),notes="Asset paths rewritten only; original GOMP files untouched; no 4.5 substitutions. Kit built-in MDL resolution is deferred to the renderer.")
     def write(p,obj):
         p.parent.mkdir(parents=True,exist_ok=True)
         tmp=p.with_suffix(".tmp");tmp.write_text(json.dumps(obj,indent=2));tmp.replace(p)
