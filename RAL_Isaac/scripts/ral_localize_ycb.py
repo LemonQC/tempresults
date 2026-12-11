@@ -44,10 +44,17 @@ def main():
     p.add_argument("--manifest",type=Path,default=Path("assets/gomp_manifest.json"))
     p.add_argument("--cache",type=Path,default=Path("assets/local_ycb_cache"))
     p.add_argument("--out",type=Path,default=Path("assets/gomp_manifest_local_ycb.json"))
+    p.add_argument("--split",choices=["pilot","train","unseen","all"],default="pilot")
+    p.add_argument("--asset-root",type=Path,help="Override original GOMP_USD root; verify original SHA256")
+    p.add_argument("--continue-on-error",action="store_true",help="Record every unavailable asset; output contains verified assets only")
     a=p.parse_args()
     a.cache=a.cache.resolve()
     src=json.loads(a.manifest.read_text())
     dst=copy.deepcopy(src)
+    selected=[r for r in dst["objects"] if (r["object_id"] in IDS if a.split=="pilot" else a.split=="all" or r["split"]==a.split)]
+    expected={r["object_id"] for r in selected}
+    if not expected:raise RuntimeError("Empty selected asset split")
+    failures={};ready=[]
     raw=a.cache/"raw"; localized=a.cache/"localized"
     raw.mkdir(parents=True,exist_ok=True); localized.mkdir(parents=True,exist_ok=True)
     memo={}; downloads={}; layers={}; builtin_mdl=set()
@@ -122,39 +129,55 @@ def main():
         layers[origin]=dict(raw_sha256=digest(f),localized_path=str(dest),localized_sha256=digest(dest))
         return str(dest)
     converted=[]
-    for row in dst["objects"]:
-        if row["object_id"] not in IDS:continue
-        original=Path(row["usd_path"]).resolve()
-        if digest(original)!=row["source_sha256"]:raise RuntimeError("Original GOMP hash mismatch "+row["object_id"])
-        target=Path(localize(str(original)))
-        # Verify recursively resolved dependencies and actual composed physics.
-        dep_layers,assets,unresolved=UsdUtils.ComputeAllDependencies(Sdf.AssetPath(str(target)))
-        # USD dependency walking need not resolve Kit/RTX built-in MDL search
-        # names. Do not waive missing textures, geometry or arbitrary MDL files.
-        remaining=[str(x) for x in unresolved if str(x) not in BUILTIN_MDL]
-        if remaining:raise RuntimeError("Unresolved USD dependencies: "+str(remaining))
-        for dep in list(assets)+[x.realPath for x in dep_layers if x.realPath]:
-            if remote(str(dep)):raise RuntimeError("Remote dependency remains: "+str(dep))
-        stage=Usd.Stage.Open(str(target))
-        if not stage:raise RuntimeError("Cannot compose "+str(target))
-        prim=stage.GetDefaultPrim()
-        if not prim:raise RuntimeError("Missing default prim: "+str(target))
-        nodes=list(Usd.PrimRange(prim,Usd.TraverseInstanceProxies()))
-        bodies=[str(x.GetPath()) for x in nodes if x.HasAPI(UsdPhysics.RigidBodyAPI)]
-        colliders=[str(x.GetPath()) for x in nodes if x.HasAPI(UsdPhysics.CollisionAPI)]
-        if len(bodies)!=1 or not colliders:raise RuntimeError("Invalid rigid object "+row["object_id"]+" bodies="+str(bodies)+" colliders="+str(colliders))
-        row["original_usd_path"]=str(original);row["original_source_sha256"]=row["source_sha256"]
-        row["usd_path"]=str(target);row["source_sha256"]=digest(target)
-        converted.append(row["object_id"])
-        print("YCB_LOCAL_OK",row["object_id"],"rigid",len(bodies),"colliders",len(colliders),flush=True)
-    if set(converted)!=IDS:raise RuntimeError("Missing expected objects")
-    report=dict(protocol="exact_source_usd_localization_v1",source_manifest=str(a.manifest.resolve()),source_manifest_sha256=digest(a.manifest),objects=converted,downloads=downloads,layers=layers,builtin_mdl=sorted(builtin_mdl),notes="Asset paths rewritten only; original GOMP files untouched; no 4.5 substitutions. Kit built-in MDL resolution is deferred to the renderer.")
+    for row in selected:
+        try:
+            original=Path(row["usd_path"]).resolve()
+            if a.asset_root is not None:
+                rel=row.get("usd_relpath") or str(original).split("/GOMP_USD/",1)[-1]
+                original=(a.asset_root/rel).resolve()
+            if digest(original)!=row["source_sha256"]:raise RuntimeError("Original GOMP hash mismatch "+row["object_id"])
+            target=Path(localize(str(original)))
+            # Verify recursively resolved dependencies and actual composed physics.
+            dep_layers,assets,unresolved=UsdUtils.ComputeAllDependencies(Sdf.AssetPath(str(target)))
+            # USD dependency walking need not resolve Kit/RTX built-in MDL search
+            # names. Do not waive missing textures, geometry or arbitrary MDL files.
+            remaining=[str(x) for x in unresolved if str(x) not in BUILTIN_MDL]
+            if remaining:raise RuntimeError("Unresolved USD dependencies: "+str(remaining))
+            for dep in list(assets)+[x.realPath for x in dep_layers if x.realPath]:
+                if remote(str(dep)):raise RuntimeError("Remote dependency remains: "+str(dep))
+            stage=Usd.Stage.Open(str(target))
+            if not stage:raise RuntimeError("Cannot compose "+str(target))
+            prim=stage.GetDefaultPrim()
+            if not prim:raise RuntimeError("Missing default prim: "+str(target))
+            nodes=list(Usd.PrimRange(prim,Usd.TraverseInstanceProxies()))
+            bodies=[str(x.GetPath()) for x in nodes if x.HasAPI(UsdPhysics.RigidBodyAPI)]
+            colliders=[str(x.GetPath()) for x in nodes if x.HasAPI(UsdPhysics.CollisionAPI)]
+            if len(bodies)!=1 or not colliders:raise RuntimeError("Invalid rigid object "+row["object_id"]+" bodies="+str(bodies)+" colliders="+str(colliders))
+            row["original_usd_path"]=str(original);row["original_source_sha256"]=row["source_sha256"]
+            row["usd_path"]=str(target);row["source_sha256"]=digest(target)
+            row["rigid_root_suffix"]=bodies[0][len(str(prim.GetPath())):]
+            converted.append(row["object_id"]);ready.append(row)
+            print("YCB_LOCAL_OK",row["object_id"],"rigid",len(bodies),"colliders",len(colliders),flush=True)
+        except Exception as exc:
+            failures[row["object_id"]]=str(exc)
+            print("GOMP_ASSET_FAILED",row["object_id"],str(exc),flush=True)
+            # A failed recursive walk may have left memo entries without files.
+            memo.clear()
+            if not a.continue_on_error:raise
+    if a.split!="pilot":
+        dst["objects"]=ready
+        dst["localization_split"]=a.split
+        dst["localization_expected"]=len(expected)
+        dst["localization_failed"]=failures
+    elif set(converted)!=expected:raise RuntimeError("Incomplete pilot assets")
+    report=dict(protocol="exact_source_usd_localization_v1",source_manifest=str(a.manifest.resolve()),source_manifest_sha256=digest(a.manifest),objects=converted,expected=sorted(expected),failed=failures,split=a.split,downloads=downloads,layers=layers,builtin_mdl=sorted(builtin_mdl),notes="Asset paths rewritten only; original GOMP files untouched; no 4.5 substitutions. Kit built-in MDL resolution is deferred to the renderer.")
     def write(p,obj):
         p.parent.mkdir(parents=True,exist_ok=True)
         tmp=p.with_suffix(".tmp");tmp.write_text(json.dumps(obj,indent=2));tmp.replace(p)
-    write(a.cache/"localization_report.json",report)
+    write(a.cache/("localization_report.json" if a.split=="pilot" else f"localization_{a.split}_report.json"),report)
     write(a.out,dst)
-    print("YCB_LOCAL_READY",a.out.resolve(),flush=True)
+    print("YCB_LOCAL_READY",a.out.resolve(), "verified",len(converted),"expected",len(expected),"failed",len(failures),flush=True)
+    if not ready:raise RuntimeError("No verified assets")
 
 if __name__=="__main__":
     try:
