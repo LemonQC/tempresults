@@ -16,6 +16,7 @@ p.add_argument("--hard-audit-repeats",type=int,default=0,help="Revalidate every 
 p.add_argument("--foundation-test",action="store_true",help="Physical motion and grasp tests with a simple dimensioned cuboid instead of YCB asset")
 p.add_argument("--cartesian-plan",action="store_true",help="Preplan Cartesian waypoints and joint continuity before physical execution")
 p.add_argument("--tensor-executor",action="store_true",help="Shared batched executor with free-space transit and linear approach/lift")
+p.add_argument("--tensor-ycb-test",action="store_true",help="Matched recorded positive-state grasp replay and fresh vision grasp on actual YCB assets")
 p.add_argument("--proposal-repeats",type=int,default=1,help="Independent GraspNet sampling passes over the same observation, merge before top-k")
 p.add_argument("--batch-foundation",action="store_true",help="Camera-free physical grasp stress test, up to 512 simultaneous worlds")
 p.add_argument("--robot-usd",type=Path)
@@ -137,7 +138,9 @@ try:
         raise ValueError("Foundation test requires joint GOMP labeled profile, Cartesian plan, and a single placeholder object")
     if (a.cartesian_plan or a.tensor_executor) and a.grasp_controller!="joint":raise ValueError("Cartesian plan requires joint controller")
     if a.tensor_executor and not a.cartesian_plan:raise ValueError("Tensor executor requires --cartesian-plan")
-    if a.tensor_executor and not a.foundation_test:raise ValueError("First validate the shared executor on the engineering fixture")
+    if a.tensor_ycb_test and (not a.tensor_executor or not a.experience_bank or a.foundation_test or a.batch_foundation or a.resume or a.experience_audit or a.hard_audit_repeats):
+        raise ValueError("YCB tensor test requires a fresh vision run, tensor executor and the original positive bank")
+    if a.tensor_executor and not (a.foundation_test or a.tensor_ycb_test):raise ValueError("Tensor executor enabled for fixture and YCB validation only")
     if not 1<=a.proposal_repeats<=4 or (a.proposal_repeats>1 and (not a.tensor_executor or a.batch_foundation)):raise ValueError("Proposal ensemble only for camera-based tensor fixture tests; 1..4 passes")
     if a.experience_bank is not None and (not joint_collection_pilot or not (a.experience_bank/"campaign_config.json").is_file() or a.observe_only):
         raise ValueError("Experience collection requires the GOMP joint labeled offline profile and an existing campaign")
