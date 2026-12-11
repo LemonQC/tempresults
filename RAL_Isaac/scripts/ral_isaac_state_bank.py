@@ -434,7 +434,7 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
             from ral_isaac_tensor_executor import TensorExecutor
             executor=TensorExecutor(robot,ctl,joint_ik,o,physics,dt)
             case.mark(name+" | tensor motion")
-            result,diag=executor.move(name,gp,gq,active,linear=name!="pregrasp")
+            result,diag=executor.move(name,gp,gq,active,linear=name not in ("pregrasp","ppo_high","ppo_home"))
             progress(name,controller=diag["controller"],active=int(active.sum()),completed=int(result.sum()))
             return result,diag
         if a.cartesian_plan:return cartesian_joint_phase(name,gp,gq,active,trace)
@@ -547,6 +547,7 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
     if a.tensor_executor:
         config["grasp_controller_revision"]="tensor_free_transit_cartesian_v1"
         config["proposal_repeats"]=a.proposal_repeats
+    if a.success_ppo:config["online_objective"]="external_rgbd_terminal_grasp_success_v2"
     if a.foundation_test:config["foundation_fixture"]="cuboid_45x40x60mm_density600"
     if a.experience_bank is not None:
         config["experience_source"]=str(a.experience_bank.resolve())
@@ -753,7 +754,11 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
             progress("candidate_restore",candidate=k+1,max_candidates=a.top_k,worlds=int(want.sum()),positive_so_far=sum(w is not None for w in wins))
             candidate_start=time.monotonic()
             case.mark(f"candidate {k+1}: restore initial state")
-            replay,dp,dr,replay_settle=restore(snap,want)
+            if a.success_ppo and k==0:
+                # The single live candidate starts from the current physical state.
+                replay=want.clone();dp=torch.zeros(n,device=device);dr=dp.clone();replay_settle=settle_report
+            else:
+                replay,dp,dr,replay_settle=restore(snap,want)
             case.mark(f"candidate {k+1}: physical execution")
             live=want&replay
             gp,gq,_=ctl.tcp_pose();gp=gp.clone();gq=gq.clone()
@@ -1300,9 +1305,12 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
     online=None;history=[]
     if a.online:
         from types import SimpleNamespace
-        from ral_isaac_online import Online
+        if a.success_ppo:
+            from ral_isaac_online_success import Online
+        else:
+            from ral_isaac_online import Online
         api=SimpleNamespace(world_pose=world_pose,local_pose=local_pose,velocity=lambda:obj.data.root_vel_w[order].clone(),
-            bounds=bounds,clearance=clearance,reset=reset,wait_settled=wait_settled,phase=phase,servo=servo,jaw=jaw,
+            bounds=bounds,clearance=clearance,reset=reset,wait_settled=wait_settled,phase=grasp_phase if a.success_ppo else phase,servo=servo,jaw=jaw,
             physics=physics,down=down,home_p=home_p,evaluate=evaluate,write=write,case=case)
         online=Online(a,sim,robot,ctl,ri,o,cameras,dt,rows,corners,api)
         committed=sorted(done_dir.glob("round_*.json"))
@@ -1587,7 +1595,7 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
             progress_context.update(round=r,batch=f"r{r:07d}_random")
             progress("random_release_and_settle")
             requested=allmask.clone()
-            if online is not None and r%a.easy_recheck_every!=0:
+            if online is not None and not a.success_ppo and r%a.easy_recheck_every!=0:
                 requested=torch.tensor([online.screen.get(row["object_id"],{}).get("status")!="NO_HARD_OBSERVED" for row in rows],dtype=torch.bool,device=device)
             if case.enabled and r<a.case_rounds:
                 indices=[i for i in range(n) if bool(requested[i])]
@@ -1638,7 +1646,7 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
                 folder=a.out/"batches"/f"r{r:07d}_ppo"
                 progress_context["batch"]=folder.name
                 progress("ppo_begin")
-                children,online_result=online.train(r,history+states,folder,rng)
+                children,online_result=online.train(r,states if a.success_ppo else history+states,folder,rng)
                 case.close(children)
                 states.extend(children);online.save(r)
             write(commit,dict(round=r,states=states,transitions=transitions,online_update=online_result,random_requested=int(requested.sum()),wall_seconds=time.time()-start,stable_random=int(valid.sum())))
