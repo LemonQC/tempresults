@@ -389,9 +389,17 @@ def main():
     if a.robot_dynamics=="gomp":
         # The imported USD can have additional joint friction; explicitly clear
         # it on the six arm DOFs only and audit the effective tensor values.
-        before=robot.root_physx_view.get_dof_friction_coefficients()[:,ctl.arm_ids].clone()
-        robot.write_joint_friction_to_sim(0.,joint_ids=ctl.arm_ids)
-        after=robot.root_physx_view.get_dof_friction_coefficients()[:,ctl.arm_ids]
+        from isaacsim.core.version import get_version
+        if int(get_version()[2])>=5:
+            before=robot.root_physx_view.get_dof_friction_properties()[:,ctl.arm_ids,:].clone()
+            robot.write_joint_friction_coefficient_to_sim(0.,joint_ids=ctl.arm_ids)
+            robot.write_joint_dynamic_friction_coefficient_to_sim(0.,joint_ids=ctl.arm_ids)
+            robot.write_joint_viscous_friction_coefficient_to_sim(0.,joint_ids=ctl.arm_ids)
+            after=robot.root_physx_view.get_dof_friction_properties()[:,ctl.arm_ids,:]
+        else:
+            before=robot.root_physx_view.get_dof_friction_coefficients()[:,ctl.arm_ids].clone()
+            robot.write_joint_friction_to_sim(0.,joint_ids=ctl.arm_ids)
+            after=robot.root_physx_view.get_dof_friction_coefficients()[:,ctl.arm_ids]
         gravity_audit=[]
         for prim in stage.Traverse():
             path=str(prim.GetPath())
