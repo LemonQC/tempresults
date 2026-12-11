@@ -1,0 +1,118 @@
+#!/usr/bin/env python3
+"""Localize the exact USD dependencies of six YCB PPO assets without editing
+the original GOMP wrappers or manifest. Downloads use curl (shell proxy).
+Run from RAL_Isaac with the existing Isaac Python/pxr environment.
+"""
+import argparse
+import copy
+import hashlib
+import json
+import os
+from pathlib import Path
+import subprocess
+from urllib.parse import urljoin, urlsplit
+
+from pxr import Sdf, Usd, UsdPhysics, UsdUtils
+
+IDS={"gomp_seen_001","gomp_seen_002","gomp_seen_004","gomp_seen_005","gomp_seen_006","gomp_seen_007"}
+USD_EXT={".usd",".usdc",".usda"}
+HOST="omniverse-content-production.s3-us-west-2.amazonaws.com"
+
+def digest(p):
+    return hashlib.sha256(p.read_bytes()).hexdigest()
+
+def main():
+    p=argparse.ArgumentParser(description=__doc__)
+    p.add_argument("--manifest",type=Path,default=Path("assets/gomp_manifest.json"))
+    p.add_argument("--cache",type=Path,default=Path("assets/local_ycb_cache"))
+    p.add_argument("--out",type=Path,default=Path("assets/gomp_manifest_local_ycb.json"))
+    a=p.parse_args()
+    a.cache=a.cache.resolve()
+    src=json.loads(a.manifest.read_text())
+    dst=copy.deepcopy(src)
+    raw=a.cache/"raw"; localized=a.cache/"localized"
+    raw.mkdir(parents=True,exist_ok=True); localized.mkdir(parents=True,exist_ok=True)
+    memo={}; downloads={}; layers={}
+    def remote(s):
+        return urlsplit(s).scheme in ("http","https")
+    def get_raw(origin):
+        if not remote(origin):
+            f=Path(origin)
+            if not f.is_file():raise FileNotFoundError(origin)
+            return f
+        u=urlsplit(origin)
+        if u.scheme!="https" or u.hostname!=HOST:raise RuntimeError("Unsupported remote asset: "+origin)
+        f=raw/hashlib.sha256(origin.encode()).hexdigest()/Path(u.path).name
+        f.parent.mkdir(parents=True,exist_ok=True)
+        if not f.is_file():
+            tmp=f.with_name(f.name+".part")
+            print("DOWNLOAD",origin,flush=True)
+            subprocess.run(["curl","--fail","--location","--retry","2","--connect-timeout","10","--max-time","120","--silent","--show-error","--output",str(tmp),origin],check=True)
+            if not tmp.stat().st_size:raise RuntimeError("Empty remote asset: "+origin)
+            tmp.replace(f)
+        downloads[origin]=dict(path=str(f),sha256=digest(f))
+        return f
+    def resolve(origin,path):
+        if remote(path):return path
+        if urlsplit(path).scheme:raise RuntimeError("Unsupported asset URI: "+path)
+        if remote(origin):return urljoin(origin,path)
+        return str((Path(origin).parent/path).resolve())
+    def localize(origin):
+        if origin in memo:return memo[origin]
+        f=get_raw(origin)
+        if f.suffix.lower() not in USD_EXT:
+            return str(f.resolve())
+        dest=localized/hashlib.sha256(origin.encode()).hexdigest()/f.name
+        dest.parent.mkdir(parents=True,exist_ok=True)
+        memo[origin]=str(dest)
+        layer=Sdf.Layer.OpenAsAnonymous(str(f))
+        if not layer:raise RuntimeError("Cannot open USD layer "+origin)
+        errors=[]
+        def modify(path):
+            if not path:return path
+            try:
+                if "<UDIM>" in path or "[" in path:raise RuntimeError("Pattern/package dependency needs explicit handling: "+path)
+                return localize(resolve(origin,path))
+            except Exception as e:
+                errors.append(str(e))
+                return path
+        UsdUtils.ModifyAssetPaths(layer,modify)
+        if errors:raise RuntimeError("Unresolved dependencies in "+origin+": "+"; ".join(errors))
+        tmp=dest.with_name(dest.stem+".tmp"+dest.suffix)
+        if not layer.Export(str(tmp)):raise RuntimeError("Cannot export "+str(dest))
+        tmp.replace(dest)
+        layers[origin]=dict(raw_sha256=digest(f),localized_path=str(dest),localized_sha256=digest(dest))
+        return str(dest)
+    converted=[]
+    for row in dst["objects"]:
+        if row["object_id"] not in IDS:continue
+        original=Path(row["usd_path"]).resolve()
+        if digest(original)!=row["source_sha256"]:raise RuntimeError("Original GOMP hash mismatch "+row["object_id"])
+        target=Path(localize(str(original)))
+        # Verify recursively resolved dependencies and actual composed physics.
+        dep_layers,assets,unresolved=UsdUtils.ComputeAllDependencies(Sdf.AssetPath(str(target)))
+        if unresolved:raise RuntimeError("Unresolved USD dependencies: "+str(unresolved))
+        for dep in list(assets)+[x.realPath for x in dep_layers if x.realPath]:
+            if remote(str(dep)):raise RuntimeError("Remote dependency remains: "+str(dep))
+        stage=Usd.Stage.Open(str(target))
+        if not stage:raise RuntimeError("Cannot compose "+str(target))
+        prim=stage.GetDefaultPrim()
+        if not prim:raise RuntimeError("Missing default prim: "+str(target))
+        nodes=list(Usd.PrimRange(prim,Usd.TraverseInstanceProxies()))
+        bodies=[str(x.GetPath()) for x in nodes if x.HasAPI(UsdPhysics.RigidBodyAPI)]
+        colliders=[str(x.GetPath()) for x in nodes if x.HasAPI(UsdPhysics.CollisionAPI)]
+        if len(bodies)!=1 or not colliders:raise RuntimeError("Invalid rigid object "+row["object_id"]+" bodies="+str(bodies)+" colliders="+str(colliders))
+        row["original_usd_path"]=str(original);row["original_source_sha256"]=row["source_sha256"]
+        row["usd_path"]=str(target);row["source_sha256"]=digest(target)
+        converted.append(row["object_id"])
+        print("YCB_LOCAL_OK",row["object_id"],"rigid",len(bodies),"colliders",len(colliders),flush=True)
+    if set(converted)!=IDS:raise RuntimeError("Missing expected objects")
+    report=dict(protocol="exact_source_usd_localization_v1",source_manifest=str(a.manifest.resolve()),source_manifest_sha256=digest(a.manifest),objects=converted,downloads=downloads,layers=layers,notes="Asset paths rewritten only; original GOMP files untouched; no 4.5 substitutions.")
+    def write(p,obj):
+        p.parent.mkdir(parents=True,exist_ok=True)
+        tmp=p.with_suffix(".tmp");tmp.write_text(json.dumps(obj,indent=2));tmp.replace(p)
+    write(a.cache/"localization_report.json",report)
+    write(a.out,dst)
+    print("YCB_LOCAL_READY",a.out.resolve(),flush=True)
+
+if __name__=="__main__":main()
