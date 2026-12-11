@@ -13,6 +13,8 @@ p.add_argument("--asset-root",type=Path,help="Local GOMP_USD directory; retain c
 p.add_argument("--experience-bank",type=Path,help="Verified campaign root for mixed positive reset and difficult-state physical interaction collection")
 p.add_argument("--experience-audit",type=Path,help="Prior transition bank JSON: compare direct regrasp and recorded successful physical sweeps from matched starts")
 p.add_argument("--hard-audit-repeats",type=int,default=0,help="Revalidate every original bounded-hard state using this many independent inference seeds")
+p.add_argument("--foundation-test",action="store_true",help="Physical motion and grasp tests with a simple dimensioned cuboid instead of YCB asset")
+p.add_argument("--cartesian-plan",action="store_true",help="Preplan Cartesian waypoints and joint continuity before physical execution")
 p.add_argument("--robot-usd",type=Path)
 p.add_argument("--num-envs",type=int,default=16)
 p.add_argument("--out",type=Path,required=True)
@@ -125,6 +127,9 @@ try:
         raise ValueError("Hard audit requires experience bank and 2..8 repeats, without paired audit")
     if a.experience_audit is not None and (a.experience_bank is None or not a.experience_audit.is_file() or a.rounds>8):
         raise ValueError("Paired recovery audit requires an experience source and at most eight rounds")
+    if a.foundation_test and (not joint_collection_pilot or not a.cartesian_plan or len(a.objects or [a.object_id])!=1 or a.experience_bank is not None):
+        raise ValueError("Foundation test requires joint GOMP labeled profile, Cartesian plan, and a single placeholder object")
+    if a.cartesian_plan and a.grasp_controller!="joint":raise ValueError("Cartesian plan requires joint controller")
     if a.experience_bank is not None and (not joint_collection_pilot or not (a.experience_bank/"campaign_config.json").is_file() or a.observe_only):
         raise ValueError("Experience collection requires the GOMP joint labeled offline profile and an existing campaign")
     if a.grasp_controller=="joint" and not (a.replay_spec or a.candidate_replay or joint_collection_pilot):
@@ -346,7 +351,12 @@ def main():
     for i in range(n):
         row=rows[i%len(rows)]
         path=f"/World/envs/env_{i:06d}/Object"
-        cfg=su.UsdFileCfg(usd_path=row["usd_path"],scale=tuple(row["scale"]),
+        if a.foundation_test:
+            # Separate engineering fixture, never passed off as a YCB asset.
+            row=dict(row,object_id="foundation_cuboid_45x40x60mm",source_sha256="synthetic_fixture_v1")
+            cfg=su.CuboidCfg(size=(.045,.040,.060),rigid_props=su.RigidBodyPropertiesCfg(rigid_body_enabled=True,kinematic_enabled=False,angular_damping=.05,solver_position_iteration_count=16),mass_props=su.MassPropertiesCfg(density=600.),collision_props=su.CollisionPropertiesCfg(collision_enabled=True),visual_material=su.PreviewSurfaceCfg(diffuse_color=(.8,.35,.12)))
+        else:
+            cfg=su.UsdFileCfg(usd_path=row["usd_path"],scale=tuple(row["scale"]),
             rigid_props=su.RigidBodyPropertiesCfg(rigid_body_enabled=True,kinematic_enabled=False,angular_damping=.05,solver_position_iteration_count=16),
             mass_props=su.MassPropertiesCfg(density=1000.),collision_props=su.CollisionPropertiesCfg(collision_enabled=True))
         cfg.func(path,cfg,translation=(.56,0.,.35))
