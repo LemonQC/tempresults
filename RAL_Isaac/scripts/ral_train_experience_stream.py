@@ -145,6 +145,7 @@ def main():
     p.add_argument("--update-every",type=int,default=2)
     p.add_argument("--threads",type=int,default=2)
     p.add_argument("--seed",type=int,default=173)
+    p.add_argument("--stratified-state-split",action="store_true",help="Freeze balanced validation membership from the initial verified bank; new states use the original hash split")
     a=p.parse_args()
     if min(a.rounds,a.epochs_per_update,a.points,a.update_every,a.threads)<1 or a.interval<1:raise ValueError("Invalid budget")
     a.out.mkdir(parents=True,exist_ok=True)
@@ -154,7 +155,24 @@ def main():
     for fn in ("positive_bank.json","hard_state_bank.json"):
         base.extend((source,r) for r in json.loads((source/fn).read_text())["records"] if verified(r))
     cfg=json.loads((source/"campaign_config.json").read_text())
-    settings=dict(protocol="ral_exp_incremental_v1",source=str(source),experience=str(exp),
+    fixed_split={}
+    if a.stratified_state_split:
+        by_bin=defaultdict(set)
+        for _,r in base:by_bin[pose_bin(r)].add(r["label"])
+        by_object=defaultdict(lambda:defaultdict(list))
+        for b,labels in by_bin.items():
+            if len(labels)==1:by_object[b[0]][next(iter(labels))].append(b)
+        for oid,d in sorted(by_object.items()):
+            pos=d["POSITIVE"];neg=d["HARD_BOUNDED"]
+            # Reserve both classes only for objects with >=2 unique bins each.
+            # Keep singleton minority examples in train; no evaluation claim for them.
+            can_val=min(len(pos),len(neg))>=2
+            for group in (pos,neg):
+                order=sorted(group,key=lambda b:digest([a.seed,b]))
+                count=min(len(order)-1,max(1,round(.2*len(order)))) if can_val else 0
+                for j,b in enumerate(order):fixed_split[digest(b)]="val" if j<count else "train"
+        write(a.out/"fixed_state_split.json",dict(protocol="initial_bank_stratified_v1",split=fixed_split,formal_ready=False))
+    settings=dict(protocol="ral_exp_incremental_v2_stratified" if a.stratified_state_split else "ral_exp_incremental_v1",source=str(source),experience=str(exp),
                   campaign=digest(cfg),points=a.points,seed=a.seed,
                   coordinate_offset=[.56,0,0],coordinate_scale=.25)
     state= Learner("state",a.out,settings)
@@ -185,7 +203,7 @@ def main():
                 for root,r in rr:
                     x=points(root,r,r["state_id"])
                     if x is None:skipped["invalid_state_view"]+=1;continue
-                    state_items[key]=dict(id=key,oid=r["object_id"],x=x,y=int(r["label"]=="POSITIVE"),split=partition(b,a.seed))
+                    state_items[key]=dict(id=key,oid=r["object_id"],x=x,y=int(r["label"]=="POSITIVE"),split=fixed_split.get(key,partition(b,a.seed)))
                     break
             outcomes=Counter()
             for d in rounds_cache.values():
@@ -209,6 +227,7 @@ def main():
                     act=(act.reshape(2,3)-np.array([.56,0,0],dtype=np.float32)).reshape(6)/.25
                     action_items[key]=dict(id=key,oid=tr["object_id"],x=x,a=act,y=y,split=partition(["physical_parent",b],a.seed))
             sr=state.update(state_items,a.epochs_per_update,8,2,final)
+            sr["split_note"]="Initial bank per-object stratified, subsequent fixed pose-bin hash; development only" if a.stratified_state_split else "Fixed pose-bin hash; development only"
             ar=action.update(action_items,a.epochs_per_update,4,1,final)
             status=dict(status="COLLECTION_COMPLETE" if final else "COLLECTING_AND_TRAINING",
                         committed_rounds=nr,planned_rounds=a.rounds,physical_outcomes=dict(outcomes),
