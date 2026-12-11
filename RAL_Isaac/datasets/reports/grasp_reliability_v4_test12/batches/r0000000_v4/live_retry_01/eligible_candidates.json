@@ -1,0 +1,275 @@
+{
+  "options": {
+    "0": [],
+    "1": [
+      {
+        "rank": 3,
+        "score": 0.036333099007606506,
+        "width_m": 0.073900006711483,
+        "tcp": [
+          3.0738315961423623,
+          0.037408428152821346,
+          0.05033829136292828
+        ],
+        "rotation": [
+          [
+            -0.8860905170440674,
+            -0.3430451452732086,
+            -0.31171104311943054
+          ],
+          [
+            -0.32360610365867615,
+            0.9393188953399658,
+            -0.11383793503046036
+          ],
+          [
+            0.3318476378917694,
+            8.866192047207733e-07,
+            -0.9433331489562988
+          ]
+        ],
+        "approach": [
+          -0.3117110310568577,
+          -0.11383792037629303,
+          -0.9433329996133603
+        ],
+        "finger_clearance_m": 0.01751720987834353,
+        "approach_retraction_m": 0.0,
+        "proposal_source": "graspnet",
+        "preflight_selected": true,
+        "preflight_symmetry_flipped": false
+      }
+    ],
+    "2": [],
+    "3": [],
+    "4": [
+      {
+        "rank": 8,
+        "score": 0.1844252496957779,
+        "width_m": 0.07572953402996063,
+        "tcp": [
+          0.6439892945054418,
+          2.494255292091413,
+          0.03511894070995368
+        ],
+        "rotation": [
+          [
+            0.24834996461868286,
+            -0.9657167792320251,
+            0.075587198138237
+          ],
+          [
+            -0.9238694310188293,
+            -0.2595980167388916,
+            -0.2812013328075409
+          ],
+          [
+            0.29118311405181885,
+            3.635883331298828e-06,
+            -0.956667423248291
+          ]
+        ],
+        "approach": [
+          0.07558721953560107,
+          -0.2812013228776474,
+          -0.9566673155223382
+        ],
+        "finger_clearance_m": 0.004192363567791596,
+        "approach_retraction_m": 0.0,
+        "proposal_source": "graspnet",
+        "preflight_selected": true,
+        "preflight_symmetry_flipped": false
+      }
+    ],
+    "5": [],
+    "6": [],
+    "7": [],
+    "8": [],
+    "9": [],
+    "10": [
+      {
+        "rank": 6,
+        "score": -0.0004045924579259008,
+        "width_m": 0.06566440314054489,
+        "tcp": [
+          5.569076397313372,
+          5.06296227436518,
+          0.04449236030884644
+        ],
+        "rotation": [
+          [
+            -0.8241441249847412,
+            -0.44634711742401123,
+            -0.34865570068359375
+          ],
+          [
+            -0.35610419511795044,
+            0.8870447278022766,
+            -0.29383909702301025
+          ],
+          [
+            0.44042742252349854,
+            -0.11800801008939743,
+            -0.8899987936019897
+          ]
+        ],
+        "approach": [
+          -0.348655698992926,
+          -0.2938391216846217,
+          -0.889998818387072
+        ],
+        "finger_clearance_m": 0.005489058287824658,
+        "approach_retraction_m": 0.0,
+        "proposal_source": "graspnet",
+        "preflight_selected": true,
+        "preflight_symmetry_flipped": false
+      }
+    ],
+    "11": []
+  },
+  "top_k": 1,
+  "regression_only": false,
+  "pose_filter_audit": {
+    "0": {
+      "geometry_count": 0,
+      "mixed_pool": 0,
+      "preflight_checks": [],
+      "preflight_selected": 0,
+      "preflight_pool": 0,
+      "returned_count": 0
+    },
+    "1": {
+      "input_count": 3,
+      "rejected_first_reason": {
+        "invalid_transform": 0,
+        "approach_direction": 0,
+        "finger_clearance": 2,
+        "tcp_height": 0
+      },
+      "eligible_before_top_k": 1,
+      "clearance_corrected": 0,
+      "returned_count": 1,
+      "geometry_count": 0,
+      "mixed_pool": 1,
+      "preflight_checks": [
+        {
+          "rank": 3,
+          "score": 0.036333099007606506,
+          "accepted": true
+        }
+      ],
+      "preflight_selected": 1,
+      "preflight_pool": 1
+    },
+    "2": {
+      "geometry_count": 0,
+      "mixed_pool": 0,
+      "preflight_checks": [],
+      "preflight_selected": 0,
+      "preflight_pool": 0,
+      "returned_count": 0
+    },
+    "3": {
+      "geometry_count": 0,
+      "mixed_pool": 0,
+      "preflight_checks": [],
+      "preflight_selected": 0,
+      "preflight_pool": 0,
+      "returned_count": 0
+    },
+    "4": {
+      "input_count": 16,
+      "rejected_first_reason": {
+        "invalid_transform": 0,
+        "approach_direction": 0,
+        "finger_clearance": 11,
+        "tcp_height": 0
+      },
+      "eligible_before_top_k": 5,
+      "clearance_corrected": 1,
+      "returned_count": 1,
+      "geometry_count": 0,
+      "mixed_pool": 5,
+      "preflight_checks": [
+        {
+          "rank": 8,
+          "score": 0.1844252496957779,
+          "accepted": true
+        }
+      ],
+      "preflight_selected": 1,
+      "preflight_pool": 5
+    },
+    "5": {
+      "geometry_count": 0,
+      "mixed_pool": 0,
+      "preflight_checks": [],
+      "preflight_selected": 0,
+      "preflight_pool": 0,
+      "returned_count": 0
+    },
+    "6": {
+      "geometry_count": 0,
+      "mixed_pool": 0,
+      "preflight_checks": [],
+      "preflight_selected": 0,
+      "preflight_pool": 0,
+      "returned_count": 0
+    },
+    "7": {
+      "geometry_count": 0,
+      "mixed_pool": 0,
+      "preflight_checks": [],
+      "preflight_selected": 0,
+      "preflight_pool": 0,
+      "returned_count": 0
+    },
+    "8": {
+      "geometry_count": 0,
+      "mixed_pool": 0,
+      "preflight_checks": [],
+      "preflight_selected": 0,
+      "preflight_pool": 0,
+      "returned_count": 0
+    },
+    "9": {
+      "geometry_count": 0,
+      "mixed_pool": 0,
+      "preflight_checks": [],
+      "preflight_selected": 0,
+      "preflight_pool": 0,
+      "returned_count": 0
+    },
+    "10": {
+      "input_count": 6,
+      "rejected_first_reason": {
+        "invalid_transform": 0,
+        "approach_direction": 0,
+        "finger_clearance": 5,
+        "tcp_height": 0
+      },
+      "eligible_before_top_k": 1,
+      "clearance_corrected": 0,
+      "returned_count": 1,
+      "geometry_count": 0,
+      "mixed_pool": 1,
+      "preflight_checks": [
+        {
+          "rank": 6,
+          "score": -0.0004045924579259008,
+          "accepted": true
+        }
+      ],
+      "preflight_selected": 1,
+      "preflight_pool": 1
+    },
+    "11": {
+      "geometry_count": 0,
+      "mixed_pool": 0,
+      "preflight_checks": [],
+      "preflight_selected": 0,
+      "preflight_pool": 0,
+      "returned_count": 0
+    }
+  }
+}

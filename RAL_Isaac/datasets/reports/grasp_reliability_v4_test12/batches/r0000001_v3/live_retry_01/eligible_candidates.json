@@ -1,0 +1,333 @@
+{
+  "options": {
+    "0": [
+      {
+        "rank": 4,
+        "score": 0.6250799894332886,
+        "width_m": 0.06970350444316864,
+        "tcp": [
+          0.5912899320097234,
+          0.019333357182656958,
+          0.1988013462866257
+        ],
+        "rotation": [
+          [
+            0.009805917739868164,
+            0.193356454372406,
+            0.9810795783996582
+          ],
+          [
+            0.0019345805048942566,
+            -0.9811286926269531,
+            0.1933467835187912
+          ],
+          [
+            0.9999500513076782,
+            2.0265579223632812e-06,
+            -0.009994983673095703
+          ]
+        ],
+        "approach": [
+          0.9810795635654678,
+          0.19334678534129146,
+          -0.009995018370541902
+        ],
+        "finger_clearance_m": 0.14663900087347564,
+        "approach_retraction_m": 0.0,
+        "preflight_selected": true,
+        "preflight_symmetry_flipped": true
+      }
+    ],
+    "1": [],
+    "2": [],
+    "3": [],
+    "4": [],
+    "5": [
+      {
+        "rank": 1,
+        "score": 0.6637541055679321,
+        "width_m": 0.07560742646455765,
+        "tcp": [
+          3.1021544628844464,
+          2.517579366806892,
+          0.052844583589265554
+        ],
+        "rotation": [
+          [
+            0.46522587537765503,
+            -0.7111068367958069,
+            -0.5271546244621277
+          ],
+          [
+            -0.8851920366287231,
+            -0.37373101711273193,
+            -0.2770564556121826
+          ],
+          [
+            2.712011564653949e-06,
+            0.5955268740653992,
+            -0.803335428237915
+          ]
+        ],
+        "approach": [
+          -0.5271546371173429,
+          -0.27705642593341795,
+          -0.8033353767998809
+        ],
+        "finger_clearance_m": 0.032443085907161745,
+        "approach_retraction_m": 0.0,
+        "preflight_selected": true,
+        "preflight_symmetry_flipped": false
+      }
+    ],
+    "6": [
+      {
+        "rank": 1,
+        "score": 0.5348219871520996,
+        "width_m": 0.07159016281366348,
+        "tcp": [
+          5.517733618425318,
+          2.5579087192659817,
+          0.188659616886368
+        ],
+        "rotation": [
+          [
+            0.9544950723648071,
+            0.29735633730888367,
+            0.022768480703234673
+          ],
+          [
+            0.26954367756843567,
+            -0.8275058269500732,
+            -0.49252456426620483
+          ],
+          [
+            -0.12761424481868744,
+            0.4762493371963501,
+            -0.8700007200241089
+          ]
+        ],
+        "approach": [
+          0.02276847357478754,
+          -0.4925245110421377,
+          -0.8700006890667413
+        ],
+        "finger_clearance_m": 0.1619536738625116,
+        "approach_retraction_m": 0.0,
+        "preflight_selected": true,
+        "preflight_symmetry_flipped": true
+      }
+    ],
+    "7": [],
+    "8": [],
+    "9": [],
+    "10": [
+      {
+        "rank": 1,
+        "score": 0.5809481739997864,
+        "width_m": 0.07502473145723343,
+        "tcp": [
+          5.614429932145962,
+          5.049573202628497,
+          0.08504074192582459
+        ],
+        "rotation": [
+          [
+            -0.803654670715332,
+            0.24731065332889557,
+            0.5412730574607849
+          ],
+          [
+            0.5606288909912109,
+            0.6196902394294739,
+            0.5492533445358276
+          ],
+          [
+            -0.19958539307117462,
+            0.7448633909225464,
+            -0.6366664171218872
+          ]
+        ],
+        "approach": [
+          0.5412730280952638,
+          0.5492533912981495,
+          -0.6366664851540554
+        ],
+        "finger_clearance_m": 0.0552189461662552,
+        "approach_retraction_m": 0.0,
+        "preflight_selected": true,
+        "preflight_symmetry_flipped": true
+      }
+    ],
+    "11": []
+  },
+  "top_k": 1,
+  "regression_only": false,
+  "pose_filter_audit": {
+    "0": {
+      "input_count": 22,
+      "rejected_first_reason": {
+        "invalid_transform": 0,
+        "approach_direction": 2,
+        "finger_clearance": 0,
+        "tcp_height": 0
+      },
+      "eligible_before_top_k": 20,
+      "clearance_corrected": 0,
+      "returned_count": 1,
+      "preflight_checks": [
+        {
+          "rank": 1,
+          "score": 0.7617806196212769,
+          "accepted": false
+        },
+        {
+          "rank": 2,
+          "score": 0.6933916807174683,
+          "accepted": false
+        },
+        {
+          "rank": 3,
+          "score": 0.6292048692703247,
+          "accepted": false
+        },
+        {
+          "rank": 4,
+          "score": 0.6250799894332886,
+          "accepted": true
+        }
+      ],
+      "preflight_selected": 1,
+      "preflight_pool": 6
+    },
+    "1": {
+      "input_count": 0,
+      "rejected_first_reason": {
+        "invalid_transform": 0,
+        "approach_direction": 0,
+        "finger_clearance": 0,
+        "tcp_height": 0
+      },
+      "eligible_before_top_k": 0,
+      "clearance_corrected": 0,
+      "returned_count": 0,
+      "preflight_checks": [],
+      "preflight_selected": 0,
+      "preflight_pool": 0
+    },
+    "2": {
+      "preflight_checks": [],
+      "preflight_selected": 0,
+      "preflight_pool": 0,
+      "returned_count": 0
+    },
+    "3": {
+      "preflight_checks": [],
+      "preflight_selected": 0,
+      "preflight_pool": 0,
+      "returned_count": 0
+    },
+    "4": {
+      "preflight_checks": [],
+      "preflight_selected": 0,
+      "preflight_pool": 0,
+      "returned_count": 0
+    },
+    "5": {
+      "input_count": 11,
+      "rejected_first_reason": {
+        "invalid_transform": 0,
+        "approach_direction": 1,
+        "finger_clearance": 1,
+        "tcp_height": 0
+      },
+      "eligible_before_top_k": 9,
+      "clearance_corrected": 0,
+      "returned_count": 1,
+      "preflight_checks": [
+        {
+          "rank": 1,
+          "score": 0.6637541055679321,
+          "accepted": true
+        }
+      ],
+      "preflight_selected": 1,
+      "preflight_pool": 6
+    },
+    "6": {
+      "input_count": 41,
+      "rejected_first_reason": {
+        "invalid_transform": 0,
+        "approach_direction": 12,
+        "finger_clearance": 0,
+        "tcp_height": 0
+      },
+      "eligible_before_top_k": 29,
+      "clearance_corrected": 0,
+      "returned_count": 1,
+      "preflight_checks": [
+        {
+          "rank": 1,
+          "score": 0.5348219871520996,
+          "accepted": true
+        }
+      ],
+      "preflight_selected": 1,
+      "preflight_pool": 6
+    },
+    "7": {
+      "preflight_checks": [],
+      "preflight_selected": 0,
+      "preflight_pool": 0,
+      "returned_count": 0
+    },
+    "8": {
+      "preflight_checks": [],
+      "preflight_selected": 0,
+      "preflight_pool": 0,
+      "returned_count": 0
+    },
+    "9": {
+      "input_count": 1,
+      "rejected_first_reason": {
+        "invalid_transform": 0,
+        "approach_direction": 0,
+        "finger_clearance": 1,
+        "tcp_height": 0
+      },
+      "eligible_before_top_k": 0,
+      "clearance_corrected": 0,
+      "returned_count": 0,
+      "preflight_checks": [],
+      "preflight_selected": 0,
+      "preflight_pool": 0
+    },
+    "10": {
+      "input_count": 1,
+      "rejected_first_reason": {
+        "invalid_transform": 0,
+        "approach_direction": 0,
+        "finger_clearance": 0,
+        "tcp_height": 0
+      },
+      "eligible_before_top_k": 1,
+      "clearance_corrected": 0,
+      "returned_count": 1,
+      "preflight_checks": [
+        {
+          "rank": 1,
+          "score": 0.5809481739997864,
+          "accepted": true
+        }
+      ],
+      "preflight_selected": 1,
+      "preflight_pool": 1
+    },
+    "11": {
+      "preflight_checks": [],
+      "preflight_selected": 0,
+      "preflight_pool": 0,
+      "returned_count": 0
+    }
+  }
+}
