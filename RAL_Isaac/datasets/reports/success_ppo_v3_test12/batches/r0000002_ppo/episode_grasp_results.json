@@ -1,0 +1,907 @@
+{
+  "attempt_budget": 3,
+  "records": [
+    {
+      "env": 0,
+      "object_id": "gomp_seen_001",
+      "episode_physical_success": false,
+      "episode_known": false,
+      "attempts": [
+        {
+          "state_id": "gomp_seen_001:datasets:success_ppo_v3_test12:73:r0000002_ppo:env_000000",
+          "label": "UNKNOWN_EXECUTION_OR_BUDGET",
+          "physical_success": false,
+          "trials": [
+            {
+              "candidate": {
+                "rank": 1,
+                "score": 0.28503790497779846,
+                "width_m": 0.07420438528060913,
+                "tcp": [
+                  0.4811354689014994,
+                  0.052720311247826605,
+                  0.16560218507857544
+                ],
+                "rotation": [
+                  [
+                    0.8501302003860474,
+                    -0.5138784050941467,
+                    -0.1149246096611023
+                  ],
+                  [
+                    -0.5171083807945251,
+                    -0.7735315561294556,
+                    -0.36639833450317383
+                  ],
+                  [
+                    0.09938634932041168,
+                    0.3709147572517395,
+                    -0.9233334064483643
+                  ]
+                ],
+                "approach": [
+                  -0.11492461446591849,
+                  -0.36639833901545005,
+                  -0.9233334314067253
+                ],
+                "finger_clearance_m": 0.1407481153777177,
+                "approach_retraction_m": 0.0,
+                "preflight_selected": true,
+                "preflight_symmetry_flipped": false,
+                "symmetry_flipped": false,
+                "endpoint_preflight": true
+              },
+              "status": "TRACKING_FAILED_APPROACH",
+              "physical_success": false,
+              "reset_position_error_m": 0.0,
+              "reset_rotation_error_rad": 0.0,
+              "approach_displacement_m": 0.002033121883869171,
+              "close_forces_n": [
+                0.0,
+                0.0
+              ],
+              "lift_m": -7.450580596923828e-09,
+              "hold_steps": 0,
+              "phase_plan_results": {
+                "pregrasp": true,
+                "approach": true,
+                "lift": false
+              },
+              "phase_execution_results": {
+                "pregrasp": true,
+                "approach": false,
+                "lift": false
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "env": 1,
+      "object_id": "gomp_seen_002",
+      "episode_physical_success": false,
+      "episode_known": true,
+      "attempts": [
+        {
+          "state_id": "gomp_seen_002:datasets:success_ppo_v3_test12:73:r0000002_ppo:env_000001",
+          "label": "HARD_BOUNDED",
+          "physical_success": false,
+          "trials": [
+            {
+              "candidate": {
+                "rank": 4,
+                "score": 0.2976992726325989,
+                "width_m": 0.07282543182373047,
+                "tcp": [
+                  2.9777927224728,
+                  0.027407874602999677,
+                  0.0858419526690037
+                ],
+                "rotation": [
+                  [
+                    0.07283765077590942,
+                    0.28922954201698303,
+                    0.9544847011566162
+                  ],
+                  [
+                    0.997343897819519,
+                    -0.021123051643371582,
+                    -0.06970760226249695
+                  ],
+                  [
+                    5.960464477539063e-08,
+                    0.9570267200469971,
+                    -0.28999996185302734
+                  ]
+                ],
+                "approach": [
+                  0.9544846370740424,
+                  -0.06970759595573847,
+                  -0.28999989232231893
+                ],
+                "finger_clearance_m": 0.06957262359109388,
+                "approach_retraction_m": 0.0,
+                "preflight_selected": true,
+                "preflight_symmetry_flipped": true,
+                "symmetry_flipped": false,
+                "endpoint_preflight": true
+              },
+              "status": "LIFT_OR_HOLD_FAILED",
+              "physical_success": false,
+              "reset_position_error_m": 0.0,
+              "reset_rotation_error_rad": 0.0,
+              "approach_displacement_m": 2.6341780312577612e-08,
+              "close_forces_n": [
+                18.73629379272461,
+                20.292190551757812
+              ],
+              "lift_m": 0.04725472256541252,
+              "hold_steps": 0,
+              "phase_plan_results": {
+                "pregrasp": true,
+                "approach": true,
+                "lift": true
+              },
+              "phase_execution_results": {
+                "pregrasp": true,
+                "approach": true,
+                "lift": true
+              }
+            }
+          ]
+        },
+        {
+          "state_id": "gomp_seen_002:datasets:success_ppo_v3_test12:73:r0000002_ppo/live_retry_01:env_000001",
+          "label": "NO_ELIGIBLE_CANDIDATE",
+          "physical_success": false,
+          "pose_local": [
+            0.4342958927154541,
+            0.03851849213242531,
+            0.046091895550489426,
+            0.4690699875354767,
+            0.5278931856155396,
+            0.4695222079753876,
+            -0.5299538373947144
+          ],
+          "trials": []
+        },
+        {
+          "state_id": "gomp_seen_002:datasets:success_ppo_v3_test12:73:r0000002_ppo/live_retry_02:env_000001",
+          "label": "NO_ELIGIBLE_CANDIDATE",
+          "physical_success": false,
+          "pose_local": [
+            0.434295654296875,
+            0.038518402725458145,
+            0.046091873198747635,
+            0.46906980872154236,
+            0.5278935432434082,
+            0.46952247619628906,
+            -0.5299534201622009
+          ],
+          "trials": []
+        }
+      ]
+    },
+    {
+      "env": 2,
+      "object_id": "gomp_seen_004",
+      "episode_physical_success": false,
+      "episode_known": true,
+      "attempts": [
+        {
+          "state_id": "gomp_seen_004:datasets:success_ppo_v3_test12:73:r0000002_ppo:env_000002",
+          "label": "HARD_BOUNDED",
+          "physical_success": false,
+          "trials": [
+            {
+              "candidate": {
+                "rank": 3,
+                "score": 0.6889021992683411,
+                "width_m": 0.07190496474504471,
+                "tcp": [
+                  5.51647443160933,
+                  -0.012124814433980165,
+                  0.07777081925447955
+                ],
+                "rotation": [
+                  [
+                    0.3130650520324707,
+                    -0.4105454683303833,
+                    0.8564126491546631
+                  ],
+                  [
+                    -0.1409541517496109,
+                    -0.9118400812149048,
+                    -0.3855898082256317
+                  ],
+                  [
+                    0.9392135143280029,
+                    -2.384185791015625e-07,
+                    -0.34333336353302
+                  ]
+                ],
+                "approach": [
+                  0.8564126858306285,
+                  -0.38558984326418605,
+                  -0.3433333071826233
+                ],
+                "finger_clearance_m": 0.023266709165150723,
+                "approach_retraction_m": 0.0,
+                "preflight_selected": true,
+                "preflight_symmetry_flipped": false,
+                "symmetry_flipped": false,
+                "endpoint_preflight": true
+              },
+              "status": "NO_BILATERAL_CONTACT",
+              "physical_success": false,
+              "reset_position_error_m": 0.0,
+              "reset_rotation_error_rad": 0.0,
+              "approach_displacement_m": 0.01387801207602024,
+              "close_forces_n": [
+                0.0,
+                0.129812553524971
+              ],
+              "lift_m": 8.139759302139282e-06,
+              "hold_steps": 0,
+              "phase_plan_results": {
+                "pregrasp": true,
+                "approach": true,
+                "lift": false
+              },
+              "phase_execution_results": {
+                "pregrasp": true,
+                "approach": true,
+                "lift": false
+              }
+            }
+          ]
+        },
+        {
+          "state_id": "gomp_seen_004:datasets:success_ppo_v3_test12:73:r0000002_ppo/live_retry_01:env_000002",
+          "label": "HARD_BOUNDED",
+          "physical_success": false,
+          "pose_local": [
+            0.6081571578979492,
+            -0.004316169768571854,
+            0.04905938729643822,
+            0.3201766014099121,
+            -0.6290413737297058,
+            0.32298189401626587,
+            0.6304574012756348
+          ],
+          "trials": [
+            {
+              "candidate": {
+                "rank": 1,
+                "score": 1.1549830436706543,
+                "width_m": 0.07491589337587357,
+                "tcp": [
+                  5.5481676148436785,
+                  -0.03810866357949472,
+                  0.08460608263720171
+                ],
+                "rotation": [
+                  [
+                    -0.5014023780822754,
+                    0.7931116223335266,
+                    0.34578853845596313
+                  ],
+                  [
+                    0.8652142882347107,
+                    0.45961904525756836,
+                    0.2003861367702484
+                  ],
+                  [
+                    -2.428889274597168e-06,
+                    0.3996552526950836,
+                    -0.9166655540466309
+                  ]
+                ],
+                "approach": [
+                  0.3457885238158268,
+                  0.20038611977082585,
+                  -0.9166655493779008
+                ],
+                "finger_clearance_m": 0.0646851104161333,
+                "approach_retraction_m": 0.0,
+                "preflight_selected": true,
+                "preflight_symmetry_flipped": true,
+                "symmetry_flipped": false,
+                "endpoint_preflight": true
+              },
+              "status": "LIFT_OR_HOLD_FAILED",
+              "physical_success": false,
+              "reset_position_error_m": 0.0,
+              "reset_rotation_error_rad": 0.0,
+              "approach_displacement_m": 1.4393634728548932e-06,
+              "close_forces_n": [
+                27.01715087890625,
+                26.744098663330078
+              ],
+              "lift_m": 0.03838837519288063,
+              "hold_steps": 0,
+              "phase_plan_results": {
+                "pregrasp": true,
+                "approach": true,
+                "lift": true
+              },
+              "phase_execution_results": {
+                "pregrasp": true,
+                "approach": true,
+                "lift": true
+              }
+            }
+          ]
+        },
+        {
+          "state_id": "gomp_seen_004:datasets:success_ppo_v3_test12:73:r0000002_ppo/live_retry_02:env_000002",
+          "label": "HARD_BOUNDED",
+          "physical_success": false,
+          "pose_local": [
+            0.5006985664367676,
+            -0.07421954721212387,
+            0.04905271902680397,
+            0.32432490587234497,
+            -0.6269480586051941,
+            0.3273700177669525,
+            0.6281548142433167
+          ],
+          "trials": [
+            {
+              "candidate": {
+                "rank": 1,
+                "score": 0.8226155638694763,
+                "width_m": 0.0694434642791748,
+                "tcp": [
+                  5.509450885246308,
+                  -0.0668819218969284,
+                  0.08516172445865557
+                ],
+                "rotation": [
+                  [
+                    -0.6122984886169434,
+                    0.6140511631965637,
+                    0.4980279207229614
+                  ],
+                  [
+                    0.7906267046928406,
+                    0.47555220127105713,
+                    0.3856935203075409
+                  ],
+                  [
+                    -2.7120113372802734e-06,
+                    0.6299136877059937,
+                    -0.7766650915145874
+                  ]
+                ],
+                "approach": [
+                  0.4980278973307539,
+                  0.38569355440946573,
+                  -0.776665190384975
+                ],
+                "finger_clearance_m": 0.06478764176405691,
+                "approach_retraction_m": 0.0,
+                "preflight_selected": true,
+                "preflight_symmetry_flipped": true,
+                "symmetry_flipped": false,
+                "endpoint_preflight": true
+              },
+              "status": "LIFT_OR_HOLD_FAILED",
+              "physical_success": false,
+              "reset_position_error_m": 0.0,
+              "reset_rotation_error_rad": 0.0,
+              "approach_displacement_m": 0.00012772466288879514,
+              "close_forces_n": [
+                24.872283935546875,
+                22.033832550048828
+              ],
+              "lift_m": -1.0505318641662598e-06,
+              "hold_steps": 0,
+              "phase_plan_results": {
+                "pregrasp": true,
+                "approach": true,
+                "lift": true
+              },
+              "phase_execution_results": {
+                "pregrasp": true,
+                "approach": true,
+                "lift": true
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "env": 4,
+      "object_id": "gomp_seen_006",
+      "episode_physical_success": false,
+      "episode_known": true,
+      "attempts": [
+        {
+          "state_id": "gomp_seen_006:datasets:success_ppo_v3_test12:73:r0000002_ppo:env_000004",
+          "label": "NO_ELIGIBLE_CANDIDATE",
+          "physical_success": false,
+          "trials": []
+        },
+        {
+          "state_id": "gomp_seen_006:datasets:success_ppo_v3_test12:73:r0000002_ppo/live_retry_01:env_000004",
+          "label": "NO_ELIGIBLE_CANDIDATE",
+          "physical_success": false,
+          "pose_local": [
+            0.5054212808609009,
+            0.10825538635253906,
+            0.01839912123978138,
+            0.8124991655349731,
+            0.003643340663984418,
+            0.025130582973361015,
+            -0.5824089646339417
+          ],
+          "trials": []
+        },
+        {
+          "state_id": "gomp_seen_006:datasets:success_ppo_v3_test12:73:r0000002_ppo/live_retry_02:env_000004",
+          "label": "NO_ELIGIBLE_CANDIDATE",
+          "physical_success": false,
+          "pose_local": [
+            0.5054213404655457,
+            0.10825562477111816,
+            0.018399128690361977,
+            0.8124988675117493,
+            0.003643342759460211,
+            0.025130795314908028,
+            -0.5824095010757446
+          ],
+          "trials": []
+        }
+      ]
+    },
+    {
+      "env": 5,
+      "object_id": "gomp_seen_007",
+      "episode_physical_success": false,
+      "episode_known": true,
+      "attempts": [
+        {
+          "state_id": "gomp_seen_007:datasets:success_ppo_v3_test12:73:r0000002_ppo:env_000005",
+          "label": "NO_ELIGIBLE_CANDIDATE",
+          "physical_success": false,
+          "trials": []
+        },
+        {
+          "state_id": "gomp_seen_007:datasets:success_ppo_v3_test12:73:r0000002_ppo/live_retry_01:env_000005",
+          "label": "NO_ELIGIBLE_CANDIDATE",
+          "physical_success": false,
+          "pose_local": [
+            0.6910548210144043,
+            -0.055341243743896484,
+            0.014750147238373756,
+            0.6707887053489685,
+            0.001337674562819302,
+            0.00277009978890419,
+            0.7416421175003052
+          ],
+          "trials": []
+        },
+        {
+          "state_id": "gomp_seen_007:datasets:success_ppo_v3_test12:73:r0000002_ppo/live_retry_02:env_000005",
+          "label": "NO_ELIGIBLE_CANDIDATE",
+          "physical_success": false,
+          "pose_local": [
+            0.6910548210144043,
+            -0.055341482162475586,
+            0.014750144444406033,
+            0.6707888841629028,
+            0.0013377625728026032,
+            0.0027702718507498503,
+            0.7416419386863708
+          ],
+          "trials": []
+        }
+      ]
+    },
+    {
+      "env": 6,
+      "object_id": "gomp_seen_001",
+      "episode_physical_success": false,
+      "episode_known": true,
+      "attempts": [
+        {
+          "state_id": "gomp_seen_001:datasets:success_ppo_v3_test12:73:r0000002_ppo:env_000006",
+          "label": "HARD_BOUNDED",
+          "physical_success": false,
+          "trials": [
+            {
+              "candidate": {
+                "rank": 1,
+                "score": 0.5497408509254456,
+                "width_m": 0.07405123114585876,
+                "tcp": [
+                  5.77084544196113,
+                  2.573213877136563,
+                  0.06180189632089419
+                ],
+                "rotation": [
+                  [
+                    0.19488400220870972,
+                    -0.28529366850852966,
+                    0.9384177327156067
+                  ],
+                  [
+                    -0.058010369539260864,
+                    -0.9584400653839111,
+                    -0.27933362126350403
+                  ],
+                  [
+                    0.9791093468666077,
+                    -3.27825517842939e-07,
+                    -0.20333456993103027
+                  ]
+                ],
+                "approach": [
+                  0.9384177078447393,
+                  -0.2793336352002349,
+                  -0.20333455764938452
+                ],
+                "finger_clearance_m": 0.007533185993804939,
+                "approach_retraction_m": 0.0,
+                "preflight_selected": true,
+                "preflight_symmetry_flipped": false,
+                "symmetry_flipped": false,
+                "endpoint_preflight": true
+              },
+              "status": "LIFT_OR_HOLD_FAILED",
+              "physical_success": false,
+              "reset_position_error_m": 0.0,
+              "reset_rotation_error_rad": 0.0,
+              "approach_displacement_m": 0.021975083276629448,
+              "close_forces_n": [
+                4.8993730545043945,
+                3.5935311317443848
+              ],
+              "lift_m": 8.512288331985474e-06,
+              "hold_steps": 0,
+              "phase_plan_results": {
+                "pregrasp": true,
+                "approach": true,
+                "lift": true
+              },
+              "phase_execution_results": {
+                "pregrasp": true,
+                "approach": true,
+                "lift": true
+              }
+            }
+          ]
+        },
+        {
+          "state_id": "gomp_seen_001:datasets:success_ppo_v3_test12:73:r0000002_ppo/live_retry_01:env_000006",
+          "label": "HARD_BOUNDED",
+          "physical_success": false,
+          "pose_local": [
+            0.8923425674438477,
+            0.0578303337097168,
+            0.03408220037817955,
+            -0.0033801905810832977,
+            0.5990967750549316,
+            -0.8005461692810059,
+            -0.014048428274691105
+          ],
+          "trials": [
+            {
+              "candidate": {
+                "rank": 1,
+                "score": 0.5790800452232361,
+                "width_m": 0.07375700771808624,
+                "tcp": [
+                  5.802781140971233,
+                  2.580430097051287,
+                  0.059455748193510745
+                ],
+                "rotation": [
+                  [
+                    0.19487929344177246,
+                    -0.2852936387062073,
+                    0.9384186267852783
+                  ],
+                  [
+                    -0.05800914764404297,
+                    -0.9584400653839111,
+                    -0.27933382987976074
+                  ],
+                  [
+                    0.9791102409362793,
+                    -4.917383193969727e-07,
+                    -0.20332980155944824
+                  ]
+                ],
+                "approach": [
+                  0.9384186796776598,
+                  -0.2793338556874591,
+                  -0.20332976957388227
+                ],
+                "finger_clearance_m": 0.005187062994507205,
+                "approach_retraction_m": 0.0,
+                "preflight_selected": true,
+                "preflight_symmetry_flipped": false,
+                "symmetry_flipped": false,
+                "endpoint_preflight": true
+              },
+              "status": "LIFT_OR_HOLD_FAILED",
+              "physical_success": false,
+              "reset_position_error_m": 0.0,
+              "reset_rotation_error_rad": 0.0,
+              "approach_displacement_m": 0.02106397971510887,
+              "close_forces_n": [
+                6.01549768447876,
+                3.294421911239624
+              ],
+              "lift_m": 3.725290298461914e-09,
+              "hold_steps": 0,
+              "phase_plan_results": {
+                "pregrasp": true,
+                "approach": true,
+                "lift": true
+              },
+              "phase_execution_results": {
+                "pregrasp": true,
+                "approach": true,
+                "lift": true
+              }
+            }
+          ]
+        },
+        {
+          "state_id": "gomp_seen_001:datasets:success_ppo_v3_test12:73:r0000002_ppo/live_retry_02:env_000006",
+          "label": "NO_ELIGIBLE_CANDIDATE",
+          "physical_success": false,
+          "pose_local": [
+            0.9202065467834473,
+            0.048763275146484375,
+            0.03408220782876015,
+            -0.0034148807171732187,
+            0.5970574617385864,
+            -0.8020683526992798,
+            -0.014040523208677769
+          ],
+          "trials": []
+        }
+      ]
+    },
+    {
+      "env": 8,
+      "object_id": "gomp_seen_004",
+      "episode_physical_success": false,
+      "episode_known": false,
+      "attempts": [
+        {
+          "state_id": "gomp_seen_004:datasets:success_ppo_v3_test12:73:r0000002_ppo:env_000008",
+          "label": "HARD_BOUNDED",
+          "physical_success": false,
+          "trials": [
+            {
+              "candidate": {
+                "rank": 1,
+                "score": 0.9708202481269836,
+                "width_m": 0.07408609986305237,
+                "tcp": [
+                  0.5606718052230094,
+                  5.026545710235203,
+                  0.08554330364631625
+                ],
+                "rotation": [
+                  [
+                    -0.4486960172653198,
+                    -0.8589604496955872,
+                    0.24669581651687622
+                  ],
+                  [
+                    -0.86756831407547,
+                    0.3524133563041687,
+                    -0.3508988320827484
+                  ],
+                  [
+                    0.21446934342384338,
+                    -0.37147238850593567,
+                    -0.9033334255218506
+                  ]
+                ],
+                "approach": [
+                  0.24669580471315916,
+                  -0.35089885154857964,
+                  -0.9033333451233427
+                ],
+                "finger_clearance_m": 0.05502822893406527,
+                "approach_retraction_m": 0.0,
+                "preflight_selected": true,
+                "preflight_symmetry_flipped": false,
+                "symmetry_flipped": false,
+                "endpoint_preflight": true
+              },
+              "status": "LIFT_OR_HOLD_FAILED",
+              "physical_success": false,
+              "reset_position_error_m": 0.0,
+              "reset_rotation_error_rad": 0.0,
+              "approach_displacement_m": 6.006850128414953e-08,
+              "close_forces_n": [
+                25.645444869995117,
+                26.373228073120117
+              ],
+              "lift_m": -0.01739712618291378,
+              "hold_steps": 0,
+              "phase_plan_results": {
+                "pregrasp": true,
+                "approach": true,
+                "lift": true
+              },
+              "phase_execution_results": {
+                "pregrasp": true,
+                "approach": true,
+                "lift": true
+              }
+            }
+          ]
+        },
+        {
+          "state_id": "gomp_seen_004:datasets:success_ppo_v3_test12:73:r0000002_ppo/live_retry_01:env_000008",
+          "label": "HARD_BOUNDED",
+          "physical_success": false,
+          "pose_local": [
+            0.576501190662384,
+            0.05996561050415039,
+            0.030657436698675156,
+            1.011182575894054e-05,
+            -0.8266405463218689,
+            -0.5627304315567017,
+            -2.6789261028170586e-05
+          ],
+          "trials": [
+            {
+              "candidate": {
+                "rank": 6,
+                "score": 0.147505521774292,
+                "width_m": 0.0728716179728508,
+                "tcp": [
+                  0.5521625282563283,
+                  5.096141259852807,
+                  0.052084280360491564
+                ],
+                "rotation": [
+                  [
+                    0.1306525468826294,
+                    -0.9838531613349915,
+                    0.12232299149036407
+                  ],
+                  [
+                    -0.7182127237319946,
+                    -0.17897772789001465,
+                    -0.6724116802215576
+                  ],
+                  [
+                    0.6834474205970764,
+                    -1.6093256363092223e-06,
+                    -0.7299998998641968
+                  ]
+                ],
+                "approach": [
+                  0.12232301705955866,
+                  -0.6724116270116454,
+                  -0.729999823252788
+                ],
+                "finger_clearance_m": 0.004499999999999997,
+                "approach_retraction_m": 0.002788610528975168,
+                "preflight_selected": true,
+                "preflight_symmetry_flipped": false,
+                "symmetry_flipped": false,
+                "endpoint_preflight": true
+              },
+              "status": "LIFT_OR_HOLD_FAILED",
+              "physical_success": false,
+              "reset_position_error_m": 0.0,
+              "reset_rotation_error_rad": 0.0,
+              "approach_displacement_m": 4.769281076733023e-07,
+              "close_forces_n": [
+                14.835122108459473,
+                6.358702659606934
+              ],
+              "lift_m": 4.172325134277344e-06,
+              "hold_steps": 0,
+              "phase_plan_results": {
+                "pregrasp": true,
+                "approach": true,
+                "lift": true
+              },
+              "phase_execution_results": {
+                "pregrasp": true,
+                "approach": true,
+                "lift": true
+              }
+            }
+          ]
+        },
+        {
+          "label": "UNKNOWN_RECOVERY",
+          "physical_success": false,
+          "trials": []
+        }
+      ]
+    },
+    {
+      "env": 11,
+      "object_id": "gomp_seen_007",
+      "episode_physical_success": true,
+      "episode_known": true,
+      "attempts": [
+        {
+          "state_id": "gomp_seen_007:datasets:success_ppo_v3_test12:73:r0000002_ppo:env_000011",
+          "label": "POSITIVE",
+          "physical_success": true,
+          "trials": [
+            {
+              "candidate": {
+                "rank": 1,
+                "score": 1.1342524290084839,
+                "width_m": 0.06675329804420471,
+                "tcp": [
+                  8.038056715116804,
+                  4.969286338740149,
+                  0.07610541638700873
+                ],
+                "rotation": [
+                  [
+                    -0.9917081594467163,
+                    0.11523094773292542,
+                    0.056892476975917816
+                  ],
+                  [
+                    0.12851041555404663,
+                    0.8892315626144409,
+                    0.4390356242656708
+                  ],
+                  [
+                    -9.12696123123169e-08,
+                    0.44270649552345276,
+                    -0.8966665267944336
+                  ]
+                ],
+                "approach": [
+                  0.056892474050720225,
+                  0.43903566596367655,
+                  -0.8966666138349023
+                ],
+                "finger_clearance_m": 0.05599793445983962,
+                "approach_retraction_m": 0.0,
+                "preflight_selected": true,
+                "preflight_symmetry_flipped": true,
+                "symmetry_flipped": false,
+                "endpoint_preflight": true
+              },
+              "status": "PHYSICAL_GRASP_SUCCESS",
+              "physical_success": true,
+              "reset_position_error_m": 0.0,
+              "reset_rotation_error_rad": 0.0,
+              "approach_displacement_m": 9.547214858685038e-07,
+              "close_forces_n": [
+                13.69362735748291,
+                13.977410316467285
+              ],
+              "lift_m": 0.09903824329376221,
+              "hold_steps": 80,
+              "phase_plan_results": {
+                "pregrasp": true,
+                "approach": true,
+                "lift": true
+              },
+              "phase_execution_results": {
+                "pregrasp": true,
+                "approach": true,
+                "lift": true
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

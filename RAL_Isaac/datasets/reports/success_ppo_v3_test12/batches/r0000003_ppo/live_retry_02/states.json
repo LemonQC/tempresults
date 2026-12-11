@@ -1,0 +1,675 @@
+{
+  "states": [
+    {
+      "state_id": "gomp_seen_002:datasets:success_ppo_v3_test12:73:r0000003_ppo/live_retry_02:env_000001",
+      "object_id": "gomp_seen_002",
+      "asset_sha256": "85cbdf36bb0661bd154743698f985f225b4f553768ec7a968736dd9817b68700",
+      "source": "ppo_terminal",
+      "parent_state_id": "gomp_seen_002:datasets:success_ppo_v3_test12:73:r0000003_ppo:env_000001",
+      "env": 1,
+      "label": "NO_ELIGIBLE_CANDIDATE",
+      "pose_local": [
+        0.5830614566802979,
+        0.053326934576034546,
+        0.021274251863360405,
+        -0.6657235026359558,
+        -0.004829905461519957,
+        0.007675821427255869,
+        0.7461435198783875
+      ],
+      "joint_pos": [
+        -0.24531008303165436,
+        0.3330773413181305,
+        -1.799243450164795,
+        0.0,
+        -1.0092719793319702,
+        2.89628267288208,
+        0.03999999910593033,
+        0.03999999910593033
+      ],
+      "object_velocity": [
+        2.334531927772332e-05,
+        -0.00019769874052144587,
+        -2.652149305504281e-05,
+        0.0013050559209659696,
+        -0.0008711765403859317,
+        -0.0002594378893263638
+      ],
+      "joint_velocity": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "settling": {
+        "continuous_steps": 160,
+        "continuous_seconds": 2.0,
+        "peak_linear_mps": 0.00027425470761954784,
+        "peak_angular_radps": 0.002641446189954877,
+        "peak_position_drift_m": 4.083103419816325e-07,
+        "peak_rotation_drift_rad": 8.02632075647125e-06
+      },
+      "successful_grasp": null,
+      "physical_success": false,
+      "success_evidence": null,
+      "trials": [],
+      "eligible_count": 0,
+      "graspnet_counts": {
+        "raw_count": 1016,
+        "width_eligible": 224,
+        "target_eligible": 224,
+        "after_nms": 38,
+        "after_collision": 23,
+        "selected_count": 23
+      },
+      "archive_mode": "key",
+      "graspnet_seed": 18911,
+      "grasp_controller": "joint",
+      "observation": [
+        {
+          "env": 1,
+          "camera": "wrist",
+          "points": 24858,
+          "alignment": 1.0,
+          "intrinsics": [
+            [
+              432.9714660644531,
+              0.0,
+              320.0
+            ],
+            [
+              0.0,
+              432.9714660644531,
+              240.0
+            ],
+            [
+              0.0,
+              0.0,
+              1.0
+            ]
+          ],
+          "position_local": [
+            0.6349999904632568,
+            1.2528045090220985e-07,
+            0.38200029730796814
+          ],
+          "rotation_ros": [
+            [
+              1.0,
+              2.990153120663308e-07,
+              1.1821715872883942e-07
+            ],
+            [
+              2.990153120663308e-07,
+              -1.0,
+              1.9371510973087425e-07
+            ],
+            [
+              1.1821721557225828e-07,
+              -1.9371508130916482e-07,
+              -1.0
+            ]
+          ]
+        }
+      ],
+      "cloud": null,
+      "views": {},
+      "formal_ready": false
+    },
+    {
+      "state_id": "gomp_seen_007:datasets:success_ppo_v3_test12:73:r0000003_ppo/live_retry_02:env_000005",
+      "object_id": "gomp_seen_007",
+      "asset_sha256": "7e10a2ea5652960f69a2cec539d28b96c612ed601cbc7b80b502bce600448446",
+      "source": "ppo_terminal",
+      "parent_state_id": "gomp_seen_007:datasets:success_ppo_v3_test12:73:r0000003_ppo:env_000005",
+      "env": 5,
+      "label": "HARD_BOUNDED",
+      "pose_local": [
+        0.6153533458709717,
+        0.014267683029174805,
+        0.014148075133562088,
+        -0.014060141518712044,
+        -0.9998087286949158,
+        0.011469125747680664,
+        -0.007306554354727268
+      ],
+      "joint_pos": [
+        -0.2453097701072693,
+        0.33307647705078125,
+        -1.7992461919784546,
+        2.463965254051459e-09,
+        -1.0092754364013672,
+        2.8962759971618652,
+        0.03999996930360794,
+        0.03999999910593033
+      ],
+      "object_velocity": [
+        9.885640611173585e-05,
+        3.333284257678315e-05,
+        -4.630254625226371e-05,
+        -0.0011477182852104306,
+        0.0025379282888025045,
+        0.00041442367364652455
+      ],
+      "joint_velocity": [
+        -5.691175374522572e-06,
+        1.510645688540535e-05,
+        4.7874160372884944e-05,
+        1.1054266906285193e-06,
+        5.500734914676286e-05,
+        0.00010430851398268715,
+        6.98553947131586e-07,
+        -2.254380015997981e-10
+      ],
+      "settling": {
+        "continuous_steps": 160,
+        "continuous_seconds": 2.0,
+        "peak_linear_mps": 0.00011828123388113454,
+        "peak_angular_radps": 0.0028559542261064053,
+        "peak_position_drift_m": 3.3717992664605845e-07,
+        "peak_rotation_drift_rad": 6.745285190845607e-06
+      },
+      "successful_grasp": null,
+      "physical_success": false,
+      "success_evidence": null,
+      "trials": [
+        {
+          "candidate": {
+            "rank": 1,
+            "score": 0.17009271681308746,
+            "width_m": 0.07580045610666275,
+            "tcp": [
+              3.1522415275292146,
+              2.490846113528217,
+              0.035744950190745556
+            ],
+            "rotation": [
+              [
+                -0.8414064645767212,
+                -0.5302983522415161,
+                0.10401460528373718
+              ],
+              [
+                -0.5391683578491211,
+                0.836790144443512,
+                -0.09528735280036926
+              ],
+              [
+                -0.03650767728686333,
+                -0.13625676929950714,
+                -0.9900007247924805
+              ]
+            ],
+            "approach": [
+              0.10401458543228505,
+              -0.0952873342189685,
+              -0.9900006610630818
+            ],
+            "finger_clearance_m": 0.015876458879656344,
+            "approach_retraction_m": 0.0,
+            "preflight_selected": true,
+            "preflight_symmetry_flipped": false,
+            "symmetry_flipped": false,
+            "endpoint_preflight": true
+          },
+          "status": "LIFT_OR_HOLD_FAILED",
+          "physical_success": false,
+          "reset_position_error_m": 0.0,
+          "reset_rotation_error_rad": 0.0,
+          "approach_displacement_m": 0.0015534883132204413,
+          "close_forces_n": [
+            0.1122199222445488,
+            0.7356818318367004
+          ],
+          "lift_m": 1.30385160446167e-07,
+          "hold_steps": 0,
+          "phase_plan_results": {
+            "pregrasp": true,
+            "approach": true,
+            "lift": true
+          },
+          "phase_execution_results": {
+            "pregrasp": true,
+            "approach": true,
+            "lift": true
+          }
+        }
+      ],
+      "eligible_count": 1,
+      "graspnet_counts": {
+        "raw_count": 2968,
+        "width_eligible": 579,
+        "target_eligible": 579,
+        "after_nms": 48,
+        "after_collision": 7,
+        "selected_count": 7
+      },
+      "archive_mode": "key",
+      "graspnet_seed": 18911,
+      "grasp_controller": "joint",
+      "observation": [
+        {
+          "env": 5,
+          "camera": "wrist",
+          "points": 9269,
+          "alignment": 1.0,
+          "intrinsics": [
+            [
+              432.9714660644531,
+              0.0,
+              320.0
+            ],
+            [
+              0.0,
+              432.9714660644531,
+              240.0
+            ],
+            [
+              0.0,
+              0.0,
+              1.0
+            ]
+          ],
+          "position_local": [
+            0.6349985599517822,
+            9.5367431640625e-07,
+            0.3819993734359741
+          ],
+          "rotation_ros": [
+            [
+              1.0,
+              7.347261089307722e-06,
+              -4.843875558435684e-06
+            ],
+            [
+              7.347268365265336e-06,
+              -1.0,
+              1.549702915326634e-06
+            ],
+            [
+              -4.843863735004561e-06,
+              -1.5497386129936785e-06,
+              -1.0
+            ]
+          ]
+        }
+      ],
+      "cloud": null,
+      "views": {},
+      "formal_ready": false
+    },
+    {
+      "state_id": "gomp_seen_005:datasets:success_ppo_v3_test12:73:r0000003_ppo/live_retry_02:env_000009",
+      "object_id": "gomp_seen_005",
+      "asset_sha256": "f0bd9515833cac4a2ac20c874c3e56fb3a191f6e7be3ae555401fa1f8c17ebe2",
+      "source": "ppo_terminal",
+      "parent_state_id": "gomp_seen_005:datasets:success_ppo_v3_test12:73:r0000003_ppo:env_000009",
+      "env": 9,
+      "label": "NO_ELIGIBLE_CANDIDATE",
+      "pose_local": [
+        0.7151749134063721,
+        0.0760202407836914,
+        0.016439177095890045,
+        0.6355311870574951,
+        -0.6322324872016907,
+        0.3115393817424774,
+        -0.3151595890522003
+      ],
+      "joint_pos": [
+        -0.24530960619449615,
+        0.3330763578414917,
+        -1.7992465496063232,
+        2.0531291511360905e-07,
+        -1.009275197982788,
+        2.896289110183716,
+        0.03999995440244675,
+        0.039999935775995255
+      ],
+      "object_velocity": [
+        1.3110872714605648e-05,
+        3.86717800893166e-07,
+        -2.4993958049890352e-06,
+        -4.083167004864663e-05,
+        6.0957605455769226e-05,
+        -6.683624087600037e-05
+      ],
+      "joint_velocity": [
+        6.262813601054518e-10,
+        4.187841046165985e-12,
+        -5.620128806782532e-10,
+        2.255538422701875e-09,
+        -1.1024059443087708e-09,
+        -8.651492716671427e-11,
+        9.271669227928214e-07,
+        1.3138333088136278e-06
+      ],
+      "settling": {
+        "continuous_steps": 160,
+        "continuous_seconds": 2.0,
+        "peak_linear_mps": 1.6215051800827496e-05,
+        "peak_angular_radps": 0.00012994719145353884,
+        "peak_position_drift_m": 4.768407961819321e-07,
+        "peak_rotation_drift_rad": 3.7888967199251056e-06
+      },
+      "successful_grasp": null,
+      "physical_success": false,
+      "success_evidence": null,
+      "trials": [],
+      "eligible_count": 0,
+      "graspnet_counts": {
+        "raw_count": 415,
+        "width_eligible": 135,
+        "target_eligible": 135,
+        "after_nms": 20,
+        "after_collision": 3,
+        "selected_count": 3
+      },
+      "archive_mode": "key",
+      "graspnet_seed": 18911,
+      "grasp_controller": "joint",
+      "observation": [
+        {
+          "env": 9,
+          "camera": "wrist",
+          "points": 9156,
+          "alignment": 1.0,
+          "intrinsics": [
+            [
+              432.9714660644531,
+              0.0,
+              320.0
+            ],
+            [
+              0.0,
+              432.9714660644531,
+              240.0
+            ],
+            [
+              0.0,
+              0.0,
+              1.0
+            ]
+          ],
+          "position_local": [
+            0.6349985599517822,
+            0.0,
+            0.3819992244243622
+          ],
+          "rotation_ros": [
+            [
+              1.0,
+              -5.810464244859759e-06,
+              -4.9779760047385935e-06
+            ],
+            [
+              -5.810456968902145e-06,
+              -1.0,
+              1.4752291690456332e-06
+            ],
+            [
+              -4.9779841901909094e-06,
+              -1.4752002925888519e-06,
+              -1.0
+            ]
+          ]
+        }
+      ],
+      "cloud": null,
+      "views": {},
+      "formal_ready": false
+    },
+    {
+      "state_id": "gomp_seen_006:datasets:success_ppo_v3_test12:73:r0000003_ppo/live_retry_02:env_000010",
+      "object_id": "gomp_seen_006",
+      "asset_sha256": "067b5bd8eecdd77860d92fc888387105fde1cb7047c1abc9adf2f60319c80a53",
+      "source": "ppo_terminal",
+      "parent_state_id": "gomp_seen_006:datasets:success_ppo_v3_test12:73:r0000003_ppo:env_000010",
+      "env": 10,
+      "label": "NO_ELIGIBLE_CANDIDATE",
+      "pose_local": [
+        0.4525790214538574,
+        -0.0730428695678711,
+        0.018396098166704178,
+        0.6470729112625122,
+        -0.024782780557870865,
+        0.005754518788307905,
+        0.762003481388092
+      ],
+      "joint_pos": [
+        -0.2453102320432663,
+        0.3330777585506439,
+        -1.7992417812347412,
+        -1.2328091258950735e-07,
+        -1.0092694759368896,
+        2.8962762355804443,
+        0.039999935775995255,
+        0.03999994322657585
+      ],
+      "object_velocity": [
+        7.85984011599794e-05,
+        2.0332447093096562e-05,
+        -7.745337643427774e-05,
+        -0.003020164091140032,
+        0.003880681935697794,
+        0.001359173096716404
+      ],
+      "joint_velocity": [
+        -2.6195332014644634e-10,
+        -1.4711608667394849e-12,
+        2.2475157845924798e-10,
+        -8.946156038192044e-10,
+        4.375122764077588e-10,
+        3.4180224622870625e-11,
+        1.3133374068274861e-06,
+        1.1596588365136995e-06
+      ],
+      "settling": {
+        "continuous_steps": 160,
+        "continuous_seconds": 2.0,
+        "peak_linear_mps": 0.00011329352855682373,
+        "peak_angular_radps": 0.005139661021530628,
+        "peak_position_drift_m": 1.6763806343078613e-08,
+        "peak_rotation_drift_rad": 6.633385055465624e-06
+      },
+      "successful_grasp": null,
+      "physical_success": false,
+      "success_evidence": null,
+      "trials": [],
+      "eligible_count": 0,
+      "graspnet_counts": {
+        "raw_count": 13,
+        "width_eligible": 0
+      },
+      "archive_mode": "key",
+      "graspnet_seed": 18911,
+      "grasp_controller": "joint",
+      "observation": [
+        {
+          "env": 10,
+          "camera": "wrist",
+          "points": 17066,
+          "alignment": 1.0,
+          "intrinsics": [
+            [
+              432.9714660644531,
+              0.0,
+              320.0
+            ],
+            [
+              0.0,
+              432.9714660644531,
+              240.0
+            ],
+            [
+              0.0,
+              0.0,
+              1.0
+            ]
+          ],
+          "position_local": [
+            0.6350007057189941,
+            9.5367431640625e-07,
+            0.38200101256370544
+          ],
+          "rotation_ros": [
+            [
+              1.0,
+              6.602205303352093e-06,
+              4.126631665712921e-06
+            ],
+            [
+              6.602208031836199e-06,
+              -1.0,
+              -6.854395451227902e-07
+            ],
+            [
+              4.126627118239412e-06,
+              6.854668299638433e-07,
+              -1.0
+            ]
+          ]
+        }
+      ],
+      "cloud": null,
+      "views": {},
+      "formal_ready": false
+    },
+    {
+      "state_id": "gomp_seen_007:datasets:success_ppo_v3_test12:73:r0000003_ppo/live_retry_02:env_000011",
+      "object_id": "gomp_seen_007",
+      "asset_sha256": "7e10a2ea5652960f69a2cec539d28b96c612ed601cbc7b80b502bce600448446",
+      "source": "ppo_terminal",
+      "parent_state_id": "gomp_seen_007:datasets:success_ppo_v3_test12:73:r0000003_ppo:env_000011",
+      "env": 11,
+      "label": "NO_ELIGIBLE_CANDIDATE",
+      "pose_local": [
+        0.5198726654052734,
+        -0.007331371307373047,
+        0.014750153757631779,
+        0.6207911372184753,
+        0.001153874327428639,
+        0.0028521777130663395,
+        0.7839699387550354
+      ],
+      "joint_pos": [
+        -0.24531008303165436,
+        0.3330773413181305,
+        -1.799243450164795,
+        0.0,
+        -1.0092719793319702,
+        2.89628267288208,
+        0.03999999910593033,
+        0.03999999910593033
+      ],
+      "object_velocity": [
+        -0.00019898895698133856,
+        -0.00013933406444266438,
+        -5.708288517780602e-05,
+        3.3753491152310744e-05,
+        -0.002368377288803458,
+        0.00199419679120183
+      ],
+      "joint_velocity": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "settling": {
+        "continuous_steps": 160,
+        "continuous_seconds": 2.0,
+        "peak_linear_mps": 0.000249928270932287,
+        "peak_angular_radps": 0.0030994932167232037,
+        "peak_position_drift_m": 8.381903171539307e-09,
+        "peak_rotation_drift_rad": 1.0437398486828897e-05
+      },
+      "successful_grasp": null,
+      "physical_success": false,
+      "success_evidence": null,
+      "trials": [],
+      "eligible_count": 0,
+      "graspnet_counts": {
+        "raw_count": 333,
+        "width_eligible": 161,
+        "target_eligible": 161,
+        "after_nms": 24,
+        "after_collision": 0,
+        "selected_count": 0
+      },
+      "archive_mode": "key",
+      "graspnet_seed": 18911,
+      "grasp_controller": "joint",
+      "observation": [
+        {
+          "env": 11,
+          "camera": "wrist",
+          "points": 9809,
+          "alignment": 1.0,
+          "intrinsics": [
+            [
+              432.9714660644531,
+              0.0,
+              320.0
+            ],
+            [
+              0.0,
+              432.9714660644531,
+              240.0
+            ],
+            [
+              0.0,
+              0.0,
+              1.0
+            ]
+          ],
+          "position_local": [
+            0.6349992752075195,
+            4.76837158203125e-07,
+            0.38200029730796814
+          ],
+          "rotation_ros": [
+            [
+              1.0,
+              2.990153120663308e-07,
+              1.1821715872883942e-07
+            ],
+            [
+              2.990153120663308e-07,
+              -1.0,
+              1.9371510973087425e-07
+            ],
+            [
+              1.1821721557225828e-07,
+              -1.9371508130916482e-07,
+              -1.0
+            ]
+          ]
+        }
+      ],
+      "cloud": null,
+      "views": {},
+      "formal_ready": false
+    }
+  ],
+  "provider": {
+    "provider": "graspnet_topk_rgbd_physical_sr5_v1",
+    "checkpoint": "/home/soft/cipan/lemon/RAL_MuJoCo/third_party/graspnet-baseline/checkpoint-rs.tar",
+    "root": "/home/soft/cipan/lemon/RAL_MuJoCo/third_party/graspnet-baseline",
+    "checkpoint_sha256": "60680087c61cba2b6791614fef1519071e294f6dcaf99b3f581bb95f7c51a868",
+    "num_points": 20000,
+    "top_k": 30,
+    "collision_threshold": 0.01,
+    "voxel_size": 0.005,
+    "input": "rendered_target_segmentation",
+    "postprocess": "width_filter_nms_collision_sort"
+  },
+  "archive_mode": "key"
+}

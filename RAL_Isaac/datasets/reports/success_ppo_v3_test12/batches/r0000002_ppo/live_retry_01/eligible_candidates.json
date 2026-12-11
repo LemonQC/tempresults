@@ -1,0 +1,275 @@
+{
+  "options": {
+    "0": [],
+    "1": [],
+    "2": [
+      {
+        "rank": 1,
+        "score": 1.1549830436706543,
+        "width_m": 0.07491589337587357,
+        "tcp": [
+          5.5481676148436785,
+          -0.03810866357949472,
+          0.08460608263720171
+        ],
+        "rotation": [
+          [
+            -0.5014023780822754,
+            0.7931116223335266,
+            0.34578853845596313
+          ],
+          [
+            0.8652142882347107,
+            0.45961904525756836,
+            0.2003861367702484
+          ],
+          [
+            -2.428889274597168e-06,
+            0.3996552526950836,
+            -0.9166655540466309
+          ]
+        ],
+        "approach": [
+          0.3457885238158268,
+          0.20038611977082585,
+          -0.9166655493779008
+        ],
+        "finger_clearance_m": 0.0646851104161333,
+        "approach_retraction_m": 0.0,
+        "preflight_selected": true,
+        "preflight_symmetry_flipped": true
+      }
+    ],
+    "3": [],
+    "4": [],
+    "5": [],
+    "6": [
+      {
+        "rank": 1,
+        "score": 0.5790800452232361,
+        "width_m": 0.07375700771808624,
+        "tcp": [
+          5.802781140971233,
+          2.580430097051287,
+          0.059455748193510745
+        ],
+        "rotation": [
+          [
+            0.19487929344177246,
+            -0.2852936387062073,
+            0.9384186267852783
+          ],
+          [
+            -0.05800914764404297,
+            -0.9584400653839111,
+            -0.27933382987976074
+          ],
+          [
+            0.9791102409362793,
+            -4.917383193969727e-07,
+            -0.20332980155944824
+          ]
+        ],
+        "approach": [
+          0.9384186796776598,
+          -0.2793338556874591,
+          -0.20332976957388227
+        ],
+        "finger_clearance_m": 0.005187062994507205,
+        "approach_retraction_m": 0.0,
+        "preflight_selected": true,
+        "preflight_symmetry_flipped": false
+      }
+    ],
+    "7": [],
+    "8": [
+      {
+        "rank": 6,
+        "score": 0.147505521774292,
+        "width_m": 0.0728716179728508,
+        "tcp": [
+          0.5521625282563283,
+          5.096141259852807,
+          0.052084280360491564
+        ],
+        "rotation": [
+          [
+            0.1306525468826294,
+            -0.9838531613349915,
+            0.12232299149036407
+          ],
+          [
+            -0.7182127237319946,
+            -0.17897772789001465,
+            -0.6724116802215576
+          ],
+          [
+            0.6834474205970764,
+            -1.6093256363092223e-06,
+            -0.7299998998641968
+          ]
+        ],
+        "approach": [
+          0.12232301705955866,
+          -0.6724116270116454,
+          -0.729999823252788
+        ],
+        "finger_clearance_m": 0.004499999999999997,
+        "approach_retraction_m": 0.002788610528975168,
+        "preflight_selected": true,
+        "preflight_symmetry_flipped": false
+      }
+    ],
+    "9": [],
+    "10": [],
+    "11": []
+  },
+  "top_k": 1,
+  "regression_only": false,
+  "pose_filter_audit": {
+    "0": {
+      "preflight_checks": [],
+      "preflight_selected": 0,
+      "preflight_pool": 0,
+      "returned_count": 0
+    },
+    "1": {
+      "input_count": 0,
+      "rejected_first_reason": {
+        "invalid_transform": 0,
+        "approach_direction": 0,
+        "finger_clearance": 0,
+        "tcp_height": 0
+      },
+      "eligible_before_top_k": 0,
+      "clearance_corrected": 0,
+      "returned_count": 0,
+      "preflight_checks": [],
+      "preflight_selected": 0,
+      "preflight_pool": 0
+    },
+    "2": {
+      "input_count": 51,
+      "rejected_first_reason": {
+        "invalid_transform": 0,
+        "approach_direction": 6,
+        "finger_clearance": 0,
+        "tcp_height": 0
+      },
+      "eligible_before_top_k": 45,
+      "clearance_corrected": 1,
+      "returned_count": 1,
+      "preflight_checks": [
+        {
+          "rank": 1,
+          "score": 1.1549830436706543,
+          "accepted": true
+        }
+      ],
+      "preflight_selected": 1,
+      "preflight_pool": 6
+    },
+    "3": {
+      "preflight_checks": [],
+      "preflight_selected": 0,
+      "preflight_pool": 0,
+      "returned_count": 0
+    },
+    "4": {
+      "input_count": 3,
+      "rejected_first_reason": {
+        "invalid_transform": 0,
+        "approach_direction": 0,
+        "finger_clearance": 3,
+        "tcp_height": 0
+      },
+      "eligible_before_top_k": 0,
+      "clearance_corrected": 0,
+      "returned_count": 0,
+      "preflight_checks": [],
+      "preflight_selected": 0,
+      "preflight_pool": 0
+    },
+    "5": {
+      "input_count": 1,
+      "rejected_first_reason": {
+        "invalid_transform": 0,
+        "approach_direction": 0,
+        "finger_clearance": 1,
+        "tcp_height": 0
+      },
+      "eligible_before_top_k": 0,
+      "clearance_corrected": 0,
+      "returned_count": 0,
+      "preflight_checks": [],
+      "preflight_selected": 0,
+      "preflight_pool": 0
+    },
+    "6": {
+      "input_count": 15,
+      "rejected_first_reason": {
+        "invalid_transform": 0,
+        "approach_direction": 1,
+        "finger_clearance": 0,
+        "tcp_height": 0
+      },
+      "eligible_before_top_k": 14,
+      "clearance_corrected": 0,
+      "returned_count": 1,
+      "preflight_checks": [
+        {
+          "rank": 1,
+          "score": 0.5790800452232361,
+          "accepted": true
+        }
+      ],
+      "preflight_selected": 1,
+      "preflight_pool": 6
+    },
+    "7": {
+      "preflight_checks": [],
+      "preflight_selected": 0,
+      "preflight_pool": 0,
+      "returned_count": 0
+    },
+    "8": {
+      "input_count": 13,
+      "rejected_first_reason": {
+        "invalid_transform": 0,
+        "approach_direction": 0,
+        "finger_clearance": 9,
+        "tcp_height": 0
+      },
+      "eligible_before_top_k": 4,
+      "clearance_corrected": 2,
+      "returned_count": 1,
+      "preflight_checks": [
+        {
+          "rank": 6,
+          "score": 0.147505521774292,
+          "accepted": true
+        }
+      ],
+      "preflight_selected": 1,
+      "preflight_pool": 4
+    },
+    "9": {
+      "preflight_checks": [],
+      "preflight_selected": 0,
+      "preflight_pool": 0,
+      "returned_count": 0
+    },
+    "10": {
+      "preflight_checks": [],
+      "preflight_selected": 0,
+      "preflight_pool": 0,
+      "returned_count": 0
+    },
+    "11": {
+      "preflight_checks": [],
+      "preflight_selected": 0,
+      "preflight_pool": 0,
+      "returned_count": 0
+    }
+  }
+}
