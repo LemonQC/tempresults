@@ -1,0 +1,104 @@
+{
+  "options": {
+    "0": [
+      {
+        "rank": 3,
+        "score": 0.07060347497463226,
+        "width_m": 0.07357676327228546,
+        "tcp": [
+          0.48566346367094265,
+          -0.07108605338772458,
+          0.06103661699637995
+        ],
+        "rotation": [
+          [
+            0.7703527700850687,
+            -0.25488991433712266,
+            0.5844550939166078
+          ],
+          [
+            -0.20306243597122786,
+            -0.9669700431044964,
+            -0.15406012408914438
+          ],
+          [
+            0.6044189255196087,
+            -2.438690638660315e-07,
+            -0.796666642517706
+          ]
+        ],
+        "approach": [
+          0.5844550939166078,
+          -0.15406012408914438,
+          -0.796666642517706
+        ],
+        "finger_clearance_m": 0.016461829764145744
+      }
+    ],
+    "1": [],
+    "2": [],
+    "3": [],
+    "4": [],
+    "5": []
+  },
+  "top_k": 1,
+  "regression_only": false,
+  "pose_filter_audit": {
+    "0": {
+      "input_count": 4,
+      "rejected_first_reason": {
+        "invalid_transform": 0,
+        "approach_direction": 0,
+        "finger_clearance": 1,
+        "tcp_height": 0
+      },
+      "eligible_before_top_k": 3,
+      "returned_count": 1
+    },
+    "1": {
+      "input_count": 10,
+      "rejected_first_reason": {
+        "invalid_transform": 0,
+        "approach_direction": 1,
+        "finger_clearance": 9,
+        "tcp_height": 0
+      },
+      "eligible_before_top_k": 0,
+      "returned_count": 0
+    },
+    "2": {
+      "input_count": 4,
+      "rejected_first_reason": {
+        "invalid_transform": 0,
+        "approach_direction": 0,
+        "finger_clearance": 4,
+        "tcp_height": 0
+      },
+      "eligible_before_top_k": 0,
+      "returned_count": 0
+    },
+    "3": {},
+    "4": {
+      "input_count": 10,
+      "rejected_first_reason": {
+        "invalid_transform": 0,
+        "approach_direction": 0,
+        "finger_clearance": 10,
+        "tcp_height": 0
+      },
+      "eligible_before_top_k": 0,
+      "returned_count": 0
+    },
+    "5": {
+      "input_count": 1,
+      "rejected_first_reason": {
+        "invalid_transform": 0,
+        "approach_direction": 0,
+        "finger_clearance": 1,
+        "tcp_height": 0
+      },
+      "eligible_before_top_k": 0,
+      "returned_count": 0
+    }
+  }
+}

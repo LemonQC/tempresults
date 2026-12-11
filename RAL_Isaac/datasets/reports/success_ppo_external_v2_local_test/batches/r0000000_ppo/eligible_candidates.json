@@ -1,0 +1,172 @@
+{
+  "options": {
+    "0": [
+      {
+        "rank": 8,
+        "score": 0.012166318483650684,
+        "width_m": 0.06777399033308029,
+        "tcp": [
+          0.555112737053396,
+          0.06067120097100932,
+          0.0766214548944666
+        ],
+        "rotation": [
+          [
+            -0.2197255595526517,
+            -0.9752958209203061,
+            0.022775022840122148
+          ],
+          [
+            -0.8514138251604413,
+            0.18031463158276612,
+            -0.4925252531914019
+          ],
+          [
+            0.476251143044915,
+            -0.12761135985464636,
+            -0.8700000974856048
+          ]
+        ],
+        "approach": [
+          0.022775022840122148,
+          -0.4925252531914019,
+          -0.8700000974856048
+        ],
+        "finger_clearance_m": 0.035970057082873916
+      }
+    ],
+    "1": [
+      {
+        "rank": 9,
+        "score": 0.08292167633771896,
+        "width_m": 0.0746418833732605,
+        "tcp": [
+          3.161250868052988,
+          0.05622248701206957,
+          0.04979005657581762
+        ],
+        "rotation": [
+          [
+            -0.8860930225124919,
+            -0.34303886963372715,
+            -0.31171051013227824
+          ],
+          [
+            -0.3236000552008009,
+            0.9393211769519689,
+            -0.11383613931584355
+          ],
+          [
+            0.3318465167798491,
+            1.2690215175721852e-07,
+            -0.9433333866715933
+          ]
+        ],
+        "approach": [
+          -0.31171051013227824,
+          -0.11383613931584355,
+          -0.9433333866715933
+        ],
+        "finger_clearance_m": 0.016969035028666236
+      }
+    ],
+    "2": [],
+    "3": [
+      {
+        "rank": 1,
+        "score": 0.8524572253227234,
+        "width_m": 0.07572950422763824,
+        "tcp": [
+          0.5819431777841307,
+          2.525275469751776,
+          0.06455609477329488
+        ],
+        "rotation": [
+          [
+            2.990153120663308e-07,
+            -0.9966666794899243,
+            -0.08158146728613194
+          ],
+          [
+            -1.0,
+            -3.13822181021441e-07,
+            1.6867525018393826e-07
+          ],
+          [
+            -1.9371508130916482e-07,
+            0.0815814672860753,
+            -0.9966666794899289
+          ]
+        ],
+        "approach": [
+          -0.08158146728613194,
+          1.6867525018393826e-07,
+          -0.9966666794899289
+        ],
+        "finger_clearance_m": 0.04713210696169305
+      }
+    ],
+    "4": [],
+    "5": []
+  },
+  "top_k": 1,
+  "regression_only": false,
+  "pose_filter_audit": {
+    "0": {
+      "input_count": 8,
+      "rejected_first_reason": {
+        "invalid_transform": 0,
+        "approach_direction": 0,
+        "finger_clearance": 1,
+        "tcp_height": 0
+      },
+      "eligible_before_top_k": 7,
+      "returned_count": 1
+    },
+    "1": {
+      "input_count": 16,
+      "rejected_first_reason": {
+        "invalid_transform": 0,
+        "approach_direction": 1,
+        "finger_clearance": 8,
+        "tcp_height": 0
+      },
+      "eligible_before_top_k": 7,
+      "returned_count": 1
+    },
+    "2": {},
+    "3": {
+      "input_count": 22,
+      "rejected_first_reason": {
+        "invalid_transform": 0,
+        "approach_direction": 0,
+        "finger_clearance": 0,
+        "tcp_height": 0
+      },
+      "eligible_before_top_k": 22,
+      "returned_count": 1
+    },
+    "4": {
+      "input_count": 0,
+      "rejected_first_reason": {
+        "invalid_transform": 0,
+        "approach_direction": 0,
+        "finger_clearance": 0,
+        "tcp_height": 0
+      },
+      "eligible_before_top_k": 0,
+      "returned_count": 0
+    },
+    "5": {
+      "input_count": 10,
+      "rejected_first_reason": {
+        "invalid_transform": 0,
+        "approach_direction": 0,
+        "finger_clearance": 10,
+        "tcp_height": 0
+      },
+      "eligible_before_top_k": 0,
+      "returned_count": 0
+    }
+  }
+}
