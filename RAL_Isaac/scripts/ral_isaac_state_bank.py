@@ -449,13 +449,13 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
                 grasp_controller_revision={"fast":"fast_live_endpoint_v3","legacy":"legacy_v1","direct":"direct_endpoint_pilot_v1","joint":("joint_gomp_dynamics_pilot_v3" if a.robot_dynamics=="gomp" else "joint_kinematic_gravity_pilot_v2" if a.joint_gravity_comp else "joint_kinematic_pilot_v1")}[a.grasp_controller],
                 seed_first=a.seed_first,seed_search_rounds=a.seed_search_rounds if a.seed_first else None,
                 first_positive=a.first_positive,from_positive_sha256=sha(a.from_positive) if a.from_positive else None,
-                robot_dynamics=a.robot_dynamics,archive_mode=a.archive_mode,keep_rgbd=a.keep_rgbd,checkpoint=str(a.graspnet_checkpoint.resolve()),
+                robot_dynamics=a.robot_dynamics,graspnet_collision_thresh=a.graspnet_collision_thresh,archive_mode=a.archive_mode,keep_rgbd=a.keep_rgbd,checkpoint=str(a.graspnet_checkpoint.resolve()),
                 label_definition="positive=physical lift+bilateral hold; hard=bounded eligible candidates tried with physical failure only; unknown separate",
                 coordinate="local environment XYZ, WXYZ quaternion",formal_ready=False)
     cf=a.out/"collection_config.json"
     if cf.exists():
         if not a.resume:raise RuntimeError("Existing dataset; use --resume or a fresh --out")
-        old=read(cf);old.setdefault("grasp_controller","legacy");old.setdefault("grasp_control_stride",2);old.setdefault("collection_reset",False);old.setdefault("grasp_controller_revision","fast_latched_endpoint_v2" if old["grasp_controller"]=="fast" else "legacy_v1");old.setdefault("seed_first",False);old.setdefault("seed_search_rounds",None);old.setdefault("first_positive",False);old.setdefault("from_positive_sha256",None);old.setdefault("archive_mode","key");old.setdefault("robot_dynamics","original")
+        old=read(cf);old.setdefault("grasp_controller","legacy");old.setdefault("grasp_control_stride",2);old.setdefault("collection_reset",False);old.setdefault("grasp_controller_revision","fast_latched_endpoint_v2" if old["grasp_controller"]=="fast" else "legacy_v1");old.setdefault("seed_first",False);old.setdefault("seed_search_rounds",None);old.setdefault("first_positive",False);old.setdefault("from_positive_sha256",None);old.setdefault("archive_mode","key");old.setdefault("robot_dynamics","original");old.setdefault("graspnet_collision_thresh",.01)
         if old!=config:raise RuntimeError("Cannot resume with changed collection configuration")
     else:write(cf,config)
     # Per-round atomic commits; incomplete rounds are never counted.
@@ -498,7 +498,7 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
     env["PATH"]=str(a.graspnet_python.resolve().parent)+":"+env.get("PATH","")
     worker=Path(__file__).with_name("ral_isaac_graspnet_daemon.py").resolve()
     cmd=[str(a.graspnet_python.absolute()),str(worker),"--graspnet-root",str(a.graspnet_root.resolve()),
-         "--graspnet-checkpoint",str(a.graspnet_checkpoint.resolve()),"--graspnet-device",a.device,"--grasp-budget",str(a.grasp_budget),"--infer-batch-size",str(a.infer_batch_size)]
+         "--graspnet-checkpoint",str(a.graspnet_checkpoint.resolve()),"--graspnet-device",a.device,"--graspnet-collision-thresh",str(a.graspnet_collision_thresh),"--grasp-budget",str(a.grasp_budget),"--infer-batch-size",str(a.infer_batch_size)]
     log=(a.out/"graspnet_daemon.log").open("a")
     proc=subprocess.Popen(cmd,env=env,stdin=subprocess.PIPE,stdout=log,stderr=subprocess.STDOUT,text=True)
     def predict(folder,seed):
@@ -565,18 +565,24 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
                     joint_pos=cpu(snap["joints"][i]))
         write(folder/"observation.json",dict(views=obs,eligible=len(refs),grasp_input="wrist_only_rgbd",external_use="visual_archive_only",privileged_segmentation=True))
         return refs,obs
-    def options_for(i,entry,ref,homeq):
+    def options_for(i,entry,ref,homeq,audit=None):
         pos,Rcam=ref;options=[]
+        reject=dict(invalid_transform=0,approach_direction=0,finger_clearance=0,tcp_height=0)
+        def fail(reason):reject[reason]+=1
         for rank,g in enumerate(entry.get("candidates",[])):
             g=np.asarray(g);G=Rcam@g[4:13].reshape(3,3);d=G[:,0]
             R=G[:,[1,2,0]]@np.diag([-1.,-1.,1.]);p=pos+Rcam@g[13:16]+(g[3]-.0165)*d
-            if not np.isfinite(p).all() or not np.isfinite(R).all() or abs(np.linalg.det(R)-1)>.01:continue
+            if not np.isfinite(p).all() or not np.isfinite(R).all() or abs(np.linalg.det(R)-1)>.01:
+                fail("invalid_transform");continue
             z=float((finger.cpu().numpy()@R.T+p)[:,2].min())
-            if d[2]>-a.min_down or z<.004 or p[2]>.28:continue
+            if d[2]>-a.min_down:fail("approach_direction");continue
+            if z<.004:fail("finger_clearance");continue
+            if p[2]>.28:fail("tcp_height");continue
             Ralt=R@np.diag([-1.,-1.,1.]);now=matrix_from_quat(homeq).cpu().numpy()
             if np.trace(now.T@Ralt)>np.trace(now.T@R):R=Ralt
             options.append(dict(rank=rank+1,score=float(g[0]),width_m=float(g[1]),tcp=p.tolist(),rotation=R.tolist(),approach=d.tolist(),finger_clearance_m=z))
         options.sort(key=lambda b:(-b["approach"][2] if a.candidate_policy=="vertical" else b["score"],b["score"]),reverse=True)
+        if audit is not None:audit.update(input_count=len(entry.get("candidates",[])),rejected_first_reason=reject,eligible_before_top_k=len(options),returned_count=min(len(options),a.top_k))
         return options[:a.top_k]
     def evaluate(folder,valid,kind,parent_ids,seed,settle_report,regression_candidate=None):
         folder.mkdir(parents=True,exist_ok=True)
@@ -597,14 +603,15 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
             for f in (folder/"clouds").glob("env_*.npz"):f.unlink()
         pred={b["env"]:b for b in prediction["results"]}
         tcp,homeq,_=ctl.tcp_pose();homeq=homeq.clone()
-        options=[];trials=[[] for _ in range(n)];wins=[None]*n
+        options=[];trials=[[] for _ in range(n)];wins=[None]*n;pose_filter_audit={}
         for i,e in enumerate(envs):
-            options.append(options_for(i,pred.get(e,{}),refs[e],homeq[i]) if e in refs else [])
+            audit={};pose_filter_audit[str(e)]=audit
+            options.append(options_for(i,pred.get(e,{}),refs[e],homeq[i],audit) if e in refs else [])
         if regression_candidate is not None:
             if n!=1:raise RuntimeError("Regression must use exactly one world")
             recorded=regression_candidate if isinstance(regression_candidate,list) else [regression_candidate]
             options=[recorded] if bool(valid[0]) else [[]]
-        write(folder/"eligible_candidates.json",dict(options={str(e):v for e,v in zip(envs,options)},top_k=a.top_k,regression_only=regression_candidate is not None))
+        write(folder/"eligible_candidates.json",dict(options={str(e):v for e,v in zip(envs,options)},top_k=a.top_k,regression_only=regression_candidate is not None,pose_filter_audit=pose_filter_audit))
         for k in range(max((len(x) for x in options),default=0)):
             want=torch.tensor([bool(valid[i]) and wins[i] is None and k<len(options[i]) for i in range(n)],device=device)
             if not bool(want.any()):break
