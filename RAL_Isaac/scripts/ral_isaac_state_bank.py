@@ -354,7 +354,7 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
         # No simulator state write, no object teleportation, no clearance bypass.
         duration=(qdelta.abs().amax(1)*1.5/(.9*dt)).ceil().long().clamp(24,480)
         duration=torch.where(solved,duration,torch.zeros_like(duration))
-        steps=0
+        steps=0;tracking_samples=[]
         integral=torch.zeros_like(current)
         bad=~solved.clone();streak=torch.zeros(n,dtype=torch.long,device=device)
         min_z=torch.full((n,),float("inf"),device=device)
@@ -375,11 +375,15 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
                 pe=(pp-gp).norm(dim=1);ae=orientation_error(gq,qq).norm(dim=1)
                 reached=(k+1>=duration)&(pe<.006)&(ae<.05)&~bad
                 streak=torch.where(reached,streak+1,torch.zeros_like(streak))
+                if k%16==0 or k+1==int(duration.max())+160:
+                    tracking_samples.append(dict(step=k+1,reference=cpu(ref),command=cpu(targets),actual=cpu(robot.data.joint_pos[:,ctl.arm_ids]),velocity_radps=cpu(robot.data.joint_vel[:,ctl.arm_ids]),gravity_feedforward_nm=cpu(robot.data.joint_effort_target[:,ctl.arm_ids]),estimated_computed_effort_nm=cpu(robot.data.computed_torque[:,ctl.arm_ids]),estimated_applied_effort_nm=cpu(robot.data.applied_torque[:,ctl.arm_ids]),integral_offset=cpu(integral),position_error_m=cpu(pe),rotation_error_rad=cpu(ae)))
                 if k%4==3 and bool((bad|(streak>=4)).all()):break
         pp,qq,_=ctl.tcp_pose();pe=(pp-gp).norm(dim=1);ae=orientation_error(gq,qq).norm(dim=1)
         result=solved&~bad&(streak>=4)&(pe<.012)&(ae<.10)&(clearance(pp,qq)>=-.003)
         return result,dict(phase=name,controller="joint",steps=steps,success=cpu(result),
-            wall_seconds=time.monotonic()-start,ik_solved=cpu(solved),ik_iterations=iterations,
+            wall_seconds=time.monotonic()-start,gravity_compensation=a.joint_gravity_comp,tracking_samples=tracking_samples,
+            final_joint_error_rad=cpu(goal-robot.data.joint_pos[:,ctl.arm_ids]),final_joint_velocity_radps=cpu(robot.data.joint_vel[:,ctl.arm_ids]),
+            effort_note="Implicit-actuator computed/applied effort estimates, not measured motor torques",ik_solved=cpu(solved),ik_iterations=iterations,
             ik_position_error_m=cpu(ik_pe),ik_rotation_error_rad=cpu(ik_ae),goal_joint_pos=cpu(goal),
             final_joint_pos=cpu(robot.data.joint_pos[:,ctl.arm_ids]),min_finger_z_m=cpu(min_z),
             final_position_error_m=cpu(pe),final_rotation_error_rad=cpu(ae),bad=cpu(bad),
@@ -426,7 +430,7 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
                 settle_angular_radps=a.settle_angular_radps,settle_position_m=a.settle_position_m,settle_angle_deg=a.settle_angle_deg,
                 online=a.online,online_perturb=a.online_perturb if a.online else None,horizon=a.horizon if a.online else None,substeps=a.substeps if a.online else None,min_positive=a.min_positive if a.online else None,hard_separation_deg=a.hard_separation_deg if a.online else None,easy_screen_count=a.easy_screen_count if a.online else None,easy_recheck_every=a.easy_recheck_every if a.online else None,drop_protocol="uniform_so3" if a.drop_mode=="so3" else "six_support_directions_plus_so3_v2",visual_points=a.visual_points if a.online else None,policy_lr=a.policy_lr if a.online else None,
                 grasp_controller=a.grasp_controller,grasp_control_stride=a.grasp_control_stride,collection_reset=a.collection_reset,
-                grasp_controller_revision={"fast":"fast_live_endpoint_v3","legacy":"legacy_v1","direct":"direct_endpoint_pilot_v1","joint":"joint_kinematic_pilot_v1"}[a.grasp_controller],
+                grasp_controller_revision={"fast":"fast_live_endpoint_v3","legacy":"legacy_v1","direct":"direct_endpoint_pilot_v1","joint":("joint_kinematic_gravity_pilot_v2" if a.joint_gravity_comp else "joint_kinematic_pilot_v1")}[a.grasp_controller],
                 seed_first=a.seed_first,seed_search_rounds=a.seed_search_rounds if a.seed_first else None,
                 first_positive=a.first_positive,from_positive_sha256=sha(a.from_positive) if a.from_positive else None,
                 archive_mode=a.archive_mode,keep_rgbd=a.keep_rgbd,checkpoint=str(a.graspnet_checkpoint.resolve()),
