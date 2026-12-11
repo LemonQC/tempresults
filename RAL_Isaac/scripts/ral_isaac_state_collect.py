@@ -21,7 +21,7 @@ p.add_argument("--rank-offset",type=int,default=0)
 p.add_argument("--width",type=int,default=640)
 p.add_argument("--height",type=int,default=480)
 p.add_argument("--seed",type=int,default=73)
-p.add_argument("--drop-mode",choices=["identity","yaw","so3"],default="identity")
+p.add_argument("--drop-mode",choices=["identity","yaw","so3","support"],default="identity")
 p.add_argument("--jaw-effort",type=float,default=35.)
 p.add_argument("--min-down",type=float,default=.25)
 p.add_argument("--grasp-budget",type=int,default=30)
@@ -113,9 +113,9 @@ try:
     if not 1<=a.grasp_control_stride<=4:raise ValueError("Invalid grasp control stride")
     if a.candidate_replay and (a.num_envs!=1 or not a.candidate_replay.is_file() or a.online or a.resume or a.replay_spec or a.regression_file or a.positive_replay or a.from_positive or a.first_positive or a.seed_first):
         raise ValueError("Candidate replay requires one world and an independent recorded reference")
-    joint_collection_pilot=(a.grasp_controller=="joint" and a.robot_dynamics=="gomp" and not any((a.replay_spec,a.candidate_replay,a.regression_file,a.positive_replay,a.from_positive,a.first_positive,a.seed_first,a.online,a.collection_reset)) and a.num_envs<=8 and a.rounds<=6 and a.reverse_per_positive==0 and a.drop_mode=="so3" and a.archive_mode=="labeled")
+    joint_collection_pilot=(a.grasp_controller=="joint" and a.robot_dynamics=="gomp" and not any((a.replay_spec,a.candidate_replay,a.regression_file,a.positive_replay,a.from_positive,a.first_positive,a.seed_first,a.online,a.collection_reset)) and a.num_envs<=8 and a.rounds<=240 and a.reverse_per_positive==0 and a.drop_mode in ("so3","support") and a.archive_mode=="labeled")
     if a.robot_dynamics=="gomp" and (a.grasp_controller!="joint" or not (a.replay_spec or a.candidate_replay or joint_collection_pilot) or a.joint_gravity_comp or source.suffix.lower()!=".urdf"):
-        raise ValueError("GOMP dynamics requires URDF and joint replay or bounded offline labeled SO3 pilot (<=8 worlds, <=6 rounds, no reverse), without gravity feedforward")
+        raise ValueError("GOMP dynamics requires URDF and joint replay or bounded offline labeled support/SO3 campaign (<=8 worlds, <=240 rounds, no reverse), without gravity feedforward")
     if a.joint_gravity_comp and a.grasp_controller!="joint":raise ValueError("Gravity compensation pilot requires joint controller")
     if a.grasp_controller=="joint" and not (a.replay_spec or a.candidate_replay or joint_collection_pilot):
         raise ValueError("Joint IK requires recorded replay or bounded GOMP dynamics collection pilot")
