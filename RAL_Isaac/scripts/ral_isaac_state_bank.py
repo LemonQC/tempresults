@@ -601,6 +601,7 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
             physical_fail={"APPROACH_DISPLACED","NO_BILATERAL_CONTACT","LIFT_OR_HOLD_FAILED"}
             if wins[i] is not None:label="POSITIVE"
             elif len(trials[i])>=a.min_hard_attempts and len(trials[i])==len(options[i]) and all(b["status"] in physical_fail for b in trials[i]):label="HARD_BOUNDED"
+            elif regression_candidate is not None:label="UNKNOWN_EXECUTION_OR_BUDGET"
             elif e not in refs:label="UNKNOWN_OBSERVATION"
             elif pred.get(e,{}).get("status")!="PREDICTED":label="UNKNOWN_INFERENCE"
             elif not options[i]:label="NO_ELIGIBLE_CANDIDATE"
