@@ -1,6 +1,6 @@
 """External RGB-D success PPO: no pose-pair admission or pose-distance reward.
-Engineering pilot, single-object worlds, one live GraspNet candidate per
-terminal attempt. The direct baseline and PPO share a sampled initial state.
+Engineering pilot, single-object worlds, fresh wrist observations for bounded
+physical grasp attempts. The direct baseline and PPO share a sampled initial state.
 Simulator segmentation is a training frontend, not a real-world capability.
 """
 import math
@@ -36,11 +36,11 @@ class Online:
         self.a=a;self.sim=sim;self.robot=robot;self.ctl=ctl;self.ri=ri.cpu().tolist()
         self.o=o;self.cameras=cameras;self.dt=dt;self.api=api;self.n=len(rows);self.device=robot.device
         self.ids=[r["object_id"] for r in rows]
+        torch.manual_seed(a.seed+219)
         self.model=Policy().to(self.device);self.optim=torch.optim.Adam(self.model.parameters(),lr=a.policy_lr)
         self.updates=0;self.samples=0;self.visual=SimpleNamespace(samples=0);self.screen={}
         self.ckdir=a.out/"online_checkpoints";self.ckdir.mkdir(exist_ok=True)
         self.gen=torch.Generator(device=self.device).manual_seed(a.seed+218)
-        torch.manual_seed(a.seed+219)
     def t(self,x):return torch.as_tensor(x,dtype=torch.float32,device=self.device)
     def mask(self,x):return torch.as_tensor(x,dtype=torch.bool,device=self.device)
     def save(self,r):
