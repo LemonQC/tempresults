@@ -133,11 +133,15 @@ def main():
         cmd=["bash","scripts/ral_run_success_ppo.sh","--grasp-local-v5","--interaction-collect-only","--objects",*group,"--seed",str(seed),"--visual-archive","all","--case-envs","1" if i==0 else "0","--case-rounds","1","--case-ppo-rounds","1","--random-baseline-every","0"]
         print("RAL_LONG_VISIT",i,"objects",len(group),"seed",seed,flush=True)
         proc=subprocess.Popen(cmd,env=env,start_new_session=True)
+        launched=time.time();worker_stop_reason=None
         while proc.poll() is None:
             time.sleep(5)
             old=len(seen);scan()
             if len(seen)!=old:publish()
-            if time.time()>=hard_deadline:
+            last_activity=max([launched]+[p.stat().st_mtime for p in (folder/"run.log",folder/"live_progress.json") if p.exists()])
+            if time.time()>=hard_deadline or time.time()-last_activity>900:
+                worker_stop_reason="HARD_TIME_LIMIT" if time.time()>=hard_deadline else "NO_PROGRESS_900S"
+                print("RAL_LONG_WORKER_STOP",i,worker_stop_reason,flush=True)
                 try:os.killpg(proc.pid,signal.SIGTERM)
                 except ProcessLookupError:pass
                 try:proc.wait(timeout=15)
@@ -150,7 +154,7 @@ def main():
         sp=folder/"summary.json"
         reason=read(sp).get("status") if sp.is_file() else "NO_SUMMARY"
         rc=proc.returncode
-        write(folder/"visit_result.json",dict(**meta,returncode=rc,status=reason,committed_rounds=len(list((folder/"rounds").glob("round_*.json")))))
+        write(folder/"visit_result.json",dict(**meta,returncode=rc,status=reason,worker_stop_reason=worker_stop_reason,committed_rounds=len(list((folder/"rounds").glob("round_*.json")))))
         if rc!=0:consecutive_failures+=1
         else:consecutive_failures=0
         if consecutive_failures>=3:
