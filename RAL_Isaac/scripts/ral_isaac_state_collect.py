@@ -15,6 +15,8 @@ p.add_argument("--experience-audit",type=Path,help="Prior transition bank JSON: 
 p.add_argument("--hard-audit-repeats",type=int,default=0,help="Revalidate every original bounded-hard state using this many independent inference seeds")
 p.add_argument("--foundation-test",action="store_true",help="Physical motion and grasp tests with a simple dimensioned cuboid instead of YCB asset")
 p.add_argument("--cartesian-plan",action="store_true",help="Preplan Cartesian waypoints and joint continuity before physical execution")
+p.add_argument("--tensor-executor",action="store_true",help="Shared batched executor with free-space transit and linear approach/lift")
+p.add_argument("--batch-foundation",action="store_true",help="Camera-free physical grasp stress test, up to 512 simultaneous worlds")
 p.add_argument("--robot-usd",type=Path)
 p.add_argument("--num-envs",type=int,default=16)
 p.add_argument("--out",type=Path,required=True)
@@ -109,17 +111,20 @@ try:
     source=source_robot()
     c=read(a.contract)
     if not source.is_file(): raise FileNotFoundError(source)
-    if not 1<=a.num_envs<=32: raise ValueError("Individual-camera collector: use 1..32 environments")
+    if not 1<=a.num_envs<=(512 if a.batch_foundation else 32): raise ValueError("Use 1..32 camera worlds or 1..512 physics-only batch worlds")
+    if a.batch_foundation:
+        if not a.foundation_test or not a.tensor_executor or not a.headless or a.enable_cameras or a.case_envs or a.resume:
+            raise ValueError("Batch foundation requires --foundation-test --tensor-executor --headless, no cameras/video/resume")
     if min(a.rounds,a.top_k,a.min_hard_attempts,a.index_every,a.infer_batch_size)<1 or a.reverse_per_positive<0 or a.min_hard_attempts>a.top_k: raise ValueError("Invalid collection budget")
     if min(a.case_envs,a.case_rounds,a.case_ppo_rounds)<0 or not 1<=a.case_fps<=80:raise ValueError("Invalid case recording budget")
-    if not a.enable_cameras: raise ValueError("Supply --enable_cameras")
+    if not a.enable_cameras and not a.batch_foundation: raise ValueError("Supply --enable_cameras")
     if a.video_style!="original" and (a.case_envs<1 or not (a.replay_spec or a.positive_replay or a.regression_file or a.candidate_replay)):
         raise ValueError("Presentation styles are restricted to recorded-state video replays")
     if a.online and (min(a.horizon,a.substeps,a.min_positive,a.visual_points,a.easy_screen_count,a.easy_recheck_every)<1 or not 0<a.hard_separation_deg<=90 or a.policy_lr<=0):raise ValueError("Invalid online settings")
     if not 1<=a.grasp_control_stride<=4:raise ValueError("Invalid grasp control stride")
     if a.candidate_replay and (a.num_envs!=1 or not a.candidate_replay.is_file() or a.online or a.resume or a.replay_spec or a.regression_file or a.positive_replay or a.from_positive or a.first_positive or a.seed_first):
         raise ValueError("Candidate replay requires one world and an independent recorded reference")
-    joint_collection_pilot=(a.grasp_controller=="joint" and a.robot_dynamics=="gomp" and not any((a.replay_spec,a.candidate_replay,a.regression_file,a.positive_replay,a.from_positive,a.first_positive,a.seed_first,a.online,a.collection_reset)) and a.num_envs<=8 and a.rounds<=240 and a.reverse_per_positive==0 and a.drop_mode in ("so3","support") and a.archive_mode=="labeled")
+    joint_collection_pilot=(a.grasp_controller=="joint" and a.robot_dynamics=="gomp" and not any((a.replay_spec,a.candidate_replay,a.regression_file,a.positive_replay,a.from_positive,a.first_positive,a.seed_first,a.online,a.collection_reset)) and a.num_envs<=(512 if a.batch_foundation else 8) and a.rounds<=240 and a.reverse_per_positive==0 and a.drop_mode in ("so3","support") and a.archive_mode=="labeled")
     if a.robot_dynamics=="gomp" and (a.grasp_controller!="joint" or not (a.replay_spec or a.candidate_replay or joint_collection_pilot) or a.joint_gravity_comp or source.suffix.lower()!=".urdf"):
         raise ValueError("GOMP dynamics requires URDF and joint replay or bounded offline labeled support/SO3 campaign (<=8 worlds, <=240 rounds, no reverse), without gravity feedforward")
     if a.joint_gravity_comp and a.grasp_controller!="joint":raise ValueError("Gravity compensation pilot requires joint controller")
@@ -129,7 +134,9 @@ try:
         raise ValueError("Paired recovery audit requires an experience source and at most eight rounds")
     if a.foundation_test and (not joint_collection_pilot or not a.cartesian_plan or len(a.objects or [a.object_id])!=1 or a.experience_bank is not None):
         raise ValueError("Foundation test requires joint GOMP labeled profile, Cartesian plan, and a single placeholder object")
-    if a.cartesian_plan and a.grasp_controller!="joint":raise ValueError("Cartesian plan requires joint controller")
+    if (a.cartesian_plan or a.tensor_executor) and a.grasp_controller!="joint":raise ValueError("Cartesian plan requires joint controller")
+    if a.tensor_executor and not a.cartesian_plan:raise ValueError("Tensor executor requires --cartesian-plan")
+    if a.tensor_executor and not a.foundation_test:raise ValueError("First validate the shared executor on the engineering fixture")
     if a.experience_bank is not None and (not joint_collection_pilot or not (a.experience_bank/"campaign_config.json").is_file() or a.observe_only):
         raise ValueError("Experience collection requires the GOMP joint labeled offline profile and an existing campaign")
     if a.grasp_controller=="joint" and not (a.replay_spec or a.candidate_replay or joint_collection_pilot):
@@ -336,7 +343,7 @@ def main():
         bodies=[str(x.GetPath()) for x in nodes if x.HasAPI(UsdPhysics.RigidBodyAPI)]
         js=[dict(path=str(x.GetPath()),type=str(x.GetTypeName()),body0=[str(y) for y in UsdPhysics.Joint(x).GetBody0Rel().GetTargets()],body1=[str(y) for y in UsdPhysics.Joint(x).GetBody1Rel().GetTargets()]) for x in nodes if x.IsA(UsdPhysics.Joint)]
         diagnostics.append(dict(path=path,valid=prim.IsValid(),roots=roots,bodies=bodies,joints=js,children=[str(x.GetPath()) for x in prim.GetChildren()] if prim.IsValid() else []))
-        write(a.out/"robot_usd_diagnostics.json",dict(source=str(source),worlds=diagnostics))
+        if not a.batch_foundation or i==n-1:write(a.out/"robot_usd_diagnostics.json",dict(source=str(source),worlds=diagnostics if not a.batch_foundation else diagnostics[:1],worlds_checked=len(diagnostics)))
         if len(roots)!=1 or len(bodies)<8 or len(js)<8:
             raise RuntimeError("Invalid composed robot USD; inspect robot_usd_diagnostics.json. No artificial articulation root added.")
     suffixes={d["roots"][0].split("/Robot",1)[1] for d in diagnostics}
@@ -379,7 +386,7 @@ def main():
     z=2**-.5
     ext_R=torch.tensor([[0.,z,-z],[1.,0.,0.],[0.,-z,-z]],device=a.device)
     ext_q=tuple(quat_from_matrix(ext_R).cpu().tolist())
-    for i in range(n):
+    for i in range(n if not a.batch_foundation else 0):
         env=f"/World/envs/env_{i:06d}"
         wrist=env+"/Robot/ral_optical"
         if not stage.GetPrimAtPath(wrist).IsValid(): raise RuntimeError("Missing calibrated optical link")
@@ -509,6 +516,9 @@ def main():
         write(a.out/"joint_ik_model_check.json",dict(passed=ok,checks=checks))
         if not ok:raise RuntimeError("Offline kinematics disagrees with PhysX; inspect joint_ik_model_check.json")
     ctl.reset()
+    if a.batch_foundation:
+        from ral_isaac_batch_foundation import run
+        return run(a,sim,robot,obj,ctl,step,ri,order,o,DT,joint_ik)
     from ral_isaac_state_bank import collect
     return collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,world_rows,DT,sha(a.manifest),sha(a.contract),joint_ik=joint_ik)
 
