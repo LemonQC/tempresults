@@ -23,6 +23,30 @@ class TensorExecutor:
     def near_equivalent(self,q,ref):
         wrapped=q+torch.round((ref-q)/(2*math.pi))*(2*math.pi)
         return torch.where((wrapped>=self.lim[...,0])&(wrapped<=self.lim[...,1]),wrapped,q)
+    def choose_grasp_orientation(self,gp,gq,approach,active):
+        """Choose either parallel-jaw symmetric orientation by full endpoint IK
+        and sampled free-transit clearance, not by rotation angle alone."""
+        from ral_isaac_sr5_control import quat_mul
+        current=self.joints();pre=gp-.10*approach
+        flip=gq.new_tensor([0.,0.,0.,1.]).expand_as(gq)
+        alternatives=(gq,quat_mul(gq,flip));costs=[];valid=[]
+        for q in alternatives:
+            goal,ok,_,_,_=self.ik.solve(pre-self.o,q,current,active)
+            goal=self.near_equivalent(goal,current)
+            clear=torch.full((self.n,),float("inf"),device=self.device)
+            for f in (0.,.125,.25,.375,.5,.625,.75,.875,1.):
+                pp,qq,_=self.ik.fk(current+f*(goal-current),self.ids)
+                clear=torch.minimum(clear,self.clearance(pp+self.o,qq))
+            ok&=clear>=.002
+            end,reach,_,_,_=self.ik.solve_near(gp-self.o,q,goal,ok)
+            end=self.near_equivalent(end,goal)
+            up=gp.clone();up[:,2]+=.10
+            _,lift_ok,_,_,_=self.ik.solve_near(up-self.o,q,end,ok&reach)
+            ok&=reach&lift_ok
+            valid.append(ok)
+            costs.append(torch.where(ok,(goal-current).norm(dim=1)+.3*(end-goal).norm(dim=1),torch.full_like(clear,1e6)))
+        other=valid[1]&(~valid[0]|(costs[1]<costs[0]))
+        return torch.where(other[:,None],alternatives[1],gq),valid[0]|valid[1],other
     def move(self,name,gp,gq,active,linear=True,trace_callback=None):
         start=time.monotonic();n=self.n;dev=self.device;cpu=self.cpu
         p0,q0,_=self.ctl.tcp_pose();p0=p0.clone();q0=q0.clone()
