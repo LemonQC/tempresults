@@ -1,0 +1,271 @@
+{
+  "controller": "joint",
+  "formal_ready": false,
+  "cases": [
+    {
+      "case": 0,
+      "source": {
+        "group": "datasets/state_bank_v1/group_00",
+        "batch": "r0000000_random",
+        "env": 0,
+        "trial": 1,
+        "original_diagnostic": "pregrasp:phase_budget_exhausted"
+      },
+      "matched_pose": true,
+      "old_status": "TRACKING_FAILED_PREGRASP",
+      "trial": {
+        "candidate": {
+          "rank": 5,
+          "score": 0.07281549274921417,
+          "width_m": 0.06763036549091339,
+          "tcp": [
+            0.7309189902800565,
+            0.12691678441884977,
+            0.06915969566184497
+          ],
+          "rotation": [
+            [
+              0.07320794641088232,
+              -0.9947819770483708,
+              0.07105964146801788
+            ],
+            [
+              -0.5058065751574459,
+              -0.09844167775563517,
+              -0.8570119253480211
+            ],
+            [
+              0.859535203945881,
+              0.02679764172098357,
+              -0.5103739356229277
+            ]
+          ],
+          "approach": [
+            0.07105964146801788,
+            -0.8570119253480211,
+            -0.5103739356229277
+          ],
+          "finger_clearance_m": 0.015721122538883595,
+          "tcp_local": [
+            0.7309189902800565,
+            0.12691678441884977,
+            0.06915969566184497
+          ]
+        },
+        "status": "TRACKING_FAILED_PREGRASP",
+        "physical_success": false,
+        "reset_position_error_m": 0.0,
+        "reset_rotation_error_rad": 4.479959159198188e-07,
+        "approach_displacement_m": 0.0,
+        "close_forces_n": [
+          0.0,
+          0.0
+        ],
+        "lift_m": 0.0,
+        "hold_steps": 0
+      }
+    },
+    {
+      "case": 1,
+      "source": {
+        "group": "datasets/state_bank_v1/group_00",
+        "batch": "r0000000_random",
+        "env": 0,
+        "trial": 4,
+        "original_diagnostic": "pregrasp:phase_budget_exhausted"
+      },
+      "matched_pose": true,
+      "old_status": "TRACKING_FAILED_PREGRASP",
+      "trial": {
+        "candidate": {
+          "rank": 1,
+          "score": 0.445514976978302,
+          "width_m": 0.06815295666456223,
+          "tcp": [
+            0.6919673442322801,
+            0.10166900188091062,
+            0.06266037494776573
+          ],
+          "rotation": [
+            [
+              0.28087642797658846,
+              -0.24423451208737101,
+              -0.9281476438134874
+            ],
+            [
+              -0.07191332302710224,
+              -0.9697156854364071,
+              0.2334103576812204
+            ],
+            [
+              -0.9570461003435791,
+              0.0011867110474292686,
+              -0.28993393093206904
+            ]
+          ],
+          "approach": [
+            -0.9281476438134874,
+            0.2334103576812204,
+            -0.28993393093206904
+          ],
+          "finger_clearance_m": 0.008095826335950587,
+          "tcp_local": [
+            0.6919673442322801,
+            0.10166900188091062,
+            0.06266037494776573
+          ]
+        },
+        "status": "TRACKING_FAILED_PREGRASP",
+        "physical_success": false,
+        "reset_position_error_m": 3.725290298461914e-09,
+        "reset_rotation_error_rad": 4.293344773032004e-07,
+        "approach_displacement_m": 0.0,
+        "close_forces_n": [
+          0.0,
+          0.0
+        ],
+        "lift_m": 0.0,
+        "hold_steps": 0
+      }
+    },
+    {
+      "case": 2,
+      "source": {
+        "group": "datasets/state_bank_v1/group_00",
+        "batch": "r0000000_random",
+        "env": 0,
+        "trial": 2,
+        "original_diagnostic": "approach:phase_budget_exhausted"
+      },
+      "matched_pose": true,
+      "old_status": "TRACKING_FAILED_APPROACH",
+      "trial": {
+        "candidate": {
+          "rank": 3,
+          "score": 0.3629058003425598,
+          "width_m": 0.05908894166350365,
+          "tcp": [
+            0.6794611161828661,
+            0.08478799657297481,
+            0.06222663220127533
+          ],
+          "rotation": [
+            [
+              0.10741663638883808,
+              -0.9178599475624466,
+              -0.3820927163674732
+            ],
+            [
+              -0.30373576131391494,
+              -0.3962385161745008,
+              0.8664525921128865
+            ],
+            [
+              -0.946681883348114,
+              0.022983788567779186,
+              -0.3213494754154279
+            ]
+          ],
+          "approach": [
+            -0.3820927163674732,
+            0.8664525921128865,
+            -0.3213494754154279
+          ],
+          "finger_clearance_m": 0.007421101470659497,
+          "tcp_local": [
+            0.6794611161828661,
+            0.08478799657297481,
+            0.06222663220127533
+          ]
+        },
+        "status": "NO_BILATERAL_CONTACT",
+        "physical_success": false,
+        "reset_position_error_m": 3.725290298461914e-09,
+        "reset_rotation_error_rad": 4.293344773032004e-07,
+        "approach_displacement_m": 0.017336547374725342,
+        "close_forces_n": [
+          0.0,
+          1.0737377405166626
+        ],
+        "lift_m": -8.530914783477783e-07,
+        "hold_steps": 0
+      }
+    },
+    {
+      "case": 3,
+      "source": {
+        "group": "datasets/state_bank_v1/group_00",
+        "batch": "r0000000_random",
+        "env": 4,
+        "trial": 0,
+        "original_diagnostic": "approach:stall_threshold_reached"
+      },
+      "matched_pose": true,
+      "old_status": "TRACKING_FAILED_APPROACH",
+      "trial": {
+        "candidate": {
+          "rank": 1,
+          "score": 0.3205207586288452,
+          "width_m": 0.07146083563566208,
+          "tcp": [
+            0.5510060067344535,
+            -0.039519199785650105,
+            0.12655062250775242
+          ],
+          "rotation": [
+            [
+              -0.9612969898183683,
+              -0.17526407929988677,
+              0.21258096393819606
+            ],
+            [
+              -0.16883144994648985,
+              0.9844661187292497,
+              0.048190571792749534
+            ],
+            [
+              -0.21772482126983672,
+              0.010435099936654868,
+              -0.9759543400198806
+            ]
+          ],
+          "approach": [
+            0.21258096393819606,
+            0.048190571792749534,
+            -0.9759543400198806
+          ],
+          "finger_clearance_m": 0.0990004638447283,
+          "tcp_local": [
+            0.5510060067344535,
+            -0.039519199785650105,
+            0.12655062250775242
+          ]
+        },
+        "status": "TRACKING_FAILED_APPROACH",
+        "physical_success": false,
+        "reset_position_error_m": 6.664001972467304e-08,
+        "reset_rotation_error_rad": 1.150468392552284e-06,
+        "approach_displacement_m": 0.04697827622294426,
+        "close_forces_n": [
+          0.0,
+          0.0
+        ],
+        "lift_m": 0.004549987614154816,
+        "hold_steps": 0
+      }
+    },
+    {
+      "case": 4,
+      "source": {
+        "group": "datasets/state_bank_v1/group_00",
+        "batch": "r0000000_random",
+        "env": 4,
+        "trial": 2,
+        "original_diagnostic": "approach:stall_threshold_reached"
+      },
+      "matched_pose": false,
+      "old_status": "TRACKING_FAILED_APPROACH",
+      "trial": null
+    }
+  ]
+}

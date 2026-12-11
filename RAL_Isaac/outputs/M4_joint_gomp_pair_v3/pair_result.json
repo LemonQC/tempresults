@@ -1,0 +1,145 @@
+{
+  "protocol": "ral_collection_pair_replay_v1",
+  "status": "JOINT_PILOT_LABELS_CHANGED",
+  "controller": "joint",
+  "controller_revision": "joint_gomp_dynamics_pilot_v3",
+  "original_controller_revision": "fast_live_endpoint_v3",
+  "label_match": false,
+  "formal_ready": false,
+  "physics_world_steps": 2572,
+  "candidate_attempts": 2,
+  "object_id": "gomp_seen_002",
+  "phases": [
+    {
+      "phase": "A_positive",
+      "original_label": "POSITIVE",
+      "replayed_label": "REPLAY_MISMATCH",
+      "state_id": "gomp_seen_002:outputs:M4_first_positive_v1:73:r0000002_random:env_000007",
+      "matched_pose": false,
+      "position_error_m": 2.4322835088241845e-05,
+      "rotation_error_rad": 0.0005015472415834665,
+      "candidate_source": "recorded",
+      "trials": []
+    },
+    {
+      "phase": "D_changed",
+      "original_label": "HARD_BOUNDED",
+      "replayed_label": "HARD_BOUNDED",
+      "state_id": "gomp_seen_002:outputs:M4_first_pair_v2:173:changed_0000005:env_000004",
+      "matched_pose": true,
+      "position_error_m": 1.6619434973108582e-05,
+      "rotation_error_rad": 0.0004902572254650295,
+      "candidate_source": "recorded",
+      "trials": [
+        {
+          "candidate": {
+            "rank": 4,
+            "score": 0.020398467779159546,
+            "width_m": 0.07553581893444061,
+            "tcp": [
+              0.4831602177813057,
+              0.04965636809122742,
+              0.04899174927303164
+            ],
+            "rotation": [
+              [
+                -0.2638487007803234,
+                -0.9541171774235212,
+                -0.14157746127594723
+              ],
+              [
+                -0.8837544701897633,
+                0.2979358124607293,
+                -0.36084988622163083
+              ],
+              [
+                0.3864740561547416,
+                0.029909926334699456,
+                -0.921815262710929
+              ]
+            ],
+            "approach": [
+              -0.14157746127594723,
+              -0.36084988622163083,
+              -0.921815262710929
+            ],
+            "finger_clearance_m": 0.013326227066893535,
+            "tcp_local": [
+              0.4831602177813057,
+              0.04965636809122742,
+              0.04899174927303164
+            ],
+            "original_status": "LIFT_OR_HOLD_FAILED"
+          },
+          "status": "LIFT_OR_HOLD_FAILED",
+          "physical_success": false,
+          "reset_position_error_m": 5.890201215663637e-09,
+          "reset_rotation_error_rad": 2.413819117919047e-07,
+          "approach_displacement_m": 0.001044135307893157,
+          "close_forces_n": [
+            14.200055122375488,
+            8.688740730285645
+          ],
+          "lift_m": -1.0747462511062622e-06,
+          "hold_steps": 0
+        },
+        {
+          "candidate": {
+            "rank": 7,
+            "score": 0.00864405743777752,
+            "width_m": 0.0753459632396698,
+            "tcp": [
+              0.5316546231885169,
+              0.008124033690992682,
+              0.051214897422399694
+            ],
+            "rotation": [
+              [
+                -0.127110606423489,
+                -0.9914358317002233,
+                0.029963420437958438
+              ],
+              [
+                -0.8866416336745102,
+                0.12711325426427109,
+                0.44464500908684856
+              ],
+              [
+                -0.44464569792253394,
+                0.029952270261177433,
+                -0.8952057137644075
+              ]
+            ],
+            "approach": [
+              0.029963420437958438,
+              0.44464500908684856,
+              -0.8952057137644075
+            ],
+            "finger_clearance_m": 0.012962999210041362,
+            "tcp_local": [
+              0.5316546231885169,
+              0.008124033690992682,
+              0.051214897422399694
+            ],
+            "original_status": "LIFT_OR_HOLD_FAILED"
+          },
+          "status": "NO_BILATERAL_CONTACT",
+          "physical_success": false,
+          "reset_position_error_m": 0.0007813373231329024,
+          "reset_rotation_error_rad": 0.015575554221868515,
+          "approach_displacement_m": 0.002625813242048025,
+          "close_forces_n": [
+            0.0,
+            2.3546125888824463
+          ],
+          "lift_m": 0.00016570836305618286,
+          "hold_steps": 0
+        }
+      ]
+    }
+  ],
+  "training": false,
+  "physical_transition": false,
+  "child_pose_source": "recorded_stable_pose",
+  "graspnet_rerun_for_child": false
+}

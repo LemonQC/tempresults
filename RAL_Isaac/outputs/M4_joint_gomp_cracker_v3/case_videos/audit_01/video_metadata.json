@@ -1,0 +1,252 @@
+{
+  "fps": 30,
+  "per_view_resolution": [
+    640,
+    480
+  ],
+  "dual_resolution": [
+    1280,
+    512
+  ],
+  "physics_dt": 0.0125,
+  "frames": 126,
+  "physics_ticks": 336,
+  "sample_times_sim_seconds": [
+    0.037500000000000006,
+    0.07500000000000001,
+    0.1,
+    0.1375,
+    0.17500000000000002,
+    0.2,
+    0.23750000000000002,
+    0.275,
+    0.30000000000000004,
+    0.3375,
+    0.375,
+    0.4,
+    0.4375,
+    0.47500000000000003,
+    0.5,
+    0.5375,
+    0.5750000000000001,
+    0.6000000000000001,
+    0.6375000000000001,
+    0.675,
+    0.7000000000000001,
+    0.7375,
+    0.775,
+    0.8,
+    0.8375,
+    0.875,
+    0.9,
+    0.9375,
+    0.9750000000000001,
+    1.0,
+    1.0375,
+    1.075,
+    1.1,
+    1.1375,
+    1.175,
+    1.2000000000000002,
+    1.2375,
+    1.2750000000000001,
+    1.3,
+    1.3375000000000001,
+    1.375,
+    1.4000000000000001,
+    1.4375,
+    1.475,
+    1.5,
+    1.5375,
+    1.5750000000000002,
+    1.6,
+    1.6375000000000002,
+    1.675,
+    1.7000000000000002,
+    1.7375,
+    1.7750000000000001,
+    1.8,
+    1.8375000000000001,
+    1.875,
+    1.9000000000000001,
+    1.9375,
+    1.975,
+    2.0,
+    2.0375,
+    2.075,
+    2.1,
+    2.1375,
+    2.1750000000000003,
+    2.2,
+    2.2375000000000003,
+    2.275,
+    2.3000000000000003,
+    2.3375,
+    2.375,
+    2.4000000000000004,
+    2.4375,
+    2.475,
+    2.5,
+    2.5375,
+    2.575,
+    2.6,
+    2.6375,
+    2.6750000000000003,
+    2.7,
+    2.7375000000000003,
+    2.7750000000000004,
+    2.8000000000000003,
+    2.8375000000000004,
+    2.875,
+    2.9000000000000004,
+    2.9375,
+    2.975,
+    3.0,
+    3.0375,
+    3.075,
+    3.1,
+    3.1375,
+    3.1750000000000003,
+    3.2,
+    3.2375000000000003,
+    3.2750000000000004,
+    3.3000000000000003,
+    3.3375000000000004,
+    3.375,
+    3.4000000000000004,
+    3.4375,
+    3.475,
+    3.5,
+    3.5375,
+    3.575,
+    3.6,
+    3.6375,
+    3.6750000000000003,
+    3.7,
+    3.7375000000000003,
+    3.7750000000000004,
+    3.8000000000000003,
+    3.8375000000000004,
+    3.875,
+    3.9000000000000004,
+    3.9375,
+    3.975,
+    4.0,
+    4.0375000000000005,
+    4.075,
+    4.1000000000000005,
+    4.1375,
+    4.175,
+    4.2
+  ],
+  "events": [
+    {
+      "stage": "start",
+      "frame": 0,
+      "physics_tick": 0
+    },
+    {
+      "stage": "episode reset (not a physical action)",
+      "frame": 0,
+      "physics_tick": 0
+    },
+    {
+      "stage": "wait for continuous stability",
+      "frame": 0,
+      "physics_tick": 0
+    },
+    {
+      "stage": "stable: capture wrist and external RGB-D",
+      "frame": 66,
+      "physics_tick": 176
+    },
+    {
+      "stage": "recorded candidate replay",
+      "frame": 66,
+      "physics_tick": 176
+    },
+    {
+      "stage": "candidate 1: restore initial state",
+      "frame": 66,
+      "physics_tick": 176
+    },
+    {
+      "stage": "episode reset (not a physical action)",
+      "frame": 66,
+      "physics_tick": 176
+    },
+    {
+      "stage": "wait for continuous stability",
+      "frame": 66,
+      "physics_tick": 176
+    },
+    {
+      "stage": "candidate 1: physical execution",
+      "frame": 126,
+      "physics_tick": 336
+    },
+    {
+      "stage": "pregrasp | joint IK",
+      "frame": 126,
+      "physics_tick": 336
+    },
+    {
+      "stage": "approach | joint IK",
+      "frame": 126,
+      "physics_tick": 336
+    },
+    {
+      "stage": "grasp evaluation complete",
+      "frame": 126,
+      "physics_tick": 336
+    }
+  ],
+  "cases": [
+    {
+      "env": 0,
+      "object_id": "gomp_seen_001",
+      "files": [
+        "env_000000_dual.mp4",
+        "env_000000_external.mp4",
+        "env_000000_wrist.mp4"
+      ],
+      "streams": {
+        "env_000000_dual.mp4": {
+          "width": 1280,
+          "height": 512,
+          "avg_frame_rate": "30/1",
+          "nb_frames": "126"
+        },
+        "env_000000_external.mp4": {
+          "width": 640,
+          "height": 480,
+          "avg_frame_rate": "30/1",
+          "nb_frames": "126"
+        },
+        "env_000000_wrist.mp4": {
+          "width": 640,
+          "height": 480,
+          "avg_frame_rate": "30/1",
+          "nb_frames": "126"
+        }
+      },
+      "recording_files": [],
+      "returncode": 0,
+      "state_id": "gomp_seen_001:outputs:M4_joint_gomp_cracker_v3:73:audit_01:env_000000",
+      "label": "UNKNOWN_EXECUTION_OR_BUDGET",
+      "candidate_attempts": 1,
+      "settling": {
+        "continuous_steps": 163,
+        "continuous_seconds": 2.0375,
+        "peak_linear_mps": 6.181405478855595e-05,
+        "peak_angular_radps": 0.00036488744080998003,
+        "peak_position_drift_m": 6.828570064953965e-08,
+        "peak_rotation_drift_rad": 7.256323897308903e-07
+      },
+      "lift_evidence": null
+    }
+  ],
+  "reason": "finished",
+  "status": "SAVED",
+  "errors": []
+}
