@@ -553,7 +553,7 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
         config["proposal_repeats"]=a.proposal_repeats
     if a.success_ppo:config.update(online_objective="external_rgbd_terminal_grasp_success_v6" if a.online else None,live_grasp_attempts=a.live_grasp_attempts,grasp_preflight=a.grasp_preflight)
     if a.grasp_reliability:config.update(grasp_reliability_protocol=audit_protocol,training=False)
-    if a.online and a.success_ppo:config.update(grasp_local_v5=a.grasp_local_v5,random_baseline_every=a.random_baseline_every,visual_archive=a.visual_archive,task_failure_policy="executed_control_failure_is_zero_reward; observation/inference failures excluded")
+    if a.online and a.success_ppo:config.update(grasp_local_v5=a.grasp_local_v5,random_baseline_every=a.random_baseline_every,interaction_collect_only=a.interaction_collect_only,visual_archive=a.visual_archive,task_failure_policy="executed_control_failure_is_zero_reward; observation/inference failures excluded")
     if a.foundation_test:config["foundation_fixture"]="cuboid_45x40x60mm_density600"
     if a.experience_bank is not None:
         config["experience_source"]=str(a.experience_bank.resolve())
@@ -1813,17 +1813,20 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
             online_result=None
             if online is not None:
                 random_result=None
-                if a.success_ppo and a.random_baseline_every and r%a.random_baseline_every==0:
+                if a.success_ppo and not a.interaction_collect_only and a.random_baseline_every and r%a.random_baseline_every==0:
                     control=a.out/"batches"/f"r{r:07d}_random_interaction"
                     _,random_result=online.train(r,random_states,control,rng,policy_mode="random")
                     case.close()
-                folder=a.out/"batches"/f"r{r:07d}_ppo"
+                folder=a.out/"batches"/(f"r{r:07d}_random_interaction" if a.interaction_collect_only else f"r{r:07d}_ppo")
                 progress_context["batch"]=folder.name
-                progress("ppo_begin")
-                children,online_result=online.train(r,states if a.success_ppo else history+states,folder,rng)
+                progress("interaction_collect" if a.interaction_collect_only else "ppo_begin")
+                if a.interaction_collect_only:
+                    children,online_result=online.train(r,random_states,folder,rng,policy_mode="random")
+                else:children,online_result=online.train(r,states if a.success_ppo else history+states,folder,rng)
                 case.close(children)
                 if random_result is not None and online_result is not None:online_result["random_control"]=random_result
-                states.extend(children);online.save(r)
+                states.extend(children)
+                if not a.interaction_collect_only:online.save(r)
             write(commit,dict(round=r,states=states,transitions=transitions,online_update=online_result,random_requested=int(requested.sum()),wall_seconds=time.time()-start,stable_random=int(valid.sum())))
             if online is not None:
                 history.extend(states)
