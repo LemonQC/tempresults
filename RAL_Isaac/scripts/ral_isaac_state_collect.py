@@ -112,11 +112,12 @@ try:
     if not 1<=a.grasp_control_stride<=4:raise ValueError("Invalid grasp control stride")
     if a.candidate_replay and (a.num_envs!=1 or not a.candidate_replay.is_file() or a.online or a.resume or a.replay_spec or a.regression_file or a.positive_replay or a.from_positive or a.first_positive or a.seed_first):
         raise ValueError("Candidate replay requires one world and an independent recorded reference")
-    if a.robot_dynamics=="gomp" and (a.grasp_controller!="joint" or not (a.replay_spec or a.candidate_replay) or a.joint_gravity_comp or source.suffix.lower()!=".urdf"):
-        raise ValueError("GOMP dynamics pilot requires URDF and joint replay, without gravity feedforward")
+    joint_collection_pilot=(a.grasp_controller=="joint" and a.robot_dynamics=="gomp" and not any((a.replay_spec,a.candidate_replay,a.regression_file,a.positive_replay,a.from_positive,a.first_positive,a.seed_first,a.online,a.collection_reset)) and a.num_envs<=8 and a.rounds<=6 and a.reverse_per_positive==0 and a.drop_mode=="so3" and a.archive_mode=="labeled")
+    if a.robot_dynamics=="gomp" and (a.grasp_controller!="joint" or not (a.replay_spec or a.candidate_replay or joint_collection_pilot) or a.joint_gravity_comp or source.suffix.lower()!=".urdf"):
+        raise ValueError("GOMP dynamics requires URDF and joint replay or bounded offline labeled SO3 pilot (<=8 worlds, <=6 rounds, no reverse), without gravity feedforward")
     if a.joint_gravity_comp and a.grasp_controller!="joint":raise ValueError("Gravity compensation pilot requires joint controller")
-    if a.grasp_controller=="joint" and not (a.replay_spec or a.candidate_replay):
-        raise ValueError("Joint IK pilot requires a recorded reference until validated")
+    if a.grasp_controller=="joint" and not (a.replay_spec or a.candidate_replay or joint_collection_pilot):
+        raise ValueError("Joint IK requires recorded replay or bounded GOMP dynamics collection pilot")
     if a.grasp_controller=="direct" and not a.replay_spec:
         raise ValueError("Experimental direct controller is currently limited to recorded pair replay validation")
     if a.from_positive and (a.online or a.seed_first or a.first_positive or a.regression_file or a.replay_spec or a.positive_replay or a.resume or not a.from_positive.is_file()):raise ValueError("From-positive requires a fresh offline run and verified reference")
