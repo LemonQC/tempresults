@@ -1,0 +1,595 @@
+{
+  "status": "COMPLETE",
+  "formal_ready": false,
+  "rounds_completed": 9,
+  "planned_rounds": 9,
+  "repeats": 3,
+  "original_states": 13,
+  "attempts_completed": 39,
+  "counts": {
+    "UNRESOLVED": 11,
+    "DIRECT_REGRASP_SUCCESS": 1,
+    "REPEATED_PHYSICAL_HARD": 1
+  },
+  "by_object": {
+    "gomp_seen_004": {
+      "UNRESOLVED": 2,
+      "DIRECT_REGRASP_SUCCESS": 1
+    },
+    "gomp_seen_008": {
+      "REPEATED_PHYSICAL_HARD": 1,
+      "UNRESOLVED": 3
+    },
+    "gomp_seen_009": {
+      "UNRESOLVED": 6
+    }
+  },
+  "results": [
+    {
+      "parent_state_id": "gomp_seen_004:state_bank_train_v1:group_01:1000176:r0000021_random:env_000004",
+      "object_id": "gomp_seen_004",
+      "status": "UNRESOLVED",
+      "attempt_counts": {
+        "RESET_MISMATCH": 3
+      },
+      "attempts": [
+        {
+          "parent_state_id": "gomp_seen_004:state_bank_train_v1:group_01:1000176:r0000021_random:env_000004",
+          "object_id": "gomp_seen_004",
+          "repeat": 0,
+          "seed": 6173,
+          "label": "RESET_MISMATCH",
+          "child_state_id": null,
+          "restore_position_error_m": 1.5131223335629329e-05,
+          "restore_rotation_error_rad": 0.00047983459080569446,
+          "eligible_count": 0
+        },
+        {
+          "parent_state_id": "gomp_seen_004:state_bank_train_v1:group_01:1000176:r0000021_random:env_000004",
+          "object_id": "gomp_seen_004",
+          "repeat": 1,
+          "seed": 16180,
+          "label": "RESET_MISMATCH",
+          "child_state_id": null,
+          "restore_position_error_m": 1.5126543075894006e-05,
+          "restore_rotation_error_rad": 0.0004795157292392105,
+          "eligible_count": 0
+        },
+        {
+          "parent_state_id": "gomp_seen_004:state_bank_train_v1:group_01:1000176:r0000021_random:env_000004",
+          "object_id": "gomp_seen_004",
+          "repeat": 2,
+          "seed": 26187,
+          "label": "RESET_MISMATCH",
+          "child_state_id": null,
+          "restore_position_error_m": 1.5126543075894006e-05,
+          "restore_rotation_error_rad": 0.0004795157292392105,
+          "eligible_count": 0
+        }
+      ]
+    },
+    {
+      "parent_state_id": "gomp_seen_004:state_bank_train_v1:group_01:1000176:r0000029_random:env_000004",
+      "object_id": "gomp_seen_004",
+      "status": "UNRESOLVED",
+      "attempt_counts": {
+        "UNKNOWN_EXECUTION_OR_BUDGET": 2,
+        "HARD_BOUNDED": 1
+      },
+      "attempts": [
+        {
+          "parent_state_id": "gomp_seen_004:state_bank_train_v1:group_01:1000176:r0000029_random:env_000004",
+          "object_id": "gomp_seen_004",
+          "repeat": 0,
+          "seed": 6173,
+          "label": "UNKNOWN_EXECUTION_OR_BUDGET",
+          "child_state_id": "gomp_seen_004:hard_audit_v1:group_01:6173:hard_audit_0000000:env_000003",
+          "restore_position_error_m": 3.257906428189017e-06,
+          "restore_rotation_error_rad": 5.9784975746879354e-05,
+          "eligible_count": 2
+        },
+        {
+          "parent_state_id": "gomp_seen_004:state_bank_train_v1:group_01:1000176:r0000029_random:env_000004",
+          "object_id": "gomp_seen_004",
+          "repeat": 1,
+          "seed": 16180,
+          "label": "HARD_BOUNDED",
+          "child_state_id": "gomp_seen_004:hard_audit_v1:group_01:6173:hard_audit_0000001:env_000003",
+          "restore_position_error_m": 0.0006725171115249395,
+          "restore_rotation_error_rad": 0.0004550956655293703,
+          "eligible_count": 3
+        },
+        {
+          "parent_state_id": "gomp_seen_004:state_bank_train_v1:group_01:1000176:r0000029_random:env_000004",
+          "object_id": "gomp_seen_004",
+          "repeat": 2,
+          "seed": 26187,
+          "label": "UNKNOWN_EXECUTION_OR_BUDGET",
+          "child_state_id": "gomp_seen_004:hard_audit_v1:group_01:6173:hard_audit_0000002:env_000003",
+          "restore_position_error_m": 0.0014726879308000207,
+          "restore_rotation_error_rad": 0.00015824982256162912,
+          "eligible_count": 4
+        }
+      ]
+    },
+    {
+      "parent_state_id": "gomp_seen_004:state_bank_train_v1:group_01:1000176:r0000044_random:env_000000",
+      "object_id": "gomp_seen_004",
+      "status": "DIRECT_REGRASP_SUCCESS",
+      "attempt_counts": {
+        "UNKNOWN_EXECUTION_OR_BUDGET": 1,
+        "POSITIVE": 2
+      },
+      "attempts": [
+        {
+          "parent_state_id": "gomp_seen_004:state_bank_train_v1:group_01:1000176:r0000044_random:env_000000",
+          "object_id": "gomp_seen_004",
+          "repeat": 0,
+          "seed": 36194,
+          "label": "UNKNOWN_EXECUTION_OR_BUDGET",
+          "child_state_id": "gomp_seen_004:hard_audit_v1:group_01:6173:hard_audit_0000003:env_000000",
+          "restore_position_error_m": 3.151307055304642e-06,
+          "restore_rotation_error_rad": 5.524108200916089e-05,
+          "eligible_count": 4
+        },
+        {
+          "parent_state_id": "gomp_seen_004:state_bank_train_v1:group_01:1000176:r0000044_random:env_000000",
+          "object_id": "gomp_seen_004",
+          "repeat": 1,
+          "seed": 46201,
+          "label": "POSITIVE",
+          "child_state_id": "gomp_seen_004:hard_audit_v1:group_01:6173:hard_audit_0000004:env_000000",
+          "restore_position_error_m": 3.856704552163137e-06,
+          "restore_rotation_error_rad": 4.477675975067541e-05,
+          "eligible_count": 6
+        },
+        {
+          "parent_state_id": "gomp_seen_004:state_bank_train_v1:group_01:1000176:r0000044_random:env_000000",
+          "object_id": "gomp_seen_004",
+          "repeat": 2,
+          "seed": 56208,
+          "label": "POSITIVE",
+          "child_state_id": "gomp_seen_004:hard_audit_v1:group_01:6173:hard_audit_0000005:env_000000",
+          "restore_position_error_m": 3.4424303976265946e-06,
+          "restore_rotation_error_rad": 6.072308315197006e-05,
+          "eligible_count": 7
+        }
+      ]
+    },
+    {
+      "parent_state_id": "gomp_seen_008:state_bank_train_v1:group_01:1000176:r0000010_random:env_000006",
+      "object_id": "gomp_seen_008",
+      "status": "REPEATED_PHYSICAL_HARD",
+      "attempt_counts": {
+        "HARD_BOUNDED": 3
+      },
+      "attempts": [
+        {
+          "parent_state_id": "gomp_seen_008:state_bank_train_v1:group_01:1000176:r0000010_random:env_000006",
+          "object_id": "gomp_seen_008",
+          "repeat": 0,
+          "seed": 6173,
+          "label": "HARD_BOUNDED",
+          "child_state_id": "gomp_seen_008:hard_audit_v1:group_01:6173:hard_audit_0000000:env_000001",
+          "restore_position_error_m": 3.186972207913641e-06,
+          "restore_rotation_error_rad": 1.9467954189167358e-05,
+          "eligible_count": 4
+        },
+        {
+          "parent_state_id": "gomp_seen_008:state_bank_train_v1:group_01:1000176:r0000010_random:env_000006",
+          "object_id": "gomp_seen_008",
+          "repeat": 1,
+          "seed": 16180,
+          "label": "HARD_BOUNDED",
+          "child_state_id": "gomp_seen_008:hard_audit_v1:group_01:6173:hard_audit_0000001:env_000001",
+          "restore_position_error_m": 5.813349616801133e-06,
+          "restore_rotation_error_rad": 2.4107486751745455e-05,
+          "eligible_count": 3
+        },
+        {
+          "parent_state_id": "gomp_seen_008:state_bank_train_v1:group_01:1000176:r0000010_random:env_000006",
+          "object_id": "gomp_seen_008",
+          "repeat": 2,
+          "seed": 26187,
+          "label": "HARD_BOUNDED",
+          "child_state_id": "gomp_seen_008:hard_audit_v1:group_01:6173:hard_audit_0000002:env_000001",
+          "restore_position_error_m": 0.0007791540119796991,
+          "restore_rotation_error_rad": 0.005648793186992407,
+          "eligible_count": 2
+        }
+      ]
+    },
+    {
+      "parent_state_id": "gomp_seen_008:state_bank_train_v1:group_01:1000176:r0000022_random:env_000006",
+      "object_id": "gomp_seen_008",
+      "status": "UNRESOLVED",
+      "attempt_counts": {
+        "HARD_BOUNDED": 2,
+        "UNKNOWN_EXECUTION_OR_BUDGET": 1
+      },
+      "attempts": [
+        {
+          "parent_state_id": "gomp_seen_008:state_bank_train_v1:group_01:1000176:r0000022_random:env_000006",
+          "object_id": "gomp_seen_008",
+          "repeat": 0,
+          "seed": 6173,
+          "label": "HARD_BOUNDED",
+          "child_state_id": "gomp_seen_008:hard_audit_v1:group_01:6173:hard_audit_0000000:env_000004",
+          "restore_position_error_m": 4.544591774902074e-06,
+          "restore_rotation_error_rad": 2.6285413696314208e-05,
+          "eligible_count": 4
+        },
+        {
+          "parent_state_id": "gomp_seen_008:state_bank_train_v1:group_01:1000176:r0000022_random:env_000006",
+          "object_id": "gomp_seen_008",
+          "repeat": 1,
+          "seed": 16180,
+          "label": "UNKNOWN_EXECUTION_OR_BUDGET",
+          "child_state_id": "gomp_seen_008:hard_audit_v1:group_01:6173:hard_audit_0000001:env_000004",
+          "restore_position_error_m": 0.0010958684142678976,
+          "restore_rotation_error_rad": 0.00883115641772747,
+          "eligible_count": 3
+        },
+        {
+          "parent_state_id": "gomp_seen_008:state_bank_train_v1:group_01:1000176:r0000022_random:env_000006",
+          "object_id": "gomp_seen_008",
+          "repeat": 2,
+          "seed": 26187,
+          "label": "HARD_BOUNDED",
+          "child_state_id": "gomp_seen_008:hard_audit_v1:group_01:6173:hard_audit_0000002:env_000004",
+          "restore_position_error_m": 0.0011061523109674454,
+          "restore_rotation_error_rad": 0.008109438233077526,
+          "eligible_count": 3
+        }
+      ]
+    },
+    {
+      "parent_state_id": "gomp_seen_008:state_bank_train_v1:group_01:1000176:r0000037_random:env_000006",
+      "object_id": "gomp_seen_008",
+      "status": "UNRESOLVED",
+      "attempt_counts": {
+        "UNKNOWN_EXECUTION_OR_BUDGET": 2,
+        "HARD_BOUNDED": 1
+      },
+      "attempts": [
+        {
+          "parent_state_id": "gomp_seen_008:state_bank_train_v1:group_01:1000176:r0000037_random:env_000006",
+          "object_id": "gomp_seen_008",
+          "repeat": 0,
+          "seed": 36194,
+          "label": "UNKNOWN_EXECUTION_OR_BUDGET",
+          "child_state_id": "gomp_seen_008:hard_audit_v1:group_01:6173:hard_audit_0000003:env_000001",
+          "restore_position_error_m": 0.0010413328418508172,
+          "restore_rotation_error_rad": 0.01616322249174118,
+          "eligible_count": 5
+        },
+        {
+          "parent_state_id": "gomp_seen_008:state_bank_train_v1:group_01:1000176:r0000037_random:env_000006",
+          "object_id": "gomp_seen_008",
+          "repeat": 1,
+          "seed": 46201,
+          "label": "UNKNOWN_EXECUTION_OR_BUDGET",
+          "child_state_id": "gomp_seen_008:hard_audit_v1:group_01:6173:hard_audit_0000004:env_000001",
+          "restore_position_error_m": 0.00044844861258752644,
+          "restore_rotation_error_rad": 0.014168421737849712,
+          "eligible_count": 4
+        },
+        {
+          "parent_state_id": "gomp_seen_008:state_bank_train_v1:group_01:1000176:r0000037_random:env_000006",
+          "object_id": "gomp_seen_008",
+          "repeat": 2,
+          "seed": 56208,
+          "label": "HARD_BOUNDED",
+          "child_state_id": "gomp_seen_008:hard_audit_v1:group_01:6173:hard_audit_0000005:env_000001",
+          "restore_position_error_m": 0.0005765510140918195,
+          "restore_rotation_error_rad": 0.008784008212387562,
+          "eligible_count": 4
+        }
+      ]
+    },
+    {
+      "parent_state_id": "gomp_seen_008:state_bank_train_v1:group_01:1000176:r0000052_random:env_000006",
+      "object_id": "gomp_seen_008",
+      "status": "UNRESOLVED",
+      "attempt_counts": {
+        "HARD_BOUNDED": 1,
+        "RESET_MISMATCH": 2
+      },
+      "attempts": [
+        {
+          "parent_state_id": "gomp_seen_008:state_bank_train_v1:group_01:1000176:r0000052_random:env_000006",
+          "object_id": "gomp_seen_008",
+          "repeat": 0,
+          "seed": 36194,
+          "label": "HARD_BOUNDED",
+          "child_state_id": "gomp_seen_008:hard_audit_v1:group_01:6173:hard_audit_0000003:env_000004",
+          "restore_position_error_m": 0.0020714709535241127,
+          "restore_rotation_error_rad": 0.006702932994812727,
+          "eligible_count": 2
+        },
+        {
+          "parent_state_id": "gomp_seen_008:state_bank_train_v1:group_01:1000176:r0000052_random:env_000006",
+          "object_id": "gomp_seen_008",
+          "repeat": 1,
+          "seed": 46201,
+          "label": "RESET_MISMATCH",
+          "child_state_id": null,
+          "restore_position_error_m": 0.0017360241618007421,
+          "restore_rotation_error_rad": 0.0014817618066444993,
+          "eligible_count": 0
+        },
+        {
+          "parent_state_id": "gomp_seen_008:state_bank_train_v1:group_01:1000176:r0000052_random:env_000006",
+          "object_id": "gomp_seen_008",
+          "repeat": 2,
+          "seed": 56208,
+          "label": "RESET_MISMATCH",
+          "child_state_id": null,
+          "restore_position_error_m": 0.001675348379649222,
+          "restore_rotation_error_rad": 0.0004377977456897497,
+          "eligible_count": 0
+        }
+      ]
+    },
+    {
+      "parent_state_id": "gomp_seen_009:state_bank_train_v1:group_01:1000176:r0000007_random:env_000003",
+      "object_id": "gomp_seen_009",
+      "status": "UNRESOLVED",
+      "attempt_counts": {
+        "UNKNOWN_EXECUTION_OR_BUDGET": 3
+      },
+      "attempts": [
+        {
+          "parent_state_id": "gomp_seen_009:state_bank_train_v1:group_01:1000176:r0000007_random:env_000003",
+          "object_id": "gomp_seen_009",
+          "repeat": 0,
+          "seed": 6173,
+          "label": "UNKNOWN_EXECUTION_OR_BUDGET",
+          "child_state_id": "gomp_seen_009:hard_audit_v1:group_01:6173:hard_audit_0000000:env_000002",
+          "restore_position_error_m": 1.0971995834552217e-05,
+          "restore_rotation_error_rad": 0.0002064861764665693,
+          "eligible_count": 9
+        },
+        {
+          "parent_state_id": "gomp_seen_009:state_bank_train_v1:group_01:1000176:r0000007_random:env_000003",
+          "object_id": "gomp_seen_009",
+          "repeat": 1,
+          "seed": 16180,
+          "label": "UNKNOWN_EXECUTION_OR_BUDGET",
+          "child_state_id": "gomp_seen_009:hard_audit_v1:group_01:6173:hard_audit_0000001:env_000002",
+          "restore_position_error_m": 0.0013308158377185464,
+          "restore_rotation_error_rad": 0.0003302203258499503,
+          "eligible_count": 9
+        },
+        {
+          "parent_state_id": "gomp_seen_009:state_bank_train_v1:group_01:1000176:r0000007_random:env_000003",
+          "object_id": "gomp_seen_009",
+          "repeat": 2,
+          "seed": 26187,
+          "label": "UNKNOWN_EXECUTION_OR_BUDGET",
+          "child_state_id": "gomp_seen_009:hard_audit_v1:group_01:6173:hard_audit_0000002:env_000002",
+          "restore_position_error_m": 1.0971995834552217e-05,
+          "restore_rotation_error_rad": 0.0002064861764665693,
+          "eligible_count": 7
+        }
+      ]
+    },
+    {
+      "parent_state_id": "gomp_seen_009:state_bank_train_v1:group_01:1000176:r0000015_random:env_000003",
+      "object_id": "gomp_seen_009",
+      "status": "UNRESOLVED",
+      "attempt_counts": {
+        "UNKNOWN_EXECUTION_OR_BUDGET": 3
+      },
+      "attempts": [
+        {
+          "parent_state_id": "gomp_seen_009:state_bank_train_v1:group_01:1000176:r0000015_random:env_000003",
+          "object_id": "gomp_seen_009",
+          "repeat": 0,
+          "seed": 6173,
+          "label": "UNKNOWN_EXECUTION_OR_BUDGET",
+          "child_state_id": "gomp_seen_009:hard_audit_v1:group_01:6173:hard_audit_0000000:env_000005",
+          "restore_position_error_m": 0.00019546809198800474,
+          "restore_rotation_error_rad": 0.0030351451132446527,
+          "eligible_count": 9
+        },
+        {
+          "parent_state_id": "gomp_seen_009:state_bank_train_v1:group_01:1000176:r0000015_random:env_000003",
+          "object_id": "gomp_seen_009",
+          "repeat": 1,
+          "seed": 16180,
+          "label": "UNKNOWN_EXECUTION_OR_BUDGET",
+          "child_state_id": "gomp_seen_009:hard_audit_v1:group_01:6173:hard_audit_0000001:env_000005",
+          "restore_position_error_m": 0.0007278236444108188,
+          "restore_rotation_error_rad": 0.0032093951012939215,
+          "eligible_count": 7
+        },
+        {
+          "parent_state_id": "gomp_seen_009:state_bank_train_v1:group_01:1000176:r0000015_random:env_000003",
+          "object_id": "gomp_seen_009",
+          "repeat": 2,
+          "seed": 26187,
+          "label": "UNKNOWN_EXECUTION_OR_BUDGET",
+          "child_state_id": "gomp_seen_009:hard_audit_v1:group_01:6173:hard_audit_0000002:env_000005",
+          "restore_position_error_m": 0.0007273933733813465,
+          "restore_rotation_error_rad": 0.003210704540833831,
+          "eligible_count": 8
+        }
+      ]
+    },
+    {
+      "parent_state_id": "gomp_seen_009:state_bank_train_v1:group_01:1000176:r0000019_random:env_000003",
+      "object_id": "gomp_seen_009",
+      "status": "UNRESOLVED",
+      "attempt_counts": {
+        "HARD_BOUNDED": 1,
+        "UNKNOWN_EXECUTION_OR_BUDGET": 2
+      },
+      "attempts": [
+        {
+          "parent_state_id": "gomp_seen_009:state_bank_train_v1:group_01:1000176:r0000019_random:env_000003",
+          "object_id": "gomp_seen_009",
+          "repeat": 0,
+          "seed": 36194,
+          "label": "HARD_BOUNDED",
+          "child_state_id": "gomp_seen_009:hard_audit_v1:group_01:6173:hard_audit_0000003:env_000002",
+          "restore_position_error_m": 1.3830676834913902e-06,
+          "restore_rotation_error_rad": 3.126581532342243e-06,
+          "eligible_count": 2
+        },
+        {
+          "parent_state_id": "gomp_seen_009:state_bank_train_v1:group_01:1000176:r0000019_random:env_000003",
+          "object_id": "gomp_seen_009",
+          "repeat": 1,
+          "seed": 46201,
+          "label": "UNKNOWN_EXECUTION_OR_BUDGET",
+          "child_state_id": "gomp_seen_009:hard_audit_v1:group_01:6173:hard_audit_0000004:env_000002",
+          "restore_position_error_m": 0.0016422119224444032,
+          "restore_rotation_error_rad": 0.0004713573434855789,
+          "eligible_count": 6
+        },
+        {
+          "parent_state_id": "gomp_seen_009:state_bank_train_v1:group_01:1000176:r0000019_random:env_000003",
+          "object_id": "gomp_seen_009",
+          "repeat": 2,
+          "seed": 56208,
+          "label": "UNKNOWN_EXECUTION_OR_BUDGET",
+          "child_state_id": "gomp_seen_009:hard_audit_v1:group_01:6173:hard_audit_0000005:env_000002",
+          "restore_position_error_m": 0.0016446970403194427,
+          "restore_rotation_error_rad": 0.0004262021684553474,
+          "eligible_count": 4
+        }
+      ]
+    },
+    {
+      "parent_state_id": "gomp_seen_009:state_bank_train_v1:group_01:1000176:r0000027_random:env_000007",
+      "object_id": "gomp_seen_009",
+      "status": "UNRESOLVED",
+      "attempt_counts": {
+        "UNKNOWN_EXECUTION_OR_BUDGET": 3
+      },
+      "attempts": [
+        {
+          "parent_state_id": "gomp_seen_009:state_bank_train_v1:group_01:1000176:r0000027_random:env_000007",
+          "object_id": "gomp_seen_009",
+          "repeat": 0,
+          "seed": 36194,
+          "label": "UNKNOWN_EXECUTION_OR_BUDGET",
+          "child_state_id": "gomp_seen_009:hard_audit_v1:group_01:6173:hard_audit_0000003:env_000005",
+          "restore_position_error_m": 2.117796248057857e-05,
+          "restore_rotation_error_rad": 0.000498746579978615,
+          "eligible_count": 7
+        },
+        {
+          "parent_state_id": "gomp_seen_009:state_bank_train_v1:group_01:1000176:r0000027_random:env_000007",
+          "object_id": "gomp_seen_009",
+          "repeat": 1,
+          "seed": 46201,
+          "label": "UNKNOWN_EXECUTION_OR_BUDGET",
+          "child_state_id": "gomp_seen_009:hard_audit_v1:group_01:6173:hard_audit_0000004:env_000005",
+          "restore_position_error_m": 0.0014328457182273269,
+          "restore_rotation_error_rad": 0.0002977094554807991,
+          "eligible_count": 7
+        },
+        {
+          "parent_state_id": "gomp_seen_009:state_bank_train_v1:group_01:1000176:r0000027_random:env_000007",
+          "object_id": "gomp_seen_009",
+          "repeat": 2,
+          "seed": 56208,
+          "label": "UNKNOWN_EXECUTION_OR_BUDGET",
+          "child_state_id": "gomp_seen_009:hard_audit_v1:group_01:6173:hard_audit_0000005:env_000005",
+          "restore_position_error_m": 0.0015360171673819423,
+          "restore_rotation_error_rad": 0.0006344367866404355,
+          "eligible_count": 3
+        }
+      ]
+    },
+    {
+      "parent_state_id": "gomp_seen_009:state_bank_train_v1:group_01:1000176:r0000029_random:env_000003",
+      "object_id": "gomp_seen_009",
+      "status": "UNRESOLVED",
+      "attempt_counts": {
+        "UNKNOWN_EXECUTION_OR_BUDGET": 3
+      },
+      "attempts": [
+        {
+          "parent_state_id": "gomp_seen_009:state_bank_train_v1:group_01:1000176:r0000029_random:env_000003",
+          "object_id": "gomp_seen_009",
+          "repeat": 0,
+          "seed": 66215,
+          "label": "UNKNOWN_EXECUTION_OR_BUDGET",
+          "child_state_id": "gomp_seen_009:hard_audit_v1:group_01:6173:hard_audit_0000006:env_000002",
+          "restore_position_error_m": 0.0004303712339606136,
+          "restore_rotation_error_rad": 0.00015807147428859025,
+          "eligible_count": 4
+        },
+        {
+          "parent_state_id": "gomp_seen_009:state_bank_train_v1:group_01:1000176:r0000029_random:env_000003",
+          "object_id": "gomp_seen_009",
+          "repeat": 1,
+          "seed": 76222,
+          "label": "UNKNOWN_EXECUTION_OR_BUDGET",
+          "child_state_id": "gomp_seen_009:hard_audit_v1:group_01:6173:hard_audit_0000007:env_000002",
+          "restore_position_error_m": 0.0008326484821736813,
+          "restore_rotation_error_rad": 0.0003459984727669507,
+          "eligible_count": 4
+        },
+        {
+          "parent_state_id": "gomp_seen_009:state_bank_train_v1:group_01:1000176:r0000029_random:env_000003",
+          "object_id": "gomp_seen_009",
+          "repeat": 2,
+          "seed": 86229,
+          "label": "UNKNOWN_EXECUTION_OR_BUDGET",
+          "child_state_id": "gomp_seen_009:hard_audit_v1:group_01:6173:hard_audit_0000008:env_000002",
+          "restore_position_error_m": 0.000763803138397634,
+          "restore_rotation_error_rad": 0.00017317580932285637,
+          "eligible_count": 6
+        }
+      ]
+    },
+    {
+      "parent_state_id": "gomp_seen_009:state_bank_train_v1:group_01:1000176:r0000051_random:env_000003",
+      "object_id": "gomp_seen_009",
+      "status": "UNRESOLVED",
+      "attempt_counts": {
+        "UNKNOWN_EXECUTION_OR_BUDGET": 3
+      },
+      "attempts": [
+        {
+          "parent_state_id": "gomp_seen_009:state_bank_train_v1:group_01:1000176:r0000051_random:env_000003",
+          "object_id": "gomp_seen_009",
+          "repeat": 0,
+          "seed": 66215,
+          "label": "UNKNOWN_EXECUTION_OR_BUDGET",
+          "child_state_id": "gomp_seen_009:hard_audit_v1:group_01:6173:hard_audit_0000006:env_000005",
+          "restore_position_error_m": 0.00021609860414173454,
+          "restore_rotation_error_rad": 0.0019807880744338036,
+          "eligible_count": 7
+        },
+        {
+          "parent_state_id": "gomp_seen_009:state_bank_train_v1:group_01:1000176:r0000051_random:env_000003",
+          "object_id": "gomp_seen_009",
+          "repeat": 1,
+          "seed": 76222,
+          "label": "UNKNOWN_EXECUTION_OR_BUDGET",
+          "child_state_id": "gomp_seen_009:hard_audit_v1:group_01:6173:hard_audit_0000007:env_000005",
+          "restore_position_error_m": 0.0018168363021686673,
+          "restore_rotation_error_rad": 0.003800700418651104,
+          "eligible_count": 9
+        },
+        {
+          "parent_state_id": "gomp_seen_009:state_bank_train_v1:group_01:1000176:r0000051_random:env_000003",
+          "object_id": "gomp_seen_009",
+          "repeat": 2,
+          "seed": 86229,
+          "label": "UNKNOWN_EXECUTION_OR_BUDGET",
+          "child_state_id": "gomp_seen_009:hard_audit_v1:group_01:6173:hard_audit_0000008:env_000005",
+          "restore_position_error_m": 0.00021609860414173454,
+          "restore_rotation_error_rad": 0.0019807880744338036,
+          "eligible_count": 7
+        }
+      ]
+    }
+  ],
+  "note": "Repeated physical hard is bounded by the current candidate generator, controller, viewpoint and test budget; not proof of intrinsic ungraspability."
+}
