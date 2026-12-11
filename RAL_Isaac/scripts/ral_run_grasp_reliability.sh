@@ -17,7 +17,7 @@ mkdir -p "$OUT"
 import sys
 sys.path.insert(0,"scripts")
 import numpy as np
-from ral_grasp_geometry import topdown_candidates, diverse_pool
+from ral_grasp_geometry import topdown_candidates, diverse_pool, local_topdown_candidates
 u,v=np.meshgrid(np.linspace(-.024,.024,61),np.linspace(-.030,.030,61))
 target=np.stack([.56+u.ravel(),v.ravel(),np.full(u.size,.045)],axis=1)
 options=topdown_candidates(target,target,np.zeros(3),np.eye(3))
@@ -27,7 +27,12 @@ for b in options:
     assert abs(np.linalg.det(R)-1)<1e-8 and b["finger_clearance_m"]>=.004
     assert b["width_m"]<=.074 and np.allclose(R[:,2],[0,0,-1])
 assert diverse_pool([],options,6,[])[:1]==options[:1]
-print("RAL_GRASP_GEOMETRY_SMOKE_PASS",len(options),flush=True)
+local=local_topdown_candidates(target,target,np.zeros(3),np.eye(3))
+assert local, "V5 local geometry fixture found no candidates"
+for b in local:
+    assert b["finger_clearance_m"]>=.004 and .006<=b["width_m"]<=.074
+    assert abs(np.linalg.det(np.asarray(b["rotation"]))-1)<1e-8
+print("RAL_GRASP_GEOMETRY_SMOKE_PASS",len(options), "local_v5",len(local),flush=True)
 PYTEST
 "$PY" -u scripts/ral_isaac_state_collect.py --robot-urdf ../RAL_MuJoCo/RobotSR5/source/assembled_portable.urdf \
  --success-ppo --grasp-reliability --tensor-executor --cartesian-plan --grasp-controller joint --robot-dynamics gomp \
