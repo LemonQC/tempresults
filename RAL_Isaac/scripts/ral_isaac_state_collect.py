@@ -12,6 +12,7 @@ p.add_argument("--robot-urdf",type=Path)
 p.add_argument("--asset-root",type=Path,help="Local GOMP_USD directory; retain canonical manifest identity and verify asset SHA256")
 p.add_argument("--experience-bank",type=Path,help="Verified campaign root for mixed positive reset and difficult-state physical interaction collection")
 p.add_argument("--experience-audit",type=Path,help="Prior transition bank JSON: compare direct regrasp and recorded successful physical sweeps from matched starts")
+p.add_argument("--hard-audit-repeats",type=int,default=0,help="Revalidate every original bounded-hard state using this many independent inference seeds")
 p.add_argument("--robot-usd",type=Path)
 p.add_argument("--num-envs",type=int,default=16)
 p.add_argument("--out",type=Path,required=True)
@@ -120,6 +121,8 @@ try:
     if a.robot_dynamics=="gomp" and (a.grasp_controller!="joint" or not (a.replay_spec or a.candidate_replay or joint_collection_pilot) or a.joint_gravity_comp or source.suffix.lower()!=".urdf"):
         raise ValueError("GOMP dynamics requires URDF and joint replay or bounded offline labeled support/SO3 campaign (<=8 worlds, <=240 rounds, no reverse), without gravity feedforward")
     if a.joint_gravity_comp and a.grasp_controller!="joint":raise ValueError("Gravity compensation pilot requires joint controller")
+    if a.hard_audit_repeats and (a.experience_bank is None or a.experience_audit is not None or not 2<=a.hard_audit_repeats<=8):
+        raise ValueError("Hard audit requires experience bank and 2..8 repeats, without paired audit")
     if a.experience_audit is not None and (a.experience_bank is None or not a.experience_audit.is_file() or a.rounds>8):
         raise ValueError("Paired recovery audit requires an experience source and at most eight rounds")
     if a.experience_bank is not None and (not joint_collection_pilot or not (a.experience_bank/"campaign_config.json").is_file() or a.observe_only):
