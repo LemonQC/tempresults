@@ -42,7 +42,7 @@ def scan(root,groups,cache):
                     if not r0.get("physical_success") or not any(t.get("status")=="PHYSICAL_GRASP_SUCCESS" for t in trials):raise ValueError("Unverified positive: "+r0["state_id"])
                 elif len(trials)<2 or len(trials)!=r0.get("eligible_count") or any(t.get("status") not in ("APPROACH_DISPLACED","NO_BILATERAL_CONTACT","LIFT_OR_HOLD_FAILED") for t in trials):
                     raise ValueError("Unverified hard state: "+r0["state_id"])
-                r=dict(r0);r["views"]={k:str(d.name+"/"+v) for k,v in r0.get("views",{}).items()}
+                r=dict(r0);r["views"]={k:str((d/v).resolve()) for k,v in r0.get("views",{}).items()}
                 bins[pose_bin(r)].append(r)
         rounds.append(count)
     return bins,raw,rounds
@@ -50,6 +50,7 @@ def scan(root,groups,cache):
 def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument("--dataset",type=Path,required=True)
+    p.add_argument("--additional-dataset",type=Path,action="append",default=[],help="Extra local or rsynced campaign shards")
     p.add_argument("--out",type=Path,required=True)
     p.add_argument("--rounds",type=int,required=True,help="Planned rounds per group")
     p.add_argument("--points",type=int,default=512)
@@ -67,10 +68,23 @@ def main():
     cfg=read(root/"campaign_config.json")
     if not cfg:raise RuntimeError("Start campaign before learner; missing campaign_config.json")
     if cfg.get("archive_mode") not in ("labeled","full"):raise ValueError("Campaign must retain labeled observations")
+    sources=[(root,cfg)]
+    keys=("manifest_sha256","contract_sha256","top_k","min_hard_attempts","min_down","jaw_effort","width","height","grasp_input","candidate_policy","grasp_controller","robot_dynamics","graspnet_collision_thresh","settle_window_s","settle_timeout_s","settle_linear_mps","settle_angular_radps","settle_position_m","settle_angle_deg")
+    for extra in a.additional_dataset:
+        extra=extra.resolve();ec=read(extra/"campaign_config.json")
+        if not ec:raise RuntimeError("Missing extra campaign_config.json: "+str(extra))
+        if extra in [p for p,_ in sources]:raise ValueError("Duplicate dataset root")
+        mismatch=[k for k in keys if ec.get(k)!=cfg.get(k)]
+        if mismatch:raise ValueError("Incompatible additional campaign: "+str(mismatch))
+        if ec.get("archive_mode") not in ("labeled","full"):raise ValueError("Additional shard must retain labeled observations")
+        sources.append((extra,ec))
+    seeds=[c["seed"]+i*1000003 for _,c in sources for i in range(len(c["groups"]))]
+    if len(set(seeds))!=len(seeds):raise ValueError("Campaign group seed collision")
     groups=cfg["groups"];device=torch.device(a.device)
     torch.set_num_threads(a.threads);random.seed(a.seed);torch.manual_seed(a.seed)
     settings=dict(dataset=str(root),campaign_config_sha256=digest(cfg),points=a.points,seed=a.seed,
                   protocol="ral_stream_fixed_pose_bin_v1",input="dual segmented local XYZ",formal_ready=False)
+    if a.additional_dataset:settings["additional_sources"]=[{"path":str(p),"config_sha256":digest(c)} for p,c in sources[1:]]
     ckpath=a.out/"latest.pt";round_cache={};point_cache={}
     model=DualPointNet().to(device)
     opt=torch.optim.AdamW(model.parameters(),lr=.001,weight_decay=.0001)
@@ -82,7 +96,11 @@ def main():
         model.load_state_dict(ck["model"]);opt.load_state_dict(ck["optimizer"])
         generation=ck["generation"];trained=ck["trained_bins"];last_seen=set(ck["seen_bins"])
     while True:
-        bins,raw,rounds=scan(root,groups,round_cache)
+        bins=defaultdict(list);raw=Counter();rounds=[]
+        for source,sc in sources:
+            b,counts,rr=scan(source,sc["groups"],round_cache)
+            for key,records in b.items():bins[key].extend(records)
+            raw.update(counts);rounds.extend(rr)
         finished=all(r>=a.rounds for r in rounds)
         valid={};items=defaultdict(lambda:defaultdict(lambda:defaultdict(list)));skipped=Counter()
         for key,rr in sorted(bins.items()):
@@ -126,7 +144,7 @@ def main():
                     validation_counts={str(y):nv[y] for y in (0,1)},skipped=dict(skipped),
                     checkpoint_reset_due_to_conflict=reset,
                     split="fixed hash of approximate pose bin; same-object balanced validation, not novel-object test",
-                    device=str(device),fatal_groups=[f"group_{i:02d}" for i in range(len(groups)) if (root/f"group_{i:02d}"/"fatal.json").exists()])
+                    device=str(device),fatal_groups=[str(source/f"group_{i:02d}") for source,sc in sources for i in range(len(sc["groups"])) if (source/f"group_{i:02d}"/"fatal.json").exists()])
         gate=min(nt[0],nt[1])>=a.min_per_class and min(nv[0],nv[1])>=2
         if gate and (generation==0 or reset or added>=a.min_new_labels or (finished and added>0)):
             report["status"]="TRAINING";write(a.out/"stream_status.json",report)
