@@ -430,6 +430,13 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
             final_position_error_m=cpu(pe),final_rotation_error_rad=cpu(ae),target_local=cpu(gp-o),actual_local=cpu(pp-o),
             peak_sampled_target_contact_n=cpu(peak_contact),wall_seconds=time.monotonic()-start)
     def joint_grasp_phase(name,gp,gq,active,trace=None):
+        if a.tensor_executor:
+            from ral_isaac_tensor_executor import TensorExecutor
+            executor=TensorExecutor(robot,ctl,joint_ik,o,physics,dt)
+            case.mark(name+" | tensor motion")
+            result,diag=executor.move(name,gp,gq,active,linear=name!="pregrasp")
+            progress(name,controller=diag["controller"],active=int(active.sum()),completed=int(result.sum()))
+            return result,diag
         if a.cartesian_plan:return cartesian_joint_phase(name,gp,gq,active,trace)
         nonlocal targets
         case.mark(name+" | joint IK")
@@ -537,6 +544,9 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
     if a.cartesian_plan:
         config["grasp_controller_revision"]="joint_cartesian_path_v1"
         config["cartesian_plan"]=True
+    if a.tensor_executor:
+        config["grasp_controller_revision"]="tensor_free_transit_cartesian_v1"
+        config["proposal_repeats"]=a.proposal_repeats
     if a.foundation_test:config["foundation_fixture"]="cuboid_45x40x60mm_density600"
     if a.experience_bank is not None:
         config["experience_source"]=str(a.experience_bank.resolve())
@@ -610,6 +620,31 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
             if time.monotonic()>deadline:raise TimeoutError("GraspNet response timed out")
             time.sleep(.1)
         return read(output)
+    def predict_ensemble(folder,seed):
+        if a.proposal_repeats==1:return predict(folder,seed)
+        from collections import defaultdict,Counter
+        grouped=defaultdict(list);identity=None
+        for j in range(a.proposal_repeats):
+            value=predict(folder,seed+104729*j)
+            write(folder/f"graspnet_pass_{j:02d}.json",value)
+            identity=value["provider"]
+            for row in value["results"]:grouped[row["env"]].append(row)
+        results=[]
+        for eid,passes in grouped.items():
+            good=[p for p in passes if p["status"]=="PREDICTED"]
+            if not good:
+                results.append(passes[0]);continue
+            candidates=sorted([g for p in good for g in p["candidates"]],key=lambda g:g[0],reverse=True)
+            kept=[]
+            for g in candidates:
+                xyz=np.asarray(g[13:16]);rot=np.asarray(g[4:13]).reshape(3,3)
+                if any(np.linalg.norm(xyz-np.asarray(h[13:16]))<.004 and abs(rot[:,0]@np.asarray(h[4:13]).reshape(3,3)[:,0])>.99 and abs(rot[:,1]@np.asarray(h[4:13]).reshape(3,3)[:,1])>.99 for h in kept):continue
+                kept.append(g)
+            counts=Counter()
+            for p in good:counts.update(p["counts"])
+            results.append(dict(env=eid,status="PREDICTED",candidates=kept,counts=dict(counts),proposal_repeats=len(good),unique_merged=len(kept)))
+        result=dict(provider=identity,results=results,proposal_repeats=a.proposal_repeats,counts_note="summed per-pass counts before merged deduplication")
+        write(folder/"graspnet_candidates.json",result);return result
     def observe(folder,valid,snap):
         clouds=folder/"clouds";clouds.mkdir(parents=True,exist_ok=True)
         rgbfolder=folder/"rgbd"
@@ -694,7 +729,7 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
         progress("recorded_candidate_replay" if regression_candidate is not None else "graspnet_inference",wrist_eligible=len(refs))
         infer_start=time.monotonic()
         prediction=(dict(provider=dict(mode="manual_fixture_geometry_only" if manual_candidates is not None else "recorded_candidate_replay_only"),results=[]) if regression_candidate is not None or manual_candidates is not None
-                    else predict(folder,seed) if refs else dict(provider=None,results=[]))
+                    else predict_ensemble(folder,seed) if refs else dict(provider=None,results=[]))
         progress("graspnet_complete",inference_seconds=round(time.monotonic()-infer_start,2))
         # Only temporary inference inputs created by this call are removed.
         if a.archive_mode=="key":
@@ -726,6 +761,16 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
             for i in torch.where(want)[0].cpu().tolist():
                 b=options[i][k];gp[i]=t(b["tcp"]);gq[i]=quat_from_matrix(t(b["rotation"]));direction[i]=t(b["approach"])
             stages=[]
+            preflight=live.clone()
+            if a.tensor_executor:
+                from ral_isaac_tensor_executor import TensorExecutor
+                exe=TensorExecutor(robot,ctl,joint_ik,o,physics,dt)
+                gq,preflight,flipped=exe.choose_grasp_orientation(gp,gq,direction,live)
+                for i in torch.where(want)[0].cpu().tolist():
+                    options[i][k]["rotation"]=cpu(matrix_from_quat(gq[i]))
+                    options[i][k]["symmetry_flipped"]=bool(flipped[i])
+                    options[i][k]["endpoint_preflight"]=bool(preflight[i])
+                live&=preflight
             before=world_pose()
             live,d=grasp_phase("pregrasp",gp-.10*direction,gq,live,100);stages.append(d)
             pre_ok=live.clone()
@@ -754,7 +799,7 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
                         run=torch.where(good,run+1,torch.zeros_like(run))
             final=world_pose();success=live&(run>=40)
             for i in torch.where(want)[0].cpu().tolist():
-                status=("RESET_MISMATCH" if not bool(replay[i]) else "TRACKING_FAILED_PREGRASP" if not bool(pre_ok[i]) else
+                status=("RESET_MISMATCH" if not bool(replay[i]) else "PLAN_REJECTED_PREGRASP" if a.tensor_executor and (not bool(preflight[i]) or not stages[0].get("plan_success",[False]*n)[i]) else "TRACKING_FAILED_PREGRASP" if not bool(pre_ok[i]) else
                     "TRACKING_FAILED_APPROACH" if not bool(approach_ok[i]) else "APPROACH_DISPLACED" if float(moved[i])>.025 else
                     "NO_BILATERAL_CONTACT" if not bool(close_ok[i]) else "TRACKING_FAILED_LIFT" if not bool(lift_ok[i]) else
                     "PHYSICAL_GRASP_SUCCESS" if bool(success[i]) else "LIFT_OR_HOLD_FAILED")
