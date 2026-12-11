@@ -55,6 +55,8 @@ p.add_argument("--infer-batch-size",type=int,default=2)
 p.add_argument("--min-hard-attempts",type=int,default=2)
 p.add_argument("--resume",action="store_true")
 p.add_argument("--online",action="store_true",help="Interleave discovery and PPO in this persistent simulation")
+p.add_argument("--live-grasp-attempts",type=int,default=1,help="Fresh visual grasp attempts without object reset in success PPO")
+p.add_argument("--grasp-preflight",type=int,default=6,help="Maximum scored candidates checked for endpoint IK before one live grasp")
 p.add_argument("--success-ppo",action="store_true",help="External RGB-D PPO with optional grasp and terminal physical success; fresh development protocol")
 p.add_argument("--online-perturb",choices=["reset","physical"],default="reset")
 p.add_argument("--collection-reset",action="store_true",help="Generate random pose reset children without starting PPO")
@@ -90,6 +92,7 @@ p.add_argument("--robot-dynamics",choices=["original","gomp"],default="original"
 AppLauncher.add_app_launcher_args(p)
 a=p.parse_args()
 a.out.mkdir(parents=True,exist_ok=True)
+(a.out/"fatal.json").unlink(missing_ok=True)
 def emit(k,**v):
     print(k,json.dumps(v,allow_nan=False),flush=True)
 def source_robot():
@@ -127,8 +130,9 @@ try:
     if not 1<=a.grasp_control_stride<=4:raise ValueError("Invalid grasp control stride")
     if a.candidate_replay and (a.num_envs!=1 or not a.candidate_replay.is_file() or a.online or a.resume or a.replay_spec or a.regression_file or a.positive_replay or a.from_positive or a.first_positive or a.seed_first):
         raise ValueError("Candidate replay requires one world and an independent recorded reference")
-    success_pilot=(a.success_ppo and a.online and a.tensor_executor and a.cartesian_plan and a.grasp_controller=="joint" and a.robot_dynamics=="gomp" and a.num_envs<=8 and 1<=a.horizon<=4 and a.reverse_per_positive==0 and a.top_k==1 and a.min_hard_attempts==1 and a.drop_mode in ("so3","support") and not any((a.experience_bank,a.foundation_test,a.tensor_ycb_test,a.batch_foundation,a.replay_spec,a.candidate_replay,a.regression_file,a.positive_replay,a.from_positive,a.first_positive,a.seed_first,a.collection_reset,a.observe_only)))
-    if a.success_ppo and not success_pilot:raise ValueError("Success PPO requires online tensor joint GOMP pilot, 1..8 worlds, 1..4 decisions, one grasp candidate, no reverse pairs, support/SO3 drops")
+    success_pilot=(a.success_ppo and a.online and a.tensor_executor and a.cartesian_plan and a.grasp_controller=="joint" and a.robot_dynamics=="gomp" and a.num_envs<=32 and 1<=a.horizon<=4 and a.reverse_per_positive==0 and a.top_k==1 and a.min_hard_attempts==1 and a.drop_mode in ("so3","support") and not any((a.experience_bank,a.foundation_test,a.tensor_ycb_test,a.batch_foundation,a.replay_spec,a.candidate_replay,a.regression_file,a.positive_replay,a.from_positive,a.first_positive,a.seed_first,a.collection_reset,a.observe_only)))
+    if not 1<=a.live_grasp_attempts<=3 or not 1<=a.grasp_preflight<=10 or (a.live_grasp_attempts>1 and not a.success_ppo):raise ValueError("Invalid live grasp retry/preflight budget")
+    if a.success_ppo and not success_pilot:raise ValueError("Success PPO requires online tensor joint GOMP pilot, 1..32 worlds, 1..4 decisions, one candidate per live attempt, no reverse pairs, support/SO3 drops")
     joint_collection_pilot=(a.grasp_controller=="joint" and a.robot_dynamics=="gomp" and not any((a.replay_spec,a.candidate_replay,a.regression_file,a.positive_replay,a.from_positive,a.first_positive,a.seed_first,a.online,a.collection_reset)) and a.num_envs<=(512 if a.batch_foundation else 8) and a.rounds<=240 and a.reverse_per_positive==0 and a.drop_mode in ("so3","support") and a.archive_mode=="labeled")
     if a.robot_dynamics=="gomp" and (a.grasp_controller!="joint" or not (a.replay_spec or a.candidate_replay or joint_collection_pilot or success_pilot) or a.joint_gravity_comp or source.suffix.lower()!=".urdf"):
         raise ValueError("GOMP dynamics requires URDF and joint replay or bounded offline labeled support/SO3 campaign (<=8 worlds, <=240 rounds, no reverse), without gravity feedforward")
