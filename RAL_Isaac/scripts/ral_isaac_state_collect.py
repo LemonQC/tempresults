@@ -74,6 +74,7 @@ p.add_argument("--video-style",choices=["original","blue","gray","white","gomp"]
 p.add_argument("--grasp-controller",choices=["legacy","fast","direct","joint"],default="legacy",help="Legacy, sparse fast, or experimental direct endpoint IK (simulation only)")
 p.add_argument("--grasp-control-stride",type=int,default=2,help="Physics ticks per IK update in fast grasp controller")
 p.add_argument("--joint-gravity-comp",action="store_true",help="Joint replay pilot: bounded gravity feedforward with unchanged actuator limits")
+p.add_argument("--robot-dynamics",choices=["original","gomp"],default="original",help="GOMP-inspired simulation-only arm dynamics: gravity off, zero imported passive arm joint damping/friction")
 AppLauncher.add_app_launcher_args(p)
 a=p.parse_args()
 a.out.mkdir(parents=True,exist_ok=True)
@@ -111,6 +112,8 @@ try:
     if not 1<=a.grasp_control_stride<=4:raise ValueError("Invalid grasp control stride")
     if a.candidate_replay and (a.num_envs!=1 or not a.candidate_replay.is_file() or a.online or a.resume or a.replay_spec or a.regression_file or a.positive_replay or a.from_positive or a.first_positive or a.seed_first):
         raise ValueError("Candidate replay requires one world and an independent recorded reference")
+    if a.robot_dynamics=="gomp" and (a.grasp_controller!="joint" or not (a.replay_spec or a.candidate_replay) or a.joint_gravity_comp or source.suffix.lower()!=".urdf"):
+        raise ValueError("GOMP dynamics pilot requires URDF and joint replay, without gravity feedforward")
     if a.joint_gravity_comp and a.grasp_controller!="joint":raise ValueError("Gravity compensation pilot requires joint controller")
     if a.grasp_controller=="joint" and not (a.replay_spec or a.candidate_replay):
         raise ValueError("Joint IK pilot requires a recorded reference until validated")
@@ -147,6 +150,16 @@ def prepare_urdf(src):
     import xml.etree.ElementTree as ET
     from urllib.parse import unquote, urlparse
     root=ET.parse(src)
+    passive_changes=[]
+    if a.robot_dynamics=="gomp":
+        for joint in root.getroot().findall("joint"):
+            if joint.get("name") not in {f"joint{i}" for i in range(1,7)}:continue
+            dyn=joint.find("dynamics")
+            if dyn is None:dyn=ET.SubElement(joint,"dynamics")
+            old=dict(dyn.attrib)
+            dyn.set("damping","0.0");dyn.set("friction","0.0")
+            passive_changes.append(dict(joint=joint.get("name"),original=old,sim_only=dict(dyn.attrib)))
+        if len(passive_changes)!=6:raise RuntimeError("Expected six revolute arm joints")
     folder=(a.out/"sanitized_robot").resolve()
     meshes=folder/"meshes"; meshes.mkdir(parents=True,exist_ok=True)
     records=[]
@@ -174,7 +187,7 @@ def prepare_urdf(src):
         records.append(dict(original=raw,resolved=str(f),staged=str(dest),sha256=sha(dest)))
     dest=folder/"sr5_sanitized.urdf"
     root.write(dest,encoding="utf-8",xml_declaration=True)
-    write(a.out/"urdf_sanitization.json",dict(source=str(src),staged=str(dest),meshes=records))
+    write(a.out/"urdf_sanitization.json",dict(source=str(src),staged=str(dest),meshes=records,robot_dynamics=a.robot_dynamics,passive_joint_changes=passive_changes))
     return dest
 try:
     if source.suffix.lower()==".urdf":
@@ -287,6 +300,9 @@ def main():
         from isaaclab.sim.converters import UrdfConverter
         converted=UrdfConverter(spawn)
         spawn=su.UsdFileCfg(usd_path=converted.usd_path,activate_contact_sensors=True)
+    if a.robot_dynamics=="gomp":
+        spawn.rigid_props=su.RigidBodyPropertiesCfg(disable_gravity=True)
+        spawn.articulation_props=su.ArticulationRootPropertiesCfg(solver_position_iteration_count=16,solver_velocity_iteration_count=4)
     import traceback
     diagnostics=[]
     for i in range(n):
@@ -303,9 +319,10 @@ def main():
             raise RuntimeError("Invalid composed robot USD; inspect robot_usd_diagnostics.json. No artificial articulation root added.")
     suffixes={d["roots"][0].split("/Robot",1)[1] for d in diagnostics}
     if len(suffixes)!=1: raise RuntimeError("Inconsistent articulation root suffixes")
+    kp,kd=(800.,40.) if a.robot_dynamics=="gomp" else (1600.,100.)
     robot=Articulation(ArticulationCfg(prim_path="/World/envs/env_.*/Robot"+suffixes.pop(),spawn=None,
         init_state=ArticulationCfg.InitialStateCfg(pos=tuple(c["base_position"]),rot=tuple(c["base_quaternion_wxyz"]),joint_pos={k:joints[k]["home"] for k in arm+jaws}),
-        actuators={"arm":ImplicitActuatorCfg(joint_names_expr=arm,stiffness=1600.,damping=100.,effort_limit_sim={k:max(abs(x) for x in joints[k]["force_range"]) for k in arm}),
+        actuators={"arm":ImplicitActuatorCfg(joint_names_expr=arm,stiffness=kp,damping=kd,effort_limit_sim={k:max(abs(x) for x in joints[k]["force_range"]) for k in arm}),
                    "jaw":ImplicitActuatorCfg(joint_names_expr=jaws,stiffness=1000.,damping=35.,effort_limit_sim=a.jaw_effort)}))
     # Mixed USD assets in one shared GPU rigid-body view, as in the vector probe.
     assigned=[];bounds=[];expected_paths=[]
@@ -361,6 +378,24 @@ def main():
     gpu=raw.is_cuda and obj.data.root_pose_w.is_cuda and bool(scenes) and all(x.GetEnableGPUDynamicsAttr().Get() is True and str(x.GetBroadphaseTypeAttr().Get()).upper()=="GPU" for x in scenes)
     if not gpu: raise RuntimeError("GPU evidence failed")
     ctl=SR5BatchController(robot,c)
+    if a.robot_dynamics=="gomp":
+        # The imported USD can have additional joint friction; explicitly clear
+        # it on the six arm DOFs only and audit the effective tensor values.
+        friction=robot.root_physx_view.get_dof_friction_coefficients().clone()
+        before=friction[:,ctl.arm_ids].clone()
+        friction[:,ctl.arm_ids]=0.
+        robot.root_physx_view.set_dof_friction_coefficients(friction,torch.arange(n,device="cpu",dtype=torch.int32))
+        after=robot.root_physx_view.get_dof_friction_coefficients()[:,ctl.arm_ids]
+        gravity_audit=[]
+        for prim in stage.Traverse():
+            path=str(prim.GetPath())
+            if "/Robot/" in path or "/Object/" in path or path.endswith("/Object"):
+                if prim.HasAPI(UsdPhysics.RigidBodyAPI):
+                    api=PhysxSchema.PhysxRigidBodyAPI(prim)
+                    gravity_audit.append(dict(path=path,disable_gravity=api.GetDisableGravityAttr().Get()))
+        write(a.out/"robot_dynamics_audit.json",dict(profile="gomp",kp=kp,kd=kd,friction_before=before.cpu().tolist(),friction_after=after.cpu().tolist(),gravity=gravity_audit,effort_limits_unchanged=True,object_dynamics_unchanged=True))
+        if not bool((after.abs()<1e-6).all()):raise RuntimeError("Arm friction override failed")
+        if not gravity_audit or any(x["disable_gravity"] is not True for x in gravity_audit if "/Robot/" in x["path"]) or any(x["disable_gravity"] is True for x in gravity_audit if "/Object" in x["path"]):raise RuntimeError("Robot-only gravity profile audit failed")
     # Match robot and object view ordering independently by world position.
     def mapping(pos):
         d=torch.cdist(pos[:,:2],origins[:,:2])
