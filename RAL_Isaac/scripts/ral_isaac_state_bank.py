@@ -551,7 +551,7 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
     if a.experience_bank is not None:
         config["experience_source"]=str(a.experience_bank.resolve())
         config["experience_source_hashes"]={k:sha(a.experience_bank/k) for k in ("campaign_config.json","positive_bank.json","hard_state_bank.json")}
-        config["experience_protocol"]="alternating_reset_and_physical_v1"
+        config["experience_protocol"]="tensor_ycb_positive_replay_v1" if a.tensor_ycb_test else "alternating_reset_and_physical_v1"
         if a.hard_audit_repeats:
             config["experience_protocol"]="hard_revalidation_v1"
             config["hard_audit_repeats"]=a.hard_audit_repeats
@@ -1319,6 +1319,72 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
             online.screen=read(screen_path)["objects"]
         else:online.screen={}
         print("RAL_ONLINE_SHARED_LOAD",dict(local_last_round=last_round,visit_start=a.online_init_round,incoming=str(a.online_init) if a.online_init else None,updates=online.updates,ppo_samples=online.samples,visual_samples=online.visual.samples),flush=True)
+    def tensor_ycb_test():
+        # Engineering regression: use original positive records only as matched
+        # initial states. No claim of generalization and no new learning labels.
+        from collections import defaultdict,Counter
+        source=a.experience_bank.resolve();src=read(source/"campaign_config.json")
+        if src["manifest_sha256"]!=manifest_hash or src["contract_sha256"]!=contract_hash:
+            raise ValueError("YCB test bank identity mismatch")
+        pool=defaultdict(list)
+        for b in read(source/"positive_bank.json")["records"]:
+            if b["label"]=="POSITIVE" and b.get("physical_success") and b.get("successful_grasp",{}).get("tcp_local") is not None:
+                pool[b["object_id"]].append(b)
+        for row in rows:
+            bb=pool[row["object_id"]]
+            if not bb or any(b["asset_sha256"]!=row["source_sha256"] for b in bb):
+                raise ValueError("No verified matching YCB positive records: "+row["object_id"])
+        # Each object's input order fixed independently of outcome. Cover distinct
+        # source states when possible; repeat the lone cracker-box state honestly.
+        rng=np.random.default_rng(a.seed)
+        for oid in sorted(pool):rng.shuffle(pool[oid])
+        report=dict(protocol="tensor_ycb_positive_replay_v1",status="RUNNING",formal_ready=False,
+            objects=sorted({row["object_id"] for row in rows}),rounds=[],requested=n*a.rounds,
+            note="Known-positive initial-state engineering test, not random-pose success rate or unseen-object evaluation; jaw symmetry may change recorded orientation")
+        def save():
+            pairs=[p for b in report["rounds"] for p in b["pairs"]]
+            by=defaultdict(Counter);trial_counts=defaultdict(Counter)
+            for p in pairs:
+                for mode in ("recorded","vision"):
+                    c=by[p["object_id"]];c[mode+"_requested"]+=1;c[mode+"_success"]+=int(p[mode]["label"]=="POSITIVE")
+                    c[mode+"_restored"]+=int(p[mode]["restored"])
+                    trial_counts[mode].update(t["status"] for t in p[mode]["trials"])
+            report.update(completed_pairs=len(pairs),distinct_parents=len({p["parent_state_id"] for p in pairs}),
+                recorded_success=sum(p["recorded"]["label"]=="POSITIVE" for p in pairs),
+                vision_success=sum(p["vision"]["label"]=="POSITIVE" for p in pairs),
+                by_object=by,trial_counts=trial_counts)
+            write(a.out/"tensor_ycb_summary.json",report)
+            print("RAL_TENSOR_YCB",json.dumps({k:v for k,v in report.items() if k!="rounds"}),flush=True)
+        for r in range(a.rounds):
+            snap=snapshot();selected=[]
+            for i,row in enumerate(rows):
+                b=pool[row["object_id"]][(r+i)%len(pool[row["object_id"]])]
+                selected.append(b);pose=t(b["pose_local"]);pose[:3]+=o[i]
+                snap["pose"][i]=pose;snap["joints"][i]=t(b["joint_pos"])
+            parents=[b["state_id"] for b in selected];branches={}
+            for mode in ("recorded","vision"):
+                folder=a.out/"batches"/f"ycb_{mode}_{r:04d}";folder.mkdir(parents=True,exist_ok=True)
+                progress_context.update(round=r,batch=folder.name)
+                if case.enabled and r<a.case_rounds:case.start(folder.name,envs)
+                valid,dp,dr,settle=restore(snap,allmask)
+                manual=None
+                if mode=="recorded":
+                    manual=[]
+                    for i,b in enumerate(selected):
+                        candidate=dict(b["successful_grasp"]);candidate["tcp"]=(np.asarray(candidate["tcp_local"])+o[i].cpu().numpy()).tolist()
+                        manual.append([candidate])
+                states,_=evaluate(folder,valid,"tensor_ycb_"+mode,parents,a.seed+10007*r,settle,manual_candidates=manual)
+                case.close(states)
+                by={b["env"]:b for b in states}
+                branches[mode]=[]
+                for i,e in enumerate(envs):
+                    b=by.get(e)
+                    branches[mode].append(dict(restored=bool(valid[i]),restore_position_error_m=float(dp[i]),restore_rotation_error_rad=float(dr[i]),
+                        label=b["label"] if b else "RESET_MISMATCH",state_id=b["state_id"] if b else None,
+                        trials=b["trials"] if b else [],graspnet_counts=b["graspnet_counts"] if b else None))
+            pairs=[dict(object_id=b["object_id"],parent_state_id=b["state_id"],env=envs[i],recorded=branches["recorded"][i],vision=branches["vision"][i]) for i,b in enumerate(selected)]
+            report["rounds"].append(dict(round=r,pairs=pairs));save()
+        report["status"]="COMPLETE";save();return 0
     def foundation_test():
         from ral_isaac_sr5_control import quat_mul
         report=dict(protocol="sr5_foundation_v1",status="RUNNING",formal_ready=False,fixture="45x40x60 mm cuboid",motion=[],manual=[],graspnet=[])
@@ -1367,6 +1433,7 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
         report["graspnet_pass"]=report["graspnet_success"]>=math.ceil(.90*report["graspnet_requested"])
         save();return 0 if report["graspnet_pass"] else 2
     try:
+        if a.tensor_ycb_test:return tensor_ycb_test()
         if a.foundation_test:return foundation_test()
         if a.experience_bank is not None:return experience_collect()
         if a.from_positive:return from_positive_collect()
