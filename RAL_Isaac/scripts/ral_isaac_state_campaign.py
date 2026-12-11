@@ -35,6 +35,10 @@ p.add_argument("--seed",type=int,default=73)
 p.add_argument("--device",default="cuda:0")
 p.add_argument("--robot-urdf",default="../RAL_MuJoCo/RobotSR5/source/assembled_portable.urdf")
 p.add_argument("--graspnet-python",default=str(Path.home()/"miniconda3/envs/ral/bin/python"))
+p.add_argument("--asset-root",type=Path)
+p.add_argument("--graspnet-root",type=Path)
+p.add_argument("--graspnet-checkpoint",type=Path)
+p.add_argument("--node-id")
 p.add_argument("--points-only",action="store_true")
 p.add_argument("--grasp-controller",choices=["legacy","fast","joint"],default="legacy")
 p.add_argument("--candidate-policy",choices=["vertical","score"],default="score")
@@ -61,6 +65,10 @@ config=dict(protocol="ral_state_campaign_v1",manifest_sha256=sha(a.manifest),con
             width=a.width,height=a.height,keep_rgbd=not a.points_only,robot_urdf=str(Path(a.robot_urdf).resolve()),
             grasp_input="wrist_only_rgbd",candidate_policy=a.candidate_policy,grasp_controller=a.grasp_controller,drop_mode=a.drop_mode,archive_mode=a.archive_mode,robot_dynamics=a.robot_dynamics,graspnet_collision_thresh=a.graspnet_collision_thresh,settle_window_s=a.settle_window_s,settle_timeout_s=a.settle_timeout_s,
             settle_linear_mps=a.settle_linear_mps,settle_angular_radps=a.settle_angular_radps,settle_position_m=a.settle_position_m,settle_angle_deg=a.settle_angle_deg)
+for key in ("asset_root","graspnet_root","graspnet_checkpoint","node_id"):
+    v=getattr(a,key)
+    if v is not None:config[key]=str(v.resolve()) if isinstance(v,Path) else v
+if a.graspnet_checkpoint is not None:config["checkpoint_sha256"]=sha(a.graspnet_checkpoint)
 cf=a.out/"campaign_config.json"
 if cf.exists() and read(cf)!=config:raise RuntimeError("Campaign settings changed; use a new output directory")
 write(cf,config)
@@ -126,6 +134,9 @@ for i,group in enumerate(groups):
          "--reference-camera","wrist","--candidate-policy",a.candidate_policy,"--grasp-controller",a.grasp_controller,"--robot-dynamics",a.robot_dynamics,"--graspnet-collision-thresh",str(a.graspnet_collision_thresh),"--drop-mode",a.drop_mode,"--archive-mode",a.archive_mode,"--settle-window-s",str(a.settle_window_s),"--settle-timeout-s",str(a.settle_timeout_s),
          "--settle-linear-mps",str(a.settle_linear_mps),"--settle-angular-radps",str(a.settle_angular_radps),"--settle-position-m",str(a.settle_position_m),"--settle-angle-deg",str(a.settle_angle_deg),
          "--headless","--enable_cameras","--device",a.device,"--out",str(d),"--exit-on-complete"]
+    for key in ("asset_root","graspnet_root","graspnet_checkpoint"):
+        v=getattr(a,key)
+        if v is not None:cmd.extend(["--"+key.replace("_","-"),str(v.resolve())])
     if (d/"collection_config.json").exists():cmd.append("--resume")
     if a.points_only:cmd.append("--points-only")
     write(d/"launch.json",dict(command=cmd))
