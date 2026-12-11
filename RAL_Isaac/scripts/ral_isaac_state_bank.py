@@ -291,7 +291,56 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
                   joint_limit_margin_rad=cpu(torch.minimum(robot.data.joint_pos[:,ctl.arm_ids]-lim[...,0],lim[...,1]-robot.data.joint_pos[:,ctl.arm_ids]).amin(1)),
                   target_local=cpu(gp-o),target_quaternion=cpu(gq),actual_local=cpu(pp-o),actual_quaternion=cpu(qq))
         return result,diag
+    def direct_grasp_phase(name,gp,gq,active):
+        """Experimental simulated endpoint IK, no intermediate waypoint gating.
+        Physics/contact response remains enabled; geometric clearance is checked
+        at the endpoint only. This is not a collision-free motion planner.
+        """
+        nonlocal targets
+        case.mark(name+" | direct IK")
+        stride=a.grasp_control_stride
+        budget={"pregrasp":360,"approach":240,"lift":400}[name]
+        bad=~active.clone()
+        streak=torch.zeros(n,dtype=torch.long,device=device)
+        peak=torch.zeros(n,device=device)
+        steps=0;start=time.monotonic()
+        progress(name,controller="direct",active=int(active.sum()),budget=budget,stride=stride)
+        if bool(active.any()):
+            for k in range(budget):
+                if k%stride==0:
+                    p,q,off=ctl.tcp_pose()
+                    ep=gp-p;er=orientation_error(gq,q)
+                    pe=ep.norm(dim=1);ae=er.norm(dim=1)
+                    finite=torch.isfinite(pe)&torch.isfinite(ae)
+                    j=ctl.jacobian(off);jt=j.transpose(1,2)
+                    sol,info=torch.linalg.solve_ex(j@jt+.05**2*ctl.eye,torch.cat((ep*.55,er*.40),1).unsqueeze(-1))
+                    dq=(jt@sol).squeeze(-1)
+                    bad|=~finite|(info!=0)|~torch.isfinite(dq).all(1)
+                    peak=torch.maximum(peak,torch.nan_to_num(pe,nan=1e3))
+                    cur=robot.data.joint_pos[:,ctl.arm_ids]
+                    # Bound joint-command increments, not Cartesian waypoint count.
+                    prop=targets+torch.nan_to_num(dq,nan=0.,posinf=0.,neginf=0.).clamp(-.016*stride,.016*stride)
+                    prop=torch.maximum(torch.minimum(prop,cur+.12),cur-.12)
+                    prop=torch.maximum(torch.minimum(prop,lim[...,1]),lim[...,0])
+                    targets=torch.where(bad[:,None],cur,prop)
+                    within=(pe<.006)&(ae<.05)&~bad
+                    streak=torch.where(within,streak+1,torch.zeros_like(streak))
+                    robot.set_joint_position_target(targets,joint_ids=ctl.arm_ids)
+                    if bool((bad|(streak>=3)).all()):break
+                physics();steps+=1
+        pp,qq,_=ctl.tcp_pose()
+        pe=(pp-gp).norm(dim=1);ae=orientation_error(gq,qq).norm(dim=1)
+        endpoint_z=clearance(pp,qq)
+        result=active&~bad&(streak>=3)&(pe<.012)&(ae<.10)&(endpoint_z>=-.003)
+        diag=dict(phase=name,controller="direct",steps=steps,success=cpu(result),
+            wall_seconds=round(time.monotonic()-start,3),peak_error_m=cpu(peak),
+            clearance_checks="endpoint_only",endpoint_finger_z_m=cpu(endpoint_z),min_finger_z_m=None,
+            final_position_error_m=cpu(pe),final_rotation_error_rad=cpu(ae),done=cpu(streak>=3),bad=cpu(bad),
+            target_local=cpu(gp-o),actual_local=cpu(pp-o),target_quaternion=cpu(gq),actual_quaternion=cpu(qq),
+            joint_limit_margin_rad=cpu(torch.minimum(robot.data.joint_pos[:,ctl.arm_ids]-lim[...,0],lim[...,1]-robot.data.joint_pos[:,ctl.arm_ids]).amin(1)))
+        return result,diag
     def grasp_phase(name,gp,gq,active,waypoints):
+        if a.grasp_controller=="direct":return direct_grasp_phase(name,gp,gq,active)
         if a.grasp_controller=="fast":return fast_grasp_phase(name,gp,gq,active,waypoints)
         return phase(name,gp,gq,active,waypoints)
     def forces(mask=None):
@@ -331,7 +380,7 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
                 settle_angular_radps=a.settle_angular_radps,settle_position_m=a.settle_position_m,settle_angle_deg=a.settle_angle_deg,
                 online=a.online,online_perturb=a.online_perturb if a.online else None,horizon=a.horizon if a.online else None,substeps=a.substeps if a.online else None,min_positive=a.min_positive if a.online else None,hard_separation_deg=a.hard_separation_deg if a.online else None,easy_screen_count=a.easy_screen_count if a.online else None,easy_recheck_every=a.easy_recheck_every if a.online else None,drop_protocol="uniform_so3" if a.first_positive and a.drop_mode=="so3" else "six_support_directions_plus_so3_v2",visual_points=a.visual_points if a.online else None,policy_lr=a.policy_lr if a.online else None,
                 grasp_controller=a.grasp_controller,grasp_control_stride=a.grasp_control_stride,collection_reset=a.collection_reset,
-                grasp_controller_revision="fast_live_endpoint_v3" if a.grasp_controller=="fast" else "legacy_v1",
+                grasp_controller_revision={"fast":"fast_live_endpoint_v3","legacy":"legacy_v1","direct":"direct_endpoint_pilot_v1"}[a.grasp_controller],
                 seed_first=a.seed_first,seed_search_rounds=a.seed_search_rounds if a.seed_first else None,
                 first_positive=a.first_positive,from_positive_sha256=sha(a.from_positive) if a.from_positive else None,
                 keep_rgbd=a.keep_rgbd,checkpoint=str(a.graspnet_checkpoint.resolve()),
@@ -874,10 +923,10 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
                 raise ValueError("Replay object identity mismatch")
             exact_child=spec.get("child_replay")=="recorded_candidates"
             if exact_child:
-                if spec.get("controller_revision")!=config["grasp_controller_revision"] or spec.get("grasp_control_stride")!=a.grasp_control_stride:
+                if a.grasp_controller!="direct" and (spec.get("controller_revision")!=config["grasp_controller_revision"] or spec.get("grasp_control_stride")!=a.grasp_control_stride):
                     raise ValueError("Pair replay requires original controller revision and stride")
                 keys=("grasp_controller","width","height","top_k","grasp_budget","min_hard_attempts","jaw_effort","min_down","candidate_policy","settle_window_s","settle_timeout_s","settle_linear_mps","settle_angular_radps","settle_position_m","settle_angle_deg")
-                mismatch=[k for k in keys if config.get(k)!=spec["config"].get(k)]
+                mismatch=[k for k in keys if config.get(k)!=spec["config"].get(k) and not (k=="grasp_controller" and a.grasp_controller=="direct")]
                 if mismatch:raise ValueError("Pair replay settings mismatch: "+", ".join(mismatch))
                 saved=spec["child_replay_candidates"]
                 if child["label"]!="HARD_BOUNDED" or len(saved)!=child["eligible_count"] or len(saved)!=len(child["trials"]) or not saved:
@@ -928,10 +977,14 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
                     state_id=record["state_id"],matched_pose=bool(matched[0]),position_error_m=float(dp[0]),rotation_error_rad=float(dr[0]),
                     candidate_source="recorded" if candidate is not None else "fresh_graspnet",trials=states[0]["trials"] if states else []))
             ok=all(b["matched_pose"] and b["original_label"]==b["replayed_label"] for b in replayed)
-            write(a.out/"pair_result.json",dict(protocol="ral_collection_pair_replay_v1",status="PAIR_REPRODUCED" if ok else "PAIR_NOT_REPRODUCED",
+            direct=a.grasp_controller=="direct"
+            status=("DIRECT_PILOT_LABELS_MATCH" if ok else "DIRECT_PILOT_LABELS_CHANGED") if direct else ("PAIR_REPRODUCED" if ok else "PAIR_NOT_REPRODUCED")
+            write(a.out/"pair_result.json",dict(protocol="ral_collection_pair_replay_v1",status=status,
+                controller=a.grasp_controller,controller_revision=config["grasp_controller_revision"],original_controller_revision=spec.get("controller_revision"),
+                label_match=ok,formal_ready=False,physics_world_steps=stats["physics_steps"],candidate_attempts=stats["candidate_attempts"],
                 object_id=parent["object_id"],phases=replayed,training=False,physical_transition=False,
                 child_pose_source="recorded_stable_pose" if exact_child else "random_release",graspnet_rerun_for_child=not exact_child))
-            print("RAL_PAIR_REPLAY",json.dumps(dict(reproduced=ok,labels=[b["replayed_label"] for b in replayed])),flush=True)
+            print("RAL_PAIR_REPLAY",json.dumps(dict(status=status,reproduced=ok and not direct,label_match=ok,labels=[b["replayed_label"] for b in replayed])),flush=True)
             return 0 if ok else 2
         for r in range(a.rounds):
             commit=done_dir/f"round_{r:07d}.json"
