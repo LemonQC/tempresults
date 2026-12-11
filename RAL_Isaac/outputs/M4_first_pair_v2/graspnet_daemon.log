@@ -1,0 +1,8 @@
+WARNING:root:Failed to import geometry msgs in rigid_transformations.py.
+WARNING:root:Failed to import ros dependencies in rigid_transforms.py
+WARNING:root:autolab_core not installed as catkin package, RigidTransform ros methods will be unavailable
+RAL_GRASPNET_READY {'provider': 'graspnet_topk_rgbd_physical_sr5_v1', 'checkpoint': '/home/soft/cipan/lemon/RAL_MuJoCo/third_party/graspnet-baseline/checkpoint-rs.tar', 'root': '/home/soft/cipan/lemon/RAL_MuJoCo/third_party/graspnet-baseline', 'checkpoint_sha256': '60680087c61cba2b6791614fef1519071e294f6dcaf99b3f581bb95f7c51a868', 'num_points': 20000, 'top_k': 30, 'collision_threshold': 0.01, 'voxel_size': 0.005, 'input': 'rendered_target_segmentation', 'postprocess': 'width_filter_nms_collision_sort'}
+/home/soft/cipan/lemon/RAL_MuJoCo/third_party/graspnet-baseline/utils/loss_utils.py:89: UserWarning: Using torch.cross without specifying the dim arg is deprecated.
+Please either pass the dim explicitly or simply use torch.linalg.cross.
+The default value of dim will change to agree with that of linalg.cross in a future release. (Triggered internally at ../aten/src/ATen/native/Cross.cpp:62.)
+  axis_z = torch.cross(axis_x, axis_y)
