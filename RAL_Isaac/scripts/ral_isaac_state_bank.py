@@ -638,7 +638,7 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
             kept=[]
             for g in candidates:
                 xyz=np.asarray(g[13:16]);rot=np.asarray(g[4:13]).reshape(3,3)
-                if any(np.linalg.norm(xyz-np.asarray(h[13:16]))<.004 and abs(rot[:,0]@np.asarray(h[4:13]).reshape(3,3)[:,0])>.99 and abs(rot[:,1]@np.asarray(h[4:13]).reshape(3,3)[:,1])>.99 for h in kept):continue
+                if any(np.linalg.norm(xyz-np.asarray(h[13:16]))<.004 and (rot[:,0]@np.asarray(h[4:13]).reshape(3,3)[:,0])>.99 and abs(rot[:,1]@np.asarray(h[4:13]).reshape(3,3)[:,1])>.99 for h in kept):continue
                 kept.append(g)
             counts=Counter()
             for p in good:counts.update(p["counts"])
