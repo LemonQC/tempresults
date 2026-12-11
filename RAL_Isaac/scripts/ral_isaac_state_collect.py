@@ -9,6 +9,7 @@ p.add_argument("--contract",type=Path,default=Path("assets/sr5_contract.json"))
 p.add_argument("--manifest",type=Path,default=(Path(__file__).resolve().parent.parent/"assets"/"gomp_manifest.json"))
 p.add_argument("--object-id",default="gomp_seen_000")
 p.add_argument("--robot-urdf",type=Path)
+p.add_argument("--asset-root",type=Path,help="Local GOMP_USD directory; retain canonical manifest identity and verify asset SHA256")
 p.add_argument("--robot-usd",type=Path)
 p.add_argument("--num-envs",type=int,default=16)
 p.add_argument("--out",type=Path,required=True)
@@ -142,6 +143,8 @@ try:
     rows=[next(x for x in manifest["objects"] if x["object_id"]==oid) for oid in ids]
     if len(set(ids))!=len(ids) or len(ids)>a.num_envs:raise ValueError("One or more worlds per distinct object required")
     for row in rows:
+        if a.asset_root is not None and row.get("usd_relpath"):
+            row["usd_path"]=str((a.asset_root/row["usd_relpath"]).resolve())
         if row["split"]!="train": raise ValueError("Use seen assets only")
         if sha(Path(row["usd_path"]))!=row["source_sha256"]: raise RuntimeError("Asset hash mismatch: "+row["object_id"])
     write(a.out/"startup.json",dict(status="LAUNCHING",source=str(source),objects=ids))
