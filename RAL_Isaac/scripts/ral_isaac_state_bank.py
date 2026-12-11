@@ -1218,7 +1218,13 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
             write(a.out/"experience_summary.json",out)
             print("RAL_EXPERIENCE_PROGRESS",json.dumps({k:v for k,v in out.items() if k not in ("object_counts","experience_counts")}),flush=True)
         # Alternating rounds: A -> reset -> relabel; D -> physical sweep -> relabel.
+        collection_stop=None
         for r in range(a.rounds):
+            if a.interaction_collect_only:
+                deadline=float(os.environ.get("RAL_COLLECT_DEADLINE","0"))
+                stop_path=os.environ.get("RAL_COLLECT_STOP_FILE","")
+                if (deadline and time.time()>=deadline) or (stop_path and Path(stop_path).exists()):
+                    collection_stop="TIME_OR_USER_STOP";break
             commit=done_dir/f"round_{r:07d}.json"
             if commit.exists():continue
             start=time.time();rng=np.random.default_rng(a.seed+10007*r)
@@ -1713,7 +1719,10 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
             commit=done_dir/f"round_{r:07d}.json"
             if commit.exists():continue
             import shutil
-            if shutil.disk_usage(a.out).free < 5*1024**3:raise RuntimeError("Less than 5 GiB free; stop before writing incomplete RGB-D data")
+            reserve=float(os.environ.get("RAL_COLLECT_MIN_FREE_GIB","5")) if a.interaction_collect_only else 5.
+            if shutil.disk_usage(a.out).free < reserve*1024**3:
+                if a.interaction_collect_only:collection_stop="DISK_RESERVE";break
+                raise RuntimeError("Less than 5 GiB free; stop before writing incomplete RGB-D data")
             start=time.time();rng=np.random.default_rng(a.seed+10007*r)
             progress_context.update(round=r,batch=f"r{r:07d}_random")
             progress("random_release_and_settle")
@@ -1725,6 +1734,8 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
                 off=(r*a.case_envs)%max(len(indices),1)
                 case.start(f"r{r:07d}_random",indices[off:]+indices[:off])
             valid,settle_report=drop(rng,r,requested)
+            if a.interaction_collect_only:
+                write(a.out/"batches"/f"r{r:07d}_random"/"initial_drop_settling.json",settle_report)
             print("RAL_DISCOVERY_MASK",dict(round=r,requested=int(requested.sum()),settled=int(valid.sum()),easy_skipped=n-int(requested.sum())),flush=True)
             base=a.out/"batches"/f"r{r:07d}_random";base.mkdir(parents=True,exist_ok=True)
             if a.grasp_reliability:
@@ -1843,7 +1854,9 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
                 print("RAL_FIRST_POSITIVE",winner["object_id"],winner["state_id"],flush=True)
                 return 0
             if r==0 or (r+1)%a.index_every==0 or r+1==a.rounds:aggregate()
-        report=aggregate();report["status"]="FIRST_POSITIVE_NOT_FOUND" if a.first_positive else "COLLECTION_COMPLETE";write(a.out/"summary.json",report)
+        report=aggregate();report["status"]=("COLLECTION_PAUSED" if collection_stop else "FIRST_POSITIVE_NOT_FOUND" if a.first_positive else "COLLECTION_COMPLETE")
+        if collection_stop:report["stop_reason"]=collection_stop
+        write(a.out/"summary.json",report)
         return 0
     finally:
         try:case.close(reason="interrupted_or_finished")
