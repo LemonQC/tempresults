@@ -10,6 +10,7 @@ p.add_argument("--manifest",type=Path,default=(Path(__file__).resolve().parent.p
 p.add_argument("--object-id",default="gomp_seen_000")
 p.add_argument("--robot-urdf",type=Path)
 p.add_argument("--asset-root",type=Path,help="Local GOMP_USD directory; retain canonical manifest identity and verify asset SHA256")
+p.add_argument("--experience-bank",type=Path,help="Verified campaign root for mixed positive reset and difficult-state physical interaction collection")
 p.add_argument("--robot-usd",type=Path)
 p.add_argument("--num-envs",type=int,default=16)
 p.add_argument("--out",type=Path,required=True)
@@ -118,6 +119,8 @@ try:
     if a.robot_dynamics=="gomp" and (a.grasp_controller!="joint" or not (a.replay_spec or a.candidate_replay or joint_collection_pilot) or a.joint_gravity_comp or source.suffix.lower()!=".urdf"):
         raise ValueError("GOMP dynamics requires URDF and joint replay or bounded offline labeled support/SO3 campaign (<=8 worlds, <=240 rounds, no reverse), without gravity feedforward")
     if a.joint_gravity_comp and a.grasp_controller!="joint":raise ValueError("Gravity compensation pilot requires joint controller")
+    if a.experience_bank is not None and (not joint_collection_pilot or not (a.experience_bank/"campaign_config.json").is_file() or a.observe_only):
+        raise ValueError("Experience collection requires the GOMP joint labeled offline profile and an existing campaign")
     if a.grasp_controller=="joint" and not (a.replay_spec or a.candidate_replay or joint_collection_pilot):
         raise ValueError("Joint IK requires recorded replay or bounded GOMP dynamics collection pilot")
     if a.grasp_controller=="direct" and not a.replay_spec:
