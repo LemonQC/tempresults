@@ -36,7 +36,9 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
     finger=t([[x,y,z] for x in (-.052,.052) for y in (-.012,.012) for z in (-.0385,.0165)])
     home_p=o+t([.56,0.,.30])
     stats=dict(physics_steps=0,candidate_attempts=0)
-    upgrade=False;previous_candidates={}
+    upgrade=False;local_upgrade=False;previous_candidates={}
+    audit_baseline,audit_variant=("v4","v5") if a.grasp_local_v5 else ("v3","v4")
+    audit_protocol="matched_v4_vs_local_geometry_v5" if a.grasp_local_v5 else "matched_v3_vs_wrist_geometry_v4"
     reliability_rounds=[]
     progress_context=dict(round=None,batch=None)
     def progress(stage,**kw):
@@ -550,7 +552,7 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
         config["grasp_controller_revision"]="tensor_free_transit_cartesian_v1"
         config["proposal_repeats"]=a.proposal_repeats
     if a.success_ppo:config.update(online_objective="external_rgbd_terminal_grasp_success_v3" if a.online else None,live_grasp_attempts=a.live_grasp_attempts,grasp_preflight=a.grasp_preflight)
-    if a.grasp_reliability:config.update(grasp_reliability_protocol="matched_v3_vs_wrist_geometry_v4",training=False)
+    if a.grasp_reliability:config.update(grasp_reliability_protocol=audit_protocol,training=False)
     if a.foundation_test:config["foundation_fixture"]="cuboid_45x40x60mm_density600"
     if a.experience_bank is not None:
         config["experience_source"]=str(a.experience_bank.resolve())
@@ -748,14 +750,17 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
         prediction=(dict(provider=dict(mode="manual_fixture_geometry_only" if manual_candidates is not None else "recorded_candidate_replay_only"),results=[]) if regression_candidate is not None or manual_candidates is not None
                     else predict_ensemble(folder,seed) if refs else dict(provider=None,results=[]))
         progress("graspnet_complete",inference_seconds=round(time.monotonic()-infer_start,2))
-        geometry={}
+        geometry={};local_geometry={}
         if upgrade:
             from ral_grasp_geometry import topdown_candidates
             for i,e in enumerate(envs):
                 if e not in refs:continue
                 with np.load(folder/"clouds"/f"env_{e:06d}.npz") as z:
                     geometry[e]=topdown_candidates(z["target_camera"],z["scene_camera"],z["camera_position_world"],z["camera_to_world_R"],float(o[i,2]))
-            write(folder/"geometry_proposals.json",dict(options={str(e):v for e,v in geometry.items()},source="wrist_only_visible_points"))
+                    if local_upgrade:
+                        from ral_grasp_geometry import local_topdown_candidates
+                        local_geometry[e]=local_topdown_candidates(z["target_camera"],z["scene_camera"],z["camera_position_world"],z["camera_to_world_R"],float(o[i,2]))
+            write(folder/"geometry_proposals.json",dict(options={str(e):v for e,v in geometry.items()},source="wrist_only_visible_points",local_options={str(e):v for e,v in local_geometry.items()}))
         # Only temporary inference inputs created by this call are removed.
         if a.archive_mode=="key":
             for f in (folder/"clouds").glob("env_*.npz"):f.unlink()
@@ -768,7 +773,14 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
             if upgrade:
                 from ral_grasp_geometry import diverse_pool
                 for b in learned:b["proposal_source"]="graspnet"
-                options.append(diverse_pool(learned,geometry.get(e,[]),a.grasp_preflight,previous_candidates.get(e,[])))
+                geom=geometry.get(e,[])
+                if local_upgrade:
+                    loc=local_geometry.get(e,[])
+                    # Preserve the successful V4 first choice; give local search
+                    # priority after failure, or when global geometry is absent.
+                    geom=(loc+geom) if previous_candidates.get(e) or not geom else geom[:1]+loc+geom[1:]
+                    audit["local_geometry_count"]=len(loc)
+                options.append(diverse_pool(learned,geom,a.grasp_preflight,previous_candidates.get(e,[])))
                 audit.update(geometry_count=len(geometry.get(e,[])),mixed_pool=len(options[-1]))
             else:options.append(learned)
         if manual_candidates is not None:
@@ -1717,18 +1729,19 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
                 # Counterbalance order. Never reset between attempts within either episode.
                 original=snapshot();case.close(reason="matched_audit_initialization")
                 variants={};restores={}
-                for method in (("v3","v4") if r%2==0 else ("v4","v3")):
-                    upgrade=method=="v4"
+                for method in ((audit_baseline,audit_variant) if r%2==0 else (audit_variant,audit_baseline)):
+                    upgrade=method!="v3"
+                    local_upgrade=method=="v5"
                     folder=a.out/"batches"/f"r{r:07d}_{method}"
                     progress_context["batch"]=folder.name
                     matched,dp,dr,report=restore(original,valid)
                     restores[method]=dict(accepted=cpu(matched),position_error_m=cpu(dp),rotation_error_rad=cpu(dr))
                     if case.enabled and r<a.case_rounds:
                         case.start(folder.name,torch.where(matched)[0].cpu().tolist())
-                    result,_=evaluate(folder,matched,"random_drop" if method=="v3" else "grasp_upgrade",[None]*n,a.seed+r*1000,report)
+                    result,_=evaluate(folder,matched,"random_drop" if method==audit_baseline else "grasp_upgrade",[None]*n,a.seed+r*1000,report)
                     case.close(result);variants[method]=result
-                upgrade=False
-                b3={x["env"]:x for x in variants["v3"]};b4={x["env"]:x for x in variants["v4"]}
+                upgrade=False;local_upgrade=False
+                b3={x["env"]:x for x in variants[audit_baseline]};b4={x["env"]:x for x in variants[audit_variant]}
                 pairs=[]
                 for i,e in enumerate(envs):
                     if not bool(valid[i]):continue
@@ -1737,7 +1750,7 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
                         v3_known=bool(left and left["episode_known"]),v4_known=bool(right and right["episode_known"]),
                         v3_success=bool(left and left["episode_physical_success"]),v4_success=bool(right and right["episode_physical_success"]),
                         v3_attempts=left["episode_grasp_attempts"] if left else [],v4_attempts=right["episode_grasp_attempts"] if right else []))
-                row=dict(round=r,requested=int(requested.sum()),stable=int(valid.sum()),restores=restores,pairs=pairs,wall_seconds=time.time()-start)
+                row=dict(round=r,baseline=audit_baseline,variant=audit_variant,requested=int(requested.sum()),stable=int(valid.sum()),restores=restores,pairs=pairs,wall_seconds=time.time()-start)
                 reliability_rounds.append(row)
                 write(a.out/f"reliability_round_{r:07d}.json",row)
                 allpairs=[p for rr in reliability_rounds for p in rr["pairs"]]
@@ -1747,10 +1760,10 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
                     v=by_object.setdefault(pp["object_id"],dict(matched=0,v3_success=0,v4_success=0,both_known=0))
                     v["matched"]+=1;v["v3_success"]+=int(pp["v3_success"]);v["v4_success"]+=int(pp["v4_success"]);v["both_known"]+=int(pp["v3_known"] and pp["v4_known"])
                 def totals(ps):return dict(total=len(ps),v3_success=sum(p["v3_success"] for p in ps),v4_success=sum(p["v4_success"] for p in ps),rescued=sum(p["v4_success"] and not p["v3_success"] for p in ps),regressed=sum(p["v3_success"] and not p["v4_success"] for p in ps))
-                audit=dict(protocol="matched_v3_vs_wrist_geometry_v4",training=False,rounds_completed=len(reliability_rounds),requested=sum(rr["requested"] for rr in reliability_rounds),stable=len(allpairs),matched=totals(both),both_known=totals(known),by_object=by_object,physics_world_steps=stats["physics_steps"],candidate_attempts=stats["candidate_attempts"],wall_seconds=sum(rr["wall_seconds"] for rr in reliability_rounds),formal_ready=False)
+                audit=dict(protocol=audit_protocol,baseline=audit_baseline,variant=audit_variant,legacy_metric_keys={"v3":audit_baseline,"v4":audit_variant},training=False,rounds_completed=len(reliability_rounds),requested=sum(rr["requested"] for rr in reliability_rounds),stable=len(allpairs),matched=totals(both),both_known=totals(known),by_object=by_object,physics_world_steps=stats["physics_steps"],candidate_attempts=stats["candidate_attempts"],wall_seconds=sum(rr["wall_seconds"] for rr in reliability_rounds),formal_ready=False)
                 write(a.out/"grasp_reliability_summary.json",audit)
                 print("RAL_GRASP_RELIABILITY",json.dumps(audit),flush=True)
-                write(commit,dict(round=r,states=variants["v3"]+variants["v4"],transitions=[],online_update=None,random_requested=int(requested.sum()),stable_random=int(valid.sum()),wall_seconds=time.time()-start))
+                write(commit,dict(round=r,states=variants[audit_baseline]+variants[audit_variant],transitions=[],online_update=None,random_requested=int(requested.sum()),stable_random=int(valid.sum()),wall_seconds=time.time()-start))
                 continue
             random_states,snap=evaluate(base,valid,"random_drop",[None]*n,a.seed+r*1000,settle_report)
             recorded=[i for i in case.writers]
