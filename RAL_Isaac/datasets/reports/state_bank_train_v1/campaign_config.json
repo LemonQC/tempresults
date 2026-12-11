@@ -1,0 +1,55 @@
+{
+  "protocol": "ral_state_campaign_v1",
+  "manifest_sha256": "1133b92f4f9a2f34de5afff5a71bfe80594de024af99f7f90129eda5fbd307f1",
+  "contract_sha256": "22b45ae2c25d0a64c34cb4a3d344e4324cede6e4745e1b41962b3c9fc2bf7a16",
+  "objects": [
+    "gomp_seen_001",
+    "gomp_seen_002",
+    "gomp_seen_006",
+    "gomp_seen_007",
+    "gomp_seen_004",
+    "gomp_seen_005",
+    "gomp_seen_008",
+    "gomp_seen_009"
+  ],
+  "skipped": [],
+  "groups": [
+    [
+      "gomp_seen_001",
+      "gomp_seen_002",
+      "gomp_seen_006",
+      "gomp_seen_007"
+    ],
+    [
+      "gomp_seen_004",
+      "gomp_seen_005",
+      "gomp_seen_008",
+      "gomp_seen_009"
+    ]
+  ],
+  "replicas": 2,
+  "seed": 173,
+  "top_k": 10,
+  "min_hard_attempts": 2,
+  "reverse_per_positive": 0,
+  "infer_batch_size": 2,
+  "min_down": 0.0,
+  "jaw_effort": 35.0,
+  "width": 640,
+  "height": 480,
+  "keep_rgbd": true,
+  "robot_urdf": "/home/soft/cipan/lemon/RAL_MuJoCo/RobotSR5/source/assembled_portable.urdf",
+  "grasp_input": "wrist_only_rgbd",
+  "candidate_policy": "vertical",
+  "grasp_controller": "joint",
+  "drop_mode": "support",
+  "archive_mode": "labeled",
+  "robot_dynamics": "gomp",
+  "graspnet_collision_thresh": 0.01,
+  "settle_window_s": 2.0,
+  "settle_timeout_s": 12.0,
+  "settle_linear_mps": 0.01,
+  "settle_angular_radps": 0.08,
+  "settle_position_m": 0.002,
+  "settle_angle_deg": 2.0
+}

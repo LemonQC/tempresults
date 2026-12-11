@@ -1,0 +1,57 @@
+{
+  "status": "INSUFFICIENT_MATCHED_LABELS",
+  "formal_ready": false,
+  "input": "dual segmented point clouds; environment-local XYZ only",
+  "split": "matched-object balanced, approximately pose-bin-disjoint validation; not unseen-object evaluation",
+  "source": "/home/soft/cipan/lemon/RAL_Isaac/datasets/state_bank_train_v1",
+  "raw_label_counts": {
+    "POSITIVE": 88,
+    "HARD_BOUNDED": 38
+  },
+  "counts_by_object": {
+    "gomp_seen_001": {
+      "hard": 14,
+      "positive": 1
+    },
+    "gomp_seen_002": {
+      "hard": 9,
+      "positive": 6
+    },
+    "gomp_seen_004": {
+      "hard": 3,
+      "positive": 32
+    },
+    "gomp_seen_005": {
+      "hard": 0,
+      "positive": 4
+    },
+    "gomp_seen_006": {
+      "hard": 1,
+      "positive": 8
+    },
+    "gomp_seen_007": {
+      "hard": 1,
+      "positive": 35
+    },
+    "gomp_seen_008": {
+      "hard": 4,
+      "positive": 0
+    },
+    "gomp_seen_009": {
+      "hard": 6,
+      "positive": 0
+    }
+  },
+  "skipped": {
+    "duplicate_pose_bins": 2
+  },
+  "train_counts": {
+    "0": 5,
+    "1": 5
+  },
+  "validation_counts": {
+    "0": 1,
+    "1": 1
+  },
+  "min_train_per_class": 12
+}
