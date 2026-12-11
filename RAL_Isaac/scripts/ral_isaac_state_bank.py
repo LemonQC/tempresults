@@ -356,7 +356,7 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
             target_local=cpu(gp-o),actual_local=cpu(pp-o),target_quaternion=cpu(gq),actual_quaternion=cpu(qq),
             joint_limit_margin_rad=cpu(torch.minimum(robot.data.joint_pos[:,ctl.arm_ids]-lim[...,0],lim[...,1]-robot.data.joint_pos[:,ctl.arm_ids]).amin(1)))
         return result,diag
-    def joint_grasp_phase(name,gp,gq,active):
+    def joint_grasp_phase(name,gp,gq,active,trace=None):
         nonlocal targets
         case.mark(name+" | joint IK")
         start=time.monotonic()
@@ -372,6 +372,7 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
         duration=(qdelta.abs().amax(1)*1.5/(.9*dt)).ceil().long().clamp(24,480)
         duration=torch.where(solved,duration,torch.zeros_like(duration))
         steps=0;tracking_samples=[]
+        peak_contact=torch.zeros(n,device=device)
         integral=torch.zeros_like(current)
         bad=~solved.clone();streak=torch.zeros(n,dtype=torch.long,device=device)
         min_z=torch.full((n,),float("inf"),device=device)
@@ -390,6 +391,10 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
                 targets=torch.where(bad[:,None],cur,prop)
                 robot.set_joint_position_target(targets,joint_ids=ctl.arm_ids)
                 physics();steps+=1
+                if trace is not None and k%4==0:
+                    peak_contact=torch.maximum(peak_contact,forces(~bad).amax(1))
+                    pp0,qq0,_=ctl.tcp_pose()
+                    trace.append(dict(phase=name,step=k,tcp_local=cpu(pp0-o),tcp_quat=cpu(qq0),object_pose_local=cpu(local_pose()),valid=cpu(~bad)))
                 pp,qq,_=ctl.tcp_pose()
                 pe=(pp-gp).norm(dim=1);ae=orientation_error(gq,qq).norm(dim=1)
                 reached=(k+1>=duration)&(pe<.006)&(ae<.05)&~bad
@@ -400,7 +405,7 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
         pp,qq,_=ctl.tcp_pose();pe=(pp-gp).norm(dim=1);ae=orientation_error(gq,qq).norm(dim=1)
         result=solved&~bad&(streak>=4)&(pe<.012)&(ae<.10)&(clearance(pp,qq)>=-.003)
         return result,dict(phase=name,controller="joint",steps=steps,success=cpu(result),
-            wall_seconds=time.monotonic()-start,gravity_compensation=a.joint_gravity_comp,robot_dynamics=a.robot_dynamics,tracking_samples=tracking_samples,
+            wall_seconds=time.monotonic()-start,gravity_compensation=a.joint_gravity_comp,robot_dynamics=a.robot_dynamics,tracking_samples=tracking_samples,peak_sampled_target_contact_n=cpu(peak_contact),
             final_joint_error_rad=cpu(goal-robot.data.joint_pos[:,ctl.arm_ids]),final_joint_velocity_radps=cpu(robot.data.joint_vel[:,ctl.arm_ids]),
             effort_note="Implicit-actuator computed/applied effort estimates, not measured motor torques",ik_solved=cpu(solved),ik_iterations=iterations,
             ik_position_error_m=cpu(ik_pe),ik_rotation_error_rad=cpu(ik_ae),goal_joint_pos=cpu(goal),
@@ -455,6 +460,10 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
                 robot_dynamics=a.robot_dynamics,graspnet_collision_thresh=a.graspnet_collision_thresh,archive_mode=a.archive_mode,keep_rgbd=a.keep_rgbd,checkpoint=str(a.graspnet_checkpoint.resolve()),
                 label_definition="positive=physical lift+bilateral hold; hard=bounded eligible candidates tried with physical failure only; unknown separate",
                 coordinate="local environment XYZ, WXYZ quaternion",formal_ready=False)
+    if a.experience_bank is not None:
+        config["experience_source"]=str(a.experience_bank.resolve())
+        config["experience_source_hashes"]={k:sha(a.experience_bank/k) for k in ("campaign_config.json","positive_bank.json","hard_state_bank.json")}
+        config["experience_protocol"]="alternating_reset_and_physical_v1"
     cf=a.out/"collection_config.json"
     if cf.exists():
         if not a.resume:raise RuntimeError("Existing dataset; use --resume or a fresh --out")
@@ -711,11 +720,13 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
         case.mark("grasp evaluation complete")
         print("RAL_BANK_BATCH",folder.name,"positive",sum(b["label"]=="POSITIVE" for b in states),"hard",sum(b["label"]=="HARD_BOUNDED" for b in states),"states",len(states),flush=True)
         return states,snap
-    def perturb(parent_snap,parents,folder,rng):
+    def perturb(parent_snap,parents,folder,rng,capture_before=False):
         requested=torch.tensor([p is not None for p in parents],device=device)
         valid,replay_p,replay_r,replay_settle=restore(parent_snap,requested)
         mask=requested&valid
         p0=world_pose();lo,hi=bounds(p0);center=(lo+hi)*.5
+        if capture_before:
+            observe(folder/"before",mask,snapshot())
         theta=t(rng.uniform(-math.pi,math.pi,n));d=torch.stack((theta.cos(),theta.sin(),torch.zeros_like(theta)),1)
         radius=((hi-lo)[:,:2]*.5*d[:,:2].abs()).sum(1)
         near=center-d*(radius+.065)[:,None]
@@ -727,22 +738,28 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
         tang=torch.stack((-d[:,1],d[:,0],torch.zeros_like(radius)),1)
         end+=tang*t(rng.uniform(-.03,.03,n))[:,None]
         trace=[];stages=[]
+        def move(name,p,q,live,waypoints):
+            if capture_before and a.grasp_controller=="joint":return joint_grasp_phase(name,p,q,live,trace)
+            return phase(name,p,q,live,waypoints,trace)
         jaw(0.,mask)
         for _ in range(80):physics()
-        mask,z=phase("perturb_high",high,down,mask,90,trace);stages.append(z)
-        mask,z=phase("perturb_precontact",near,down,mask,75,trace);stages.append(z)
+        mask,z=move("perturb_high",high,down,mask,90);stages.append(z)
+        mask,z=move("perturb_precontact",near,down,mask,75);stages.append(z)
         contact_peak=t(z["peak_sampled_target_contact_n"])
-        mask,z=phase("perturb_sweep",end,down,mask,110,trace);stages.append(z)
-        contact_peak=torch.maximum(contact_peak,t(z["peak_sampled_target_contact_n"]))
+        # Short Cartesian subgoals limit deviation of joint-space sweep.
+        for k in range(1,5 if capture_before else 2):
+            goal=near+(end-near)*(k/(4 if capture_before else 1))
+            mask,z=move("perturb_sweep",goal,down,mask,110);stages.append(z)
+            contact_peak=torch.maximum(contact_peak,t(z["peak_sampled_target_contact_n"]))
         p,q,_=ctl.tcp_pose();ret=p.clone();ret[:,2]=torch.maximum(p[:,2],torch.full_like(radius,.29))
-        mask,z=phase("perturb_retreat",ret,q.clone(),mask,75,trace);stages.append(z)
-        mask,z=phase("return_observe_home",home_p,down,mask,100,trace);stages.append(z)
+        mask,z=move("perturb_retreat",ret,q.clone(),mask,75);stages.append(z)
+        mask,z=move("return_observe_home",home_p,down,mask,100);stages.append(z)
         jaw(.04)
         settled,settle_report=wait_settled(mask)
         p1=world_pose();shift=(p1[:,:3]-p0[:,:3]).norm(dim=1);rot=orientation_error(p1[:,3:7],p0[:,3:7]).norm(dim=1)
         ok=settled&(contact_peak>.1)&((shift>.015)|(rot>.12))
         write(folder/"physical_transition_trace.json",dict(stages=stages,samples=trace,replay_settling=replay_settle,post_perturbation_settling=settle_report,replay_position_error_m=cpu(replay_p),replay_rotation_error_rad=cpu(replay_r),
-            direction=cpu(d),sampled_target_contact_peak_n=cpu(contact_peak),start_tcp_local=cpu(near-o),end_tcp_local=cpu(end-o),shift_m=cpu(shift),rotation_rad=cpu(rot),accepted=cpu(ok),
+            direction=cpu(d),sampled_target_contact_peak_n=cpu(contact_peak),start_tcp_local=cpu(near-o),end_tcp_local=cpu(end-o),shift_m=cpu(shift),rotation_rad=cpu(rot),accepted=cpu(ok),parent_restored=cpu(valid),motion_completed=cpu(mask),settled=cpu(settled),
             object_pose_w_before=cpu(p0),object_pose_w_after=cpu(p1)))
         return ok,shift,rot,settle_report
     def random_perturb(snap,parents,folder,rng,xy_jitter=.035,min_support_deg=0.):
@@ -768,6 +785,99 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
         write(folder/"random_pose_reset.json",dict(physical_transition=False,requested=cpu(requested),accepted=cpu(accepted),support_change_deg=cpu(support_change),xy_jitter_m=xy_jitter,min_support_change_deg=min_support_deg,
               parent_pose=cpu(snap["pose"]),reset_pose=cpu(initial),settled_pose=cpu(after),settling=report))
         return accepted,shift,rot,report
+    def experience_collect():
+        source=a.experience_bank.resolve()
+        src_cfg=read(source/"campaign_config.json")
+        keys=("manifest_sha256","contract_sha256","top_k","min_hard_attempts","min_down","jaw_effort","width","height","grasp_input","candidate_policy","grasp_controller","robot_dynamics","graspnet_collision_thresh","settle_window_s","settle_timeout_s","settle_linear_mps","settle_angular_radps","settle_position_m","settle_angle_deg")
+        mismatch=[k for k in keys if src_cfg.get(k)!=config.get(k)]
+        if mismatch:raise ValueError("Experience source protocol mismatch: "+str(mismatch))
+        bank={"POSITIVE":{},"HARD_BOUNDED":{}}
+        def add(b):
+            if b["label"] not in bank:return
+            if b["label"]=="POSITIVE" and not b.get("physical_success"):raise ValueError("Invalid positive")
+            if b["label"]=="HARD_BOUNDED":
+                trials=b.get("trials",[])
+                if len(trials)<a.min_hard_attempts or len(trials)!=b["eligible_count"] or any(x["status"] not in ("APPROACH_DISPLACED","NO_BILATERAL_CONTACT","LIFT_OR_HOLD_FAILED") for x in trials):raise ValueError("Invalid hard state")
+            same=[row for row in rows if row["object_id"]==b["object_id"]]
+            if not same:return
+            if any(row["source_sha256"]!=b["asset_sha256"] for row in same):raise ValueError("Source asset mismatch")
+            bank[b["label"]].setdefault(b["object_id"],[]).append(b)
+        for fn in ("positive_bank.json","hard_state_bank.json"):
+            for b in read(source/fn)["records"]:add(b)
+        for f in sorted(done_dir.glob("round_*.json")):
+            for b in read(f)["states"]:add(b)
+        def report():
+            from collections import Counter
+            out=aggregate()
+            trs=read(a.out/"transition_bank.json")["records"]
+            counts={}
+            for tr in trs:
+                oid=tr["object_id"];kind=tr["kind"]
+                c=counts.setdefault(oid,{}).setdefault(kind,Counter())
+                c["requested"]+=1
+                c["accepted"]+=int(tr["accepted"])
+                c[tr.get("child_label") or tr.get("failure_reason") or "NO_CHILD"]+=1
+            out.update(status="COLLECTION_COMPLETE" if out["rounds_completed"]>=a.rounds else "COLLECTING",planned_rounds=a.rounds,planned_world_attempts=n*a.rounds,experience_counts=counts,
+                       physical_requested=sum(tr["kind"]=="physical_interaction" for tr in trs),
+                       physical_accepted=sum(tr["kind"]=="physical_interaction" and tr["accepted"] for tr in trs),
+                       physical_recovered=sum(tr["kind"]=="physical_interaction" and tr["child_label"]=="POSITIVE" for tr in trs),
+                       reset_requested=sum(tr["kind"]=="random_pose_reset" for tr in trs),
+                       reset_hard=sum(tr["kind"]=="random_pose_reset" and tr["child_label"]=="HARD_BOUNDED" for tr in trs),
+                       reset_still_positive=sum(tr["kind"]=="random_pose_reset" and tr["child_label"]=="POSITIVE" for tr in trs))
+            write(a.out/"experience_summary.json",out)
+            print("RAL_EXPERIENCE_PROGRESS",json.dumps({k:v for k,v in out.items() if k not in ("object_counts","experience_counts")}),flush=True)
+        # Alternating rounds: A -> reset -> relabel; D -> physical sweep -> relabel.
+        for r in range(a.rounds):
+            commit=done_dir/f"round_{r:07d}.json"
+            if commit.exists():continue
+            start=time.time();rng=np.random.default_rng(a.seed+10007*r)
+            physical=bool(r%2)
+            parent_label="HARD_BOUNDED" if physical else "POSITIVE"
+            kind="physical_interaction" if physical else "random_pose_reset"
+            folder=a.out/"batches"/f"experience_{r:07d}";folder.mkdir(parents=True,exist_ok=True)
+            progress_context.update(round=r,batch=folder.name)
+            snap=snapshot();parents=[];selected=[]
+            for i,row in enumerate(rows):
+                pool=bank[parent_label].get(row["object_id"],[])
+                if not pool:parents.append(None);selected.append(None);continue
+                # Sample uniformly from existing and newly verified experiences.
+                b=pool[int(rng.integers(len(pool)))]
+                p=t(b["pose_local"]);p[:3]+=o[i]
+                snap["pose"][i]=p;snap["joints"][i]=t(b["joint_pos"])
+                parents.append(b["state_id"]);selected.append(b)
+            progress(kind,requested=sum(b is not None for b in selected))
+            if case.enabled and r<a.case_rounds:case.start(folder.name,[i for i,b in enumerate(selected) if b])
+            if physical:
+                ok,shift,rot,settle=perturb(snap,parents,folder,rng,capture_before=True)
+                tracefile=folder/"physical_transition_trace.json"
+            else:
+                ok,shift,rot,settle=random_perturb(snap,parents,folder,rng,xy_jitter=.02,min_support_deg=15.)
+                tracefile=folder/"random_pose_reset.json"
+            states,_=evaluate(folder,ok,kind,parents,a.seed+1000003+r*1000,settle)
+            case.close(states)
+            trace=read(tracefile);by={b["env"]:b for b in states};transitions=[]
+            for i,b in enumerate(selected):
+                if b is None:continue
+                child=by.get(envs[i])
+                tr=dict(parent_state_id=b["state_id"],parent_label=parent_label,parent_pose_local=b["pose_local"],child_state_id=child["state_id"] if child else None,
+                    object_id=b["object_id"],env=envs[i],accepted=bool(ok[i]),shift_m=float(shift[i]),rotation_rad=float(rot[i]),child_label=child["label"] if child else None,
+                    kind=kind,physical_transition=physical,trace=str(tracefile.relative_to(a.out)),trace_env_index=i)
+                if physical:
+                    tr["action"]=trace["start_tcp_local"][i]+trace["end_tcp_local"][i]
+                    tr["action_definition"]="closed_jaw_sweep_local_start_xyz_end_xyz"
+                    tr["contact_peak_n"]=trace["sampled_target_contact_peak_n"][i]
+                    tr["before_views"]={name:str((folder/"before"/"rgbd"/f"env_{envs[i]:06d}_{name}.npz").relative_to(a.out)) for name in ("wrist","external")}
+                    if not tr["accepted"]:
+                        tr["failure_reason"]="RESET_MISMATCH" if not trace["parent_restored"][i] else "MOTION_INCOMPLETE" if not trace["motion_completed"][i] else "POST_NOT_SETTLED" if not trace["settled"][i] else "NO_CONTACT_OR_MOTION"
+                else:
+                    tr["support_change_deg"]=trace["support_change_deg"][i]
+                    if not tr["accepted"]:tr["failure_reason"]="RESET_NOT_SETTLED_OR_NO_SUPPORT_CHANGE"
+                transitions.append(tr)
+            write(commit,dict(round=r,states=states,transitions=transitions,random_requested=0,stable_random=0,online_update=None,wall_seconds=time.time()-start))
+            for b in states:add(b)
+            report()
+            progress("experience_round_committed",completed=r+1,total=a.rounds)
+        report();return 0
     def seed_placement(r,requested):
         # Box geometry prior only: place a long axis vertically and align the
         # narrower horizontal span with the home closing direction (world Y).
@@ -947,6 +1057,7 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
         else:online.screen={}
         print("RAL_ONLINE_SHARED_LOAD",dict(local_last_round=last_round,visit_start=a.online_init_round,incoming=str(a.online_init) if a.online_init else None,updates=online.updates,ppo_samples=online.samples,visual_samples=online.visual.samples),flush=True)
     try:
+        if a.experience_bank is not None:return experience_collect()
         if a.from_positive:return from_positive_collect()
         if a.seed_first:return seed_first_collect()
         if a.positive_replay:
