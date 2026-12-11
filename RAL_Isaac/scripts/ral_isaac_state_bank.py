@@ -36,7 +36,7 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
     finger=t([[x,y,z] for x in (-.052,.052) for y in (-.012,.012) for z in (-.0385,.0165)])
     home_p=o+t([.56,0.,.30])
     stats=dict(physics_steps=0,candidate_attempts=0)
-    upgrade=False;local_upgrade=False;previous_candidates={}
+    upgrade=bool(a.online and a.grasp_local_v5);local_upgrade=upgrade;previous_candidates={}
     audit_baseline,audit_variant=("v4","v5") if a.grasp_local_v5 else ("v3","v4")
     audit_protocol="matched_v4_vs_local_geometry_v5" if a.grasp_local_v5 else "matched_v3_vs_wrist_geometry_v4"
     reliability_rounds=[]
@@ -551,8 +551,9 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
     if a.tensor_executor:
         config["grasp_controller_revision"]="tensor_free_transit_cartesian_v1"
         config["proposal_repeats"]=a.proposal_repeats
-    if a.success_ppo:config.update(online_objective="external_rgbd_terminal_grasp_success_v3" if a.online else None,live_grasp_attempts=a.live_grasp_attempts,grasp_preflight=a.grasp_preflight)
+    if a.success_ppo:config.update(online_objective="external_rgbd_terminal_grasp_success_v6" if a.online else None,live_grasp_attempts=a.live_grasp_attempts,grasp_preflight=a.grasp_preflight)
     if a.grasp_reliability:config.update(grasp_reliability_protocol=audit_protocol,training=False)
+    if a.online and a.success_ppo:config.update(grasp_local_v5=a.grasp_local_v5,random_baseline_every=a.random_baseline_every,visual_archive=a.visual_archive,task_failure_policy="executed_control_failure_is_zero_reward; observation/inference failures excluded")
     if a.foundation_test:config["foundation_fixture"]="cuboid_45x40x60mm_density600"
     if a.experience_bank is not None:
         config["experience_source"]=str(a.experience_bank.resolve())
@@ -950,11 +951,12 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
         for r in first:
             r["episode_physical_success"]=r["physical_success"]
             r["episode_known"]=r["label"] in ("POSITIVE","HARD_BOUNDED","NO_ELIGIBLE_CANDIDATE")
+            r["episode_task_observed"]=r["episode_known"] or (a.online and r["label"]=="UNKNOWN_EXECUTION_OR_BUDGET" and bool(r["trials"]))
             r["episode_grasp_attempts"]=[dict(state_id=r["state_id"],label=r["label"],physical_success=r["physical_success"],trials=r["trials"])]
         for attempt in range(1,a.live_grasp_attempts):
             # Retry only if the last attempt had a physical failure or no
             # candidate, never train on execution/sensor errors as task failures.
-            retry=torch.tensor([e in by and not by[e]["episode_physical_success"] and by[e]["episode_known"] for e in envs],device=device)
+            retry=torch.tensor([e in by and not by[e]["episode_physical_success"] and (by[e]["episode_task_observed"] if a.online else by[e]["episode_known"]) for e in envs],device=device)
             if not bool(retry.any()):break
             sub=folder/f"live_retry_{attempt:02d}";sub.mkdir(parents=True,exist_ok=True)
             # Release and return to the calibrated observation pose. All objects
@@ -975,9 +977,10 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
             for r in children:
                 base=by[r["env"]];base["episode_physical_success"]=bool(r["physical_success"])
                 base["episode_known"]=r["label"] in ("POSITIVE","HARD_BOUNDED","NO_ELIGIBLE_CANDIDATE")
+                base["episode_task_observed"]=base["episode_known"] or (a.online and r["label"]=="UNKNOWN_EXECUTION_OR_BUDGET" and bool(r["trials"]))
                 base["episode_grasp_attempts"].append(dict(state_id=r["state_id"],label=r["label"],physical_success=r["physical_success"],pose_local=r["pose_local"],trials=r["trials"]))
         print("RAL_LIVE_GRASP_EPISODES",folder.name,"success",sum(r["episode_physical_success"] for r in first),"known",sum(r["episode_known"] for r in first),"total",len(first),flush=True)
-        write(folder/"episode_grasp_results.json",dict(attempt_budget=a.live_grasp_attempts,records=[dict(env=r["env"],object_id=r["object_id"],episode_physical_success=r["episode_physical_success"],episode_known=r["episode_known"],attempts=r["episode_grasp_attempts"]) for r in first]))
+        write(folder/"episode_grasp_results.json",dict(attempt_budget=a.live_grasp_attempts,records=[dict(env=r["env"],object_id=r["object_id"],episode_physical_success=r["episode_physical_success"],episode_known=r["episode_known"],episode_task_observed=r["episode_task_observed"],attempts=r["episode_grasp_attempts"]) for r in first]))
         return first,snap
     def perturb(parent_snap,parents,folder,rng,capture_before=False,fixed_actions=None):
         requested=torch.tensor([p is not None for p in parents],device=device)
@@ -1809,11 +1812,17 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
             progress("collection_complete",positive=sum(b["label"]=="POSITIVE" for b in states),hard=sum(b["label"]=="HARD_BOUNDED" for b in states))
             online_result=None
             if online is not None:
+                random_result=None
+                if a.success_ppo and a.random_baseline_every and r%a.random_baseline_every==0:
+                    control=a.out/"batches"/f"r{r:07d}_random_interaction"
+                    _,random_result=online.train(r,random_states,control,rng,policy_mode="random")
+                    case.close()
                 folder=a.out/"batches"/f"r{r:07d}_ppo"
                 progress_context["batch"]=folder.name
                 progress("ppo_begin")
                 children,online_result=online.train(r,states if a.success_ppo else history+states,folder,rng)
                 case.close(children)
+                if random_result is not None and online_result is not None:online_result["random_control"]=random_result
                 states.extend(children);online.save(r)
             write(commit,dict(round=r,states=states,transitions=transitions,online_update=online_result,random_requested=int(requested.sum()),wall_seconds=time.time()-start,stable_random=int(valid.sum())))
             if online is not None:
