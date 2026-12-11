@@ -464,6 +464,9 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
         config["experience_source"]=str(a.experience_bank.resolve())
         config["experience_source_hashes"]={k:sha(a.experience_bank/k) for k in ("campaign_config.json","positive_bank.json","hard_state_bank.json")}
         config["experience_protocol"]="alternating_reset_and_physical_v1"
+        if a.hard_audit_repeats:
+            config["experience_protocol"]="hard_revalidation_v1"
+            config["hard_audit_repeats"]=a.hard_audit_repeats
         if a.experience_audit is not None:
             config["experience_audit_sha256"]=sha(a.experience_audit)
             config["experience_protocol"]="paired_direct_vs_recorded_sweep_v1"
@@ -812,6 +815,75 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
             bank[b["label"]].setdefault(b["object_id"],[]).append(b)
         for fn in ("positive_bank.json","hard_state_bank.json"):
             for b in read(source/fn)["records"]:add(b)
+        if a.hard_audit_repeats:
+            from collections import Counter,defaultdict
+            # Freeze the original hard bank; never promote trial children to new audit parents.
+            pool=bank["HARD_BOUNDED"]
+            slots=defaultdict(list)
+            for i,row in enumerate(rows):slots[row["object_id"]].append(i)
+            batches=max((math.ceil(len(pool.get(oid,[]))/len(indices)) for oid,indices in slots.items()),default=0)
+            total=batches*a.hard_audit_repeats
+            if not total or total>a.rounds:raise ValueError(f"Hard audit requires {total} rounds; configured {a.rounds}")
+            def audit_summary():
+                attempts=defaultdict(list)
+                for f in sorted(done_dir.glob("round_*.json")):
+                    for x in read(f)["hard_audit_attempts"]:attempts[x["parent_state_id"]].append(x)
+                results=[]
+                for oid,indices in slots.items():
+                    for b in pool.get(oid,[]):
+                        aa=attempts[b["state_id"]];c=Counter(x["label"] for x in aa)
+                        if c["POSITIVE"]:status="DIRECT_REGRASP_SUCCESS"
+                        elif len(aa)<a.hard_audit_repeats:status="PENDING"
+                        elif c["HARD_BOUNDED"]==a.hard_audit_repeats:status="REPEATED_PHYSICAL_HARD"
+                        elif c["NO_ELIGIBLE_CANDIDATE"]==a.hard_audit_repeats:status="REPEATED_NO_CANDIDATE"
+                        else:status="UNRESOLVED"
+                        results.append(dict(parent_state_id=b["state_id"],object_id=oid,status=status,attempt_counts=dict(c),attempts=aa))
+                counts=Counter(x["status"] for x in results)
+                by_object=defaultdict(Counter)
+                for x in results:by_object[x["object_id"]][x["status"]]+=1
+                report=dict(status="COMPLETE" if len(list(done_dir.glob("round_*.json")))>=total else "RUNNING",formal_ready=False,
+                    rounds_completed=len(list(done_dir.glob("round_*.json"))),planned_rounds=total,repeats=a.hard_audit_repeats,
+                    original_states=len(results),attempts_completed=sum(len(x["attempts"]) for x in results),
+                    counts=dict(counts),by_object=by_object,results=results,
+                    note="Repeated physical hard is bounded by the current candidate generator, controller, viewpoint and test budget; not proof of intrinsic ungraspability.")
+                write(a.out/"hard_audit_summary.json",report)
+                print("RAL_HARD_AUDIT",json.dumps({k:v for k,v in report.items() if k!="results"}),flush=True)
+            for r in range(total):
+                commit=done_dir/f"round_{r:07d}.json"
+                if commit.exists():continue
+                start=time.time();batch=r//a.hard_audit_repeats
+                repeat=r%a.hard_audit_repeats
+                selected=[None]*n
+                for oid,indices in slots.items():
+                    group=pool.get(oid,[])
+                    for j,i in enumerate(indices):
+                        k=batch*len(indices)+j
+                        if k<len(group):selected[i]=group[k]
+                parents=[b["state_id"] if b else None for b in selected]
+                requested=torch.tensor([b is not None for b in selected],device=device)
+                snap=snapshot()
+                for i,b in enumerate(selected):
+                    if b is None:continue
+                    p=t(b["pose_local"]);p[:3]+=o[i]
+                    snap["pose"][i]=p;snap["joints"][i]=t(b["joint_pos"])
+                folder=a.out/"batches"/f"hard_audit_{r:07d}";folder.mkdir(parents=True,exist_ok=True)
+                progress_context.update(round=r,batch=folder.name)
+                progress("hard_revalidation",requested=int(requested.sum()),repeat=repeat+1,repeats=a.hard_audit_repeats)
+                valid,dp,dr,settle=restore(snap,requested)
+                seed=a.seed+10007*r
+                states,_=evaluate(folder,valid,"hard_audit_direct",parents,seed,settle)
+                case.close(states)
+                by={b["env"]:b for b in states}
+                attempts=[]
+                for i,b in enumerate(selected):
+                    if b is None:continue
+                    child=by.get(envs[i])
+                    attempts.append(dict(parent_state_id=b["state_id"],object_id=b["object_id"],repeat=repeat,seed=seed,
+                        label=child["label"] if child else "RESET_MISMATCH",child_state_id=child["state_id"] if child else None,
+                        restore_position_error_m=float(dp[i]),restore_rotation_error_rad=float(dr[i]),eligible_count=child["eligible_count"] if child else 0))
+                write(commit,dict(round=r,states=states,transitions=[],hard_audit_attempts=attempts,random_requested=0,stable_random=0,wall_seconds=time.time()-start))
+                audit_summary()
+            aggregate();audit_summary();return 0
         for f in sorted(done_dir.glob("round_*.json")):
             for b in read(f)["states"]:add(b)
         if a.experience_audit is not None:
