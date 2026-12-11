@@ -9,7 +9,7 @@ from pathlib import Path
 import numpy as np
 import torch
 from isaaclab.utils.math import matrix_from_quat, quat_from_matrix
-from ral_isaac_manifest import write as atomic_write, read
+from ral_isaac_manifest import write as atomic_write, read, sha
 
 def write(path,data):
     # Preserve diagnostic failures explicitly as null, never fake finite data.
