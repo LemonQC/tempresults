@@ -46,6 +46,36 @@ class JointIK:
         jac=torch.cat((jv,w),-1).transpose(1,2)
         return p,quat_from_matrix(rot),jac
 
+    def solve_near(self,gp,gq,current,active):
+        """Warm-start local IK for small Cartesian waypoint steps.
+        Fall back to the original multistart solver only for unresolved worlds.
+        """
+        ids=torch.arange(len(current),device=current.device)
+        lo=self.limits[:,:,0];hi=self.limits[:,:,1]
+        q=current.clone();w=q.new_tensor([1.,1.,1.,.35,.35,.35])
+        best=q.clone();bc=torch.full((len(q),),float("inf"),device=q.device)
+        for k in range(48):
+            p,r,j=self.fk(q,ids)
+            ep=gp-p;er=orientation_error(gq,r);pe=ep.norm(dim=1);ae=er.norm(dim=1)
+            cost=pe+.15*ae
+            better=active&(cost<bc)
+            best=torch.where(better[:,None],q,best);bc=torch.where(better,cost,bc)
+            done=(pe<.001)&(ae<.010)
+            if bool((done|~active).all()):break
+            jw=j*w[None,:,None];jt=jw.transpose(1,2)
+            delta,info=torch.linalg.solve_ex(jw@jt+.015**2*self.eye6,(torch.cat((ep,er),1)*w).unsqueeze(-1))
+            dq=torch.nan_to_num((jt@delta).squeeze(-1),nan=0.,posinf=0.,neginf=0.).clamp(-.08,.08)
+            q=torch.where((active&~done&(info==0))[:,None],(q+dq).clamp(min=lo,max=hi),q)
+        p,r,_=self.fk(best,ids);pe=(p-gp).norm(dim=1);ae=orientation_error(gq,r).norm(dim=1)
+        ok=active&(pe<.002)&(ae<.020)
+        unresolved=active&~ok
+        if bool(unresolved.any()):
+            fallback,valid,fp,fa,it=self.solve(gp,gq,current,unresolved)
+            best=torch.where(unresolved[:,None],fallback,best)
+            pe=torch.where(unresolved,fp,pe);ae=torch.where(unresolved,fa,ae)
+            ok|=valid
+        return best,ok,pe,ae,k+1
+
     def solve(self, gp, gq, current, active):
         n=len(current);dev=current.device
         idx=torch.arange(n,device=dev)
