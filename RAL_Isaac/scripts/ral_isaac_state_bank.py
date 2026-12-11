@@ -356,7 +356,74 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
             target_local=cpu(gp-o),actual_local=cpu(pp-o),target_quaternion=cpu(gq),actual_quaternion=cpu(qq),
             joint_limit_margin_rad=cpu(torch.minimum(robot.data.joint_pos[:,ctl.arm_ids]-lim[...,0],lim[...,1]-robot.data.joint_pos[:,ctl.arm_ids]).amin(1)))
         return result,diag
+    def cartesian_joint_phase(name,gp,gq,active,trace=None):
+        """Preplan continuous Cartesian segments before moving. Finger clearance
+        is sampled; this is not a full-arm collision checker."""
+        nonlocal targets
+        case.mark(name+" | Cartesian planned")
+        start=time.monotonic()
+        p0,q0,_=ctl.tcp_pose();current=robot.data.joint_pos[:,ctl.arm_ids].clone()
+        qg=torch.where((q0*gq).sum(1,keepdim=True)<0,-gq,gq)
+        distance=(gp-p0).norm(dim=1);angle=orientation_error(qg,q0).norm(dim=1)
+        needed=torch.maximum((distance/.025).ceil(),(angle/.15).ceil())
+        segments=max(1,min(48,int(needed[active].max().item()))) if bool(active.any()) else 1
+        ids=torch.arange(n,device=device);planned=active.clone();prev=current.clone()
+        goals=[];plan_records=[];p_prev=p0.clone()
+        for j in range(1,segments+1):
+            f=j/segments
+            pp=p0+f*(gp-p0);qq=(1-f)*q0+f*qg;qq=qq/qq.norm(dim=1,keepdim=True).clamp_min(1e-9)
+            goal,ok,pe,ae,it=joint_ik.solve(pp-o,qq,prev,planned)
+            wrapped=goal+torch.round((prev-goal)/(2*math.pi))*(2*math.pi)
+            within=(wrapped>=lim[...,0])&(wrapped<=lim[...,1])
+            goal=torch.where(within,wrapped,goal)
+            branch=(goal-prev).abs().amax(1)
+            clear=torch.full((n,),float("inf"),device=device)
+            line_error=torch.zeros(n,device=device)
+            for u in (.2,.4,.6,.8,1.):
+                qp=prev+u*(goal-prev)
+                fp,fq,_=joint_ik.fk(qp,ids)
+                clear=torch.minimum(clear,clearance(fp+o,fq))
+                line_error=torch.maximum(line_error,((fp+o)-(p_prev+u*(pp-p_prev))).norm(dim=1))
+            good=planned&ok&(branch<.45)&(clear>=.002)&(line_error<.012)
+            plan_records.append(dict(segment=j,ik_solved=cpu(ok),joint_step_rad=cpu(branch),planned_min_finger_z_m=cpu(clear),planned_line_error_m=cpu(line_error),ik_position_error_m=cpu(pe),ik_rotation_error_rad=cpu(ae),accepted=cpu(good)))
+            planned=good
+            goals.append((goal.clone(),pp.clone(),qq.clone()))
+            prev=torch.where(planned[:,None],goal,prev);p_prev=pp
+            if not bool(planned.any()):break
+        progress(name,controller="cartesian_joint",active=int(active.sum()),planned=int(planned.sum()),segments=segments)
+        live=planned.clone();min_z=torch.full((n,),float("inf"),device=device)
+        peak_contact=torch.zeros(n,device=device);samples=[];steps=0
+        for j,(goal,pp,qq) in enumerate(goals):
+            if not bool(live.any()):break
+            cur=robot.data.joint_pos[:,ctl.arm_ids].clone();delta=goal-cur
+            dur=(delta.abs().amax(1)*1.5/(.7*dt)).ceil().long().clamp(8,180)
+            dur=torch.where(live,dur,torch.zeros_like(dur))
+            streak=torch.zeros(n,dtype=torch.long,device=device)
+            for k in range(int(dur.max())+80):
+                now,rot,_=ctl.tcp_pose();z=clearance(now,rot);min_z=torch.minimum(min_z,z)
+                live&=torch.isfinite(now).all(1)&torch.isfinite(rot).all(1)&(z>=-.001)
+                f=((k+1)/dur.clamp_min(1)).clamp(0.,1.)[:,None];f=f*f*(3-2*f)
+                ref=cur+f*delta
+                targets=torch.where(live[:,None],ref,robot.data.joint_pos[:,ctl.arm_ids])
+                robot.set_joint_position_target(targets,joint_ids=ctl.arm_ids);physics();steps+=1
+                now,rot,_=ctl.tcp_pose()
+                pe=(now-pp).norm(dim=1);ae=orientation_error(qq,rot).norm(dim=1)
+                hit=live&(k+1>=dur)&(pe<.004)&(ae<.04)
+                streak=torch.where(hit,streak+1,torch.zeros_like(streak))
+                if trace is not None and k%4==0:
+                    peak_contact=torch.maximum(peak_contact,forces(live).amax(1))
+                    trace.append(dict(phase=name,step=steps,tcp_local=cpu(now-o),tcp_quat=cpu(rot),object_pose_local=cpu(local_pose()),valid=cpu(live)))
+                if k%16==0:samples.append(dict(segment=j+1,step=steps,position_error_m=cpu(pe),rotation_error_rad=cpu(ae),reference=cpu(ref),actual=cpu(robot.data.joint_pos[:,ctl.arm_ids])))
+                if bool((~live|(streak>=3)).all()):break
+            live&=streak>=3
+        pp,qq,_=ctl.tcp_pose();pe=(pp-gp).norm(dim=1);ae=orientation_error(gq,qq).norm(dim=1)
+        result=live&(pe<.006)&(ae<.05)&(clearance(pp,qq)>=-.001)
+        return result,dict(phase=name,controller="cartesian_joint",steps=steps,success=cpu(result),plan_success=cpu(planned),
+            planned_segments=segments,plan_records=plan_records,tracking_samples=samples,min_finger_z_m=cpu(min_z),
+            final_position_error_m=cpu(pe),final_rotation_error_rad=cpu(ae),target_local=cpu(gp-o),actual_local=cpu(pp-o),
+            peak_sampled_target_contact_n=cpu(peak_contact),wall_seconds=time.monotonic()-start)
     def joint_grasp_phase(name,gp,gq,active,trace=None):
+        if a.cartesian_plan:return cartesian_joint_phase(name,gp,gq,active,trace)
         nonlocal targets
         case.mark(name+" | joint IK")
         start=time.monotonic()
@@ -460,6 +527,10 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
                 robot_dynamics=a.robot_dynamics,graspnet_collision_thresh=a.graspnet_collision_thresh,archive_mode=a.archive_mode,keep_rgbd=a.keep_rgbd,checkpoint=str(a.graspnet_checkpoint.resolve()),
                 label_definition="positive=physical lift+bilateral hold; hard=bounded eligible candidates tried with physical failure only; unknown separate",
                 coordinate="local environment XYZ, WXYZ quaternion",formal_ready=False)
+    if a.cartesian_plan:
+        config["grasp_controller_revision"]="joint_cartesian_path_v1"
+        config["cartesian_plan"]=True
+    if a.foundation_test:config["foundation_fixture"]="cuboid_45x40x60mm_density600"
     if a.experience_bank is not None:
         config["experience_source"]=str(a.experience_bank.resolve())
         config["experience_source_hashes"]={k:sha(a.experience_bank/k) for k in ("campaign_config.json","positive_bank.json","hard_state_bank.json")}
@@ -604,7 +675,7 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
         options.sort(key=lambda b:(-b["approach"][2] if a.candidate_policy=="vertical" else b["score"],b["score"]),reverse=True)
         if audit is not None:audit.update(input_count=len(entry.get("candidates",[])),rejected_first_reason=reject,eligible_before_top_k=len(options),returned_count=min(len(options),a.top_k))
         return options[:a.top_k]
-    def evaluate(folder,valid,kind,parent_ids,seed,settle_report,regression_candidate=None):
+    def evaluate(folder,valid,kind,parent_ids,seed,settle_report,regression_candidate=None,manual_candidates=None):
         folder.mkdir(parents=True,exist_ok=True)
         progress_context["batch"]=folder.name
         progress("observe",stable_worlds=int(valid.sum()))
@@ -615,7 +686,7 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
         case.mark("recorded candidate replay" if regression_candidate is not None else "GraspNet wrist-only inference")
         progress("recorded_candidate_replay" if regression_candidate is not None else "graspnet_inference",wrist_eligible=len(refs))
         infer_start=time.monotonic()
-        prediction=(dict(provider=dict(mode="recorded_candidate_replay_only"),results=[]) if regression_candidate is not None
+        prediction=(dict(provider=dict(mode="manual_fixture_geometry_only" if manual_candidates is not None else "recorded_candidate_replay_only"),results=[]) if regression_candidate is not None or manual_candidates is not None
                     else predict(folder,seed) if refs else dict(provider=None,results=[]))
         progress("graspnet_complete",inference_seconds=round(time.monotonic()-infer_start,2))
         # Only temporary inference inputs created by this call are removed.
@@ -627,6 +698,8 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
         for i,e in enumerate(envs):
             audit={};pose_filter_audit[str(e)]=audit
             options.append(options_for(i,pred.get(e,{}),refs[e],homeq[i],audit) if e in refs else [])
+        if manual_candidates is not None:
+            options=[manual_candidates[i] if bool(valid[i]) else [] for i in range(n)]
         if regression_candidate is not None:
             if n!=1:raise RuntimeError("Regression must use exactly one world")
             recorded=regression_candidate if isinstance(regression_candidate,list) else [regression_candidate]
@@ -1191,7 +1264,55 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
             online.screen=read(screen_path)["objects"]
         else:online.screen={}
         print("RAL_ONLINE_SHARED_LOAD",dict(local_last_round=last_round,visit_start=a.online_init_round,incoming=str(a.online_init) if a.online_init else None,updates=online.updates,ppo_samples=online.samples,visual_samples=online.visual.samples),flush=True)
+    def foundation_test():
+        from ral_isaac_sr5_control import quat_mul
+        report=dict(protocol="sr5_foundation_v1",status="RUNNING",formal_ready=False,fixture="45x40x60 mm cuboid",motion=[],manual=[],graspnet=[])
+        def save():
+            write(a.out/"foundation_summary.json",report)
+            print("RAL_FOUNDATION",json.dumps({k:v for k,v in report.items() if k not in ("motion","manual","graspnet")}),flush=True)
+        def placement(r):
+            q=torch.zeros((n,4),device=device);q[:,0]=1.
+            p=o+t([.56,0.,.034])
+            offsets=t([[0,0],[-.025,.025],[.025,-.025],[0,.035]])
+            p[:,:2]+=offsets[(torch.arange(n,device=device)+r)%len(offsets)]
+            reset(torch.cat((p,q),1),settle=0)
+            return wait_settled(allmask)
+        ready,settle=placement(0)
+        motion_targets=[(.48,-.10,.25,0.),(.62,.10,.25,.3),(.60,-.08,.18,-.4),(.50,.08,.20,.55),(.56,0.,.30,0.)]
+        live=ready.clone()
+        for j,(x,y,z,th) in enumerate(motion_targets):
+            goal=o+t([x,y,z]);yaw=t([math.cos(th/2),0.,0.,math.sin(th/2)]).expand(n,-1)
+            rot=quat_mul(yaw,down)
+            live,diag=joint_grasp_phase("foundation_motion_"+str(j),goal,rot,live)
+            report["motion"].append(dict(goal=[x,y,z,th],success=cpu(live),diagnostics=diag))
+            save()
+        report["motion_pass"]=bool(live.all())
+        if not report["motion_pass"]:
+            report["status"]="MOTION_GATE_FAILED";save();return 2
+        for mode in ("manual","graspnet"):
+            for r in range(a.rounds):
+                ready,settle=placement(r)
+                folder=a.out/"batches"/f"{mode}_{r:04d}";folder.mkdir(parents=True,exist_ok=True)
+                if case.enabled and r<a.case_rounds:case.start(f"{mode}_{r:04d}",envs)
+                manual=None
+                if mode=="manual":
+                    lo,hi=bounds(world_pose());p=(lo+hi)*.5
+                    p[:,2]+=.010
+                    R=matrix_from_quat(down)
+                    manual=[[dict(rank=1,score=1.,width_m=.04,tcp=cpu(p[i]),rotation=cpu(R[i]),approach=[0.,0.,-1.],finger_clearance_m=float(clearance(p,down)[i]))] for i in range(n)]
+                states,_=evaluate(folder,ready,"foundation_"+mode,[None]*n,a.seed+10007*r,settle,manual_candidates=manual)
+                case.close(states)
+                report[mode].append(dict(round=r,requested=n,stable=int(ready.sum()),success=sum(s["physical_success"] for s in states),states=states))
+                report[mode+"_requested"]=sum(b["requested"] for b in report[mode])
+                report[mode+"_success"]=sum(b["success"] for b in report[mode])
+                save()
+            if mode=="manual" and report["manual_success"]!=report["manual_requested"]:
+                report["status"]="MANUAL_GRASP_GATE_FAILED";save();return 2
+        report["status"]="FOUNDATION_TEST_COMPLETE"
+        report["graspnet_pass"]=report["graspnet_success"]>=math.ceil(.90*report["graspnet_requested"])
+        save();return 0 if report["graspnet_pass"] else 2
     try:
+        if a.foundation_test:return foundation_test()
         if a.experience_bank is not None:return experience_collect()
         if a.from_positive:return from_positive_collect()
         if a.seed_first:return seed_first_collect()
