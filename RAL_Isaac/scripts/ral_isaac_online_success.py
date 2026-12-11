@@ -147,6 +147,7 @@ class Online:
         interaction_count=torch.zeros(n,dtype=torch.long,device=dev);last_step=torch.full((n,),-1,dtype=torch.long,device=dev)
         buf=[]
         action_log=[]
+        transitions=[]
         control_failure=torch.zeros_like(active)
         random_steps=torch.randint(1,a.horizon+1,(n,),device=dev,generator=self.gen) if not learning else None
         for k in range(a.horizon):
@@ -171,6 +172,11 @@ class Online:
                 if bool(interact.any()):
                     ok,failed_out=self.interaction(act,interact,lo,hi,folder/f"interaction_{k:02d}.json")
                     lost|=failed_out;control_failure|=interact&~ok&~failed_out;active=ok
+                    if a.interaction_collect_only:
+                        # Keep every attempted transition, even if motion or sensing failed.
+                        after_cloud,after_prop,after_visible,_,_=self.observe(ok,k+1)
+                        ids=torch.where(interact)[0]
+                        transitions.append(dict(env_index=ids.cpu().numpy(),step=np.full(len(ids),k),cloud=cloud[ids].cpu().numpy().astype(np.float16),prop=prop[ids].cpu().numpy(),action=act[ids].cpu().numpy(),next_cloud=after_cloud[ids].cpu().numpy().astype(np.float16),next_prop=after_prop[ids].cpu().numpy(),next_visible=after_visible[ids].cpu().numpy(),motion_ready=ok[ids].cpu().numpy(),lost=failed_out[ids].cpu().numpy()))
                 else:active=torch.zeros_like(active)
                 action_log.append(dict(step=k,env_ids=self.ri,active=m.cpu().tolist(),grasp=grasp.cpu().tolist(),interaction=interact.cpu().tolist(),action=act.cpu().tolist()))
                 buf.append(dict(cloud=cloud,prop=prop,g=g,z=z,lp=lp,val=val,reward=reward,mask=m,cont=active.clone()))
@@ -229,6 +235,12 @@ class Online:
         api.write(folder/"ppo_update.json",rec)
         api.write(folder/"episode_outcomes.json",dict(policy_mode=policy_mode,object_ids=self.ids,env_ids=self.ri,initial_state_ids=[b["state_id"] if b else None for b in selected],requested=requested.cpu().tolist(),ready=ready.cpu().tolist(),direct_baseline_success=direct.cpu().tolist(),direct_baseline_known=direct_known.cpu().tolist(),ppo_success=success.cpu().tolist(),eligible=eligible.cpu().tolist(),terminal_known=known.cpu().tolist(),task_observed=task_observed.cpu().tolist(),control_failure=control_failure.cpu().tolist(),unknown=unknown.cpu().tolist(),interaction_count=interaction_count.cpu().tolist(),lost=lost.cpu().tolist()))
         api.write(folder/"decision_actions.json",dict(policy_mode=policy_mode,actions=action_log))
+        if a.interaction_collect_only and transitions:
+            archive={k:np.concatenate([x[k] for x in transitions],axis=0) for k in transitions[0]}
+            ids=archive["env_index"]
+            archive.update(object_id=np.asarray(self.ids)[ids],initial_state_id=np.asarray([b["state_id"] if b else "" for b in selected])[ids],terminal_success=success.cpu().numpy()[ids],terminal_known=known.cpu().numpy()[ids],terminal_task_observed=task_observed.cpu().numpy()[ids],direct_success=direct.cpu().numpy()[ids],direct_known=direct_known.cpu().numpy()[ids],episode_eligible=eligible.cpu().numpy()[ids])
+            np.savez_compressed(folder/"interaction_transitions.npz",**archive)
+            api.write(folder/"interaction_archive_summary.json",dict(transitions=len(ids),motion_ready=int(archive["motion_ready"].sum()),next_visible=int(archive["next_visible"].sum()),lost=int(archive["lost"].sum()),terminal_success_transitions=int(archive["terminal_success"].sum()),note="Terminal labels apply to entire episode, not individual causal action.",training=False))
         print("RAL_SUCCESS_PPO_UPDATE" if learning else "RAL_RANDOM_INTERACTION_CONTROL",rec,flush=True)
         self.gen=old_gen
         return children,rec
