@@ -346,6 +346,7 @@ def main():
         js=[dict(path=str(x.GetPath()),type=str(x.GetTypeName()),body0=[str(y) for y in UsdPhysics.Joint(x).GetBody0Rel().GetTargets()],body1=[str(y) for y in UsdPhysics.Joint(x).GetBody1Rel().GetTargets()]) for x in nodes if x.IsA(UsdPhysics.Joint)]
         diagnostics.append(dict(path=path,valid=prim.IsValid(),roots=roots,bodies=bodies,joints=js,children=[str(x.GetPath()) for x in prim.GetChildren()] if prim.IsValid() else []))
         if not a.batch_foundation or i==n-1:write(a.out/"robot_usd_diagnostics.json",dict(source=str(source),worlds=diagnostics if not a.batch_foundation else diagnostics[:1],worlds_checked=len(diagnostics)))
+        if a.batch_foundation and ((i+1)%32==0 or i+1==n):emit("RAL_BATCH_SPAWN",kind="robot",completed=i+1,total=n)
         if len(roots)!=1 or len(bodies)<8 or len(js)<8:
             raise RuntimeError("Invalid composed robot USD; inspect robot_usd_diagnostics.json. No artificial articulation root added.")
     suffixes={d["roots"][0].split("/Robot",1)[1] for d in diagnostics}
@@ -378,6 +379,7 @@ def main():
         lo=np.asarray(bb.GetMin(),float);hi=np.asarray(bb.GetMax(),float)
         if not np.isfinite([lo,hi]).all() or np.min(hi-lo)<=0:raise RuntimeError("Bad bounds "+row["object_id"])
         bounds.append([lo.tolist(),hi.tolist()]);assigned.append(row)
+        if a.batch_foundation and ((i+1)%32==0 or i+1==n):emit("RAL_BATCH_SPAWN",kind="fixture",completed=i+1,total=n)
     if len({x.split("/Object",1)[1] for x in expected_paths})!=1:raise RuntimeError("Mixed rigid-root suffixes not supported")
     obj=RigidObject(RigidObjectCfg(prim_path="/World/envs/env_.*/Object",spawn=None,
         init_state=RigidObjectCfg.InitialStateCfg(pos=(.56,0.,.35))))
