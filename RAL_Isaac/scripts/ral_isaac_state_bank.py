@@ -372,7 +372,7 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
         for j in range(1,segments+1):
             f=j/segments
             pp=p0+f*(gp-p0);qq=(1-f)*q0+f*qg;qq=qq/qq.norm(dim=1,keepdim=True).clamp_min(1e-9)
-            goal,ok,pe,ae,it=joint_ik.solve(pp-o,qq,prev,planned)
+            goal,ok,pe,ae,it=joint_ik.solve_near(pp-o,qq,prev,planned)
             wrapped=goal+torch.round((prev-goal)/(2*math.pi))*(2*math.pi)
             within=(wrapped>=lim[...,0])&(wrapped<=lim[...,1])
             goal=torch.where(within,wrapped,goal)
