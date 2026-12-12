@@ -61,7 +61,10 @@ def run(a,sim,robot,obj,ctl,joint_ik,o,order,envs,rows,dt,physics,drop,snapshot,
         context.update(round=r,batch=f"r{r:07d}_spatial")
         rng=np.random.default_rng(a.seed+10007*r)
         wall=time.monotonic();progress("random_stable_pose")
-        valid,settle=drop(rng,r);snap=snapshot()
+        refs=[anchors.get(x["object_id"]) for x in rows]
+        refs=[x if isinstance(x,dict) and "pose_local" in x else None for x in refs]
+        parent=[x["state_id"] if x else None for x in refs]
+        valid,settle=drop(rng,r,reference_poses=[x["pose_local"] if x else None for x in refs]);snap=snapshot()
         folder=a.out/"batches"/context["batch"];folder.mkdir(parents=True,exist_ok=True)
         if case.enabled and r<a.case_rounds:case.start(folder.name,torch.where(valid)[0].cpu().tolist())
         pose=snap["pose"];rot=matrix_from_quat(pose[:,3:7]);pools=[];audits=[]
@@ -98,7 +101,6 @@ def run(a,sim,robot,obj,ctl,joint_ik,o,order,envs,rows,dt,physics,drop,snapshot,
                     selected[i].append(dict(pools[i][k],rotation=cpu(matrix_from_quat(q[i])),preflight_symmetry_flipped=bool(flip[i])))
         write(folder/"geometry_audit.json",dict(records=audits,preflight_budget=a.spatial_preflight,physical_budget=a.top_k))
         progress("physical_grasp_validation",stable=int(valid.sum()),geometry_worlds=sum(b["geometry_count"]>0 for b in audits),endpoint_worlds=sum(bool(x) for x in selected))
-        parent=[anchors.get(x["object_id"]) for x in rows]
         states,_=evaluate(folder,valid,"spatial_random_stable",parent,a.seed+10007*r,settle,manual_candidates=selected)
         by={b["env"]:b for b in states}
         for i,e in enumerate(envs):
@@ -112,9 +114,10 @@ def run(a,sim,robot,obj,ctl,joint_ik,o,order,envs,rows,dt,physics,drop,snapshot,
             else:label="PHYSICAL_FAILURE_UNRESOLVED"
             views={name:str((folder/"rgbd"/f"env_{e:06d}_{name}.npz").relative_to(a.out)) for name in ("wrist","external")}
             visibility={v["camera"]:bool(v["points"]>=128 and v["alignment"] is not None and v["alignment"]>=.95) for v in b["observation"]}
-            b.update(label=label,geometry=audit,geometry_file=str((folder/f"env_{e:06d}_geometry.npz").relative_to(a.out)) if (folder/f"env_{e:06d}_geometry.npz").is_file() else None,views=views,visual_valid=visibility,reference_positive_state_id=parent[i],physical_transition=False,graspnet_calls=0)
-            if label=="GRASPABLE" and oid not in anchors:anchors[oid]=b["state_id"]
+            b.update(label=label,source="spatial_anchor_reset" if parent[i] else "spatial_seed_search",release_pose_local=settle["release_pose_local"][i],geometry=audit,geometry_file=str((folder/f"env_{e:06d}_geometry.npz").relative_to(a.out)) if (folder/f"env_{e:06d}_geometry.npz").is_file() else None,views=views,visual_valid=visibility,reference_positive_state_id=parent[i],physical_transition=False,graspnet_calls=0)
+            if label=="GRASPABLE" and not refs[i]:anchors[oid]=dict(state_id=b["state_id"],pose_local=b["pose_local"],asset_sha256=b["asset_sha256"])
             b["object_has_verified_positive"]=oid in anchors
+            c["anchor_resets"]+=int(parent[i] is not None)
             c[label]+=1;c["visual_valid"]+=int(all(visibility.get(name,False) for name in ("wrist","external")))
             c["geometry_count"]+=audit["geometry_count"];c["top"]+=audit["top"];c["side"]+=audit["side"];c["oblique"]+=audit["oblique"];c["upward"]+=audit["upward"];c["endpoint_checked"]+=audit["endpoint_checked"];c["endpoint_passed"]+=audit["endpoint_passed"]
             c["physical_attempts"]+=len(statuses)
