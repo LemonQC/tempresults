@@ -45,7 +45,7 @@ def runs(root):
         if not p.is_dir() or p.is_symlink():continue
         files=[p/"campaign_summary.json",p/"campaign_config.json",p/"campaign_plan.json",p/"online_progress.json"]
         if not any(x.is_file() for x in files):continue
-        if not ((p/"batches").is_dir() or any(p.glob("visit_*")) or any(p.glob("group_*")) or "ppo" in p.name or "interaction" in p.name):continue
+        if not ((p/"batches").is_dir() or any(p.glob("visit_*")) or any(p.glob("group_*")) or "ppo" in p.name or "interaction" in p.name or "spatial" in p.name):continue
         m=max((x.stat().st_mtime for x in files if x.is_file()),default=0)
         summary=read(files[0]) or {};config=read(files[1]) or read(files[2]) or {}
         protocol=summary.get("protocol",config.get("protocol",""))
@@ -75,6 +75,11 @@ def build(root):
     summary=read(root/"campaign_summary.json") or {}
     config=read(root/"campaign_config.json") or read(root/"campaign_plan.json") or read(root/"collection_config.json") or {}
     visits=sorted(p for p in root.glob("visit_*") if p.is_dir() and re.fullmatch(r"visit_\d+",p.name))
+    if summary.get("protocol")=="ral_spatial_state_campaign_v1":
+        current=None
+        if visits:
+            v=visits[-1];current=dict(visit=v.name,committed=len(list((v/"rounds").glob("round_*.json"))),planned=(read(v/"visit_meta.json") or {}).get("rounds"),live=read(v/"live_progress.json") or {})
+        return dict(name=root.name,spatial=True,status=summary.get("status"),protocol=summary.get("protocol"),spatial_summary=summary,current=current,last_committed=(root/"campaign_summary.json").stat().st_mtime,totals={},history=[],config=config)
     if (root/"batches").is_dir():visits=[root]+visits
     history=[];global_objects={};totals={};triple=collections.Counter();archive_objects={}
     last=0;commits=0;pending=0;current=None
