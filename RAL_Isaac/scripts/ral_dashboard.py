@@ -6,6 +6,15 @@ from pathlib import Path
 from urllib.parse import urlsplit, parse_qs
 
 CACHE={}
+COMMIT_CACHE={}
+def commit_metrics(p):
+    # Read each completed round once, cache only small scalar fields.
+    key=str(p);st=p.stat();stamp=(st.st_mtime_ns,st.st_size)
+    old=COMMIT_CACHE.get(key)
+    if old and old[0]==stamp:return old[1]
+    d=read(p) or {};small={k:d.get(k) for k in ('random_requested','stable_random','wall_seconds')}
+    COMMIT_CACHE[key]=(stamp,small);return small
+
 def read(p):
     try:
         st=p.stat();key=str(p)
@@ -94,7 +103,7 @@ def build(root):
                 # Old pre-V6 runs have no object identifiers; retain logged totals.
                 m.update(matched=n(d,"valid_rollouts"),direct_success=n(d,"direct_baseline_success"),policy_success=n(d,"physical_success"),interaction_success=n(d,"interaction_success"),interaction_episodes=n(d,"interaction_trials"),actions=n(d,"interaction_attempts"),strict_pair=n(d,"paired_known"),strict_direct=n(d,"paired_direct_success"),strict_policy=n(d,"paired_ppo_success"),strict_rescue=n(d,"rescued"),strict_regression=n(d,"regressed"),control_failure=n(d,"control_failures"),lost=n(d,"object_lost"))
             a=read(batch/"interaction_archive_summary.json") or {}
-            commit=read(done[r]) or {}
+            commit=commit_metrics(done[r])
             st=pp.stat().st_mtime;last=max(last,st)
             row=dict(visit=visit.name,round=r+1,method=kind,time=st,initial_requested=n(commit,"random_requested"),stable_initial=n(commit,"stable_random"),wall_seconds=finite(commit.get("wall_seconds")),updates=n(d,"updates") if kind=="PPO" else 0,ppo_samples=n(d,"ppo_samples") if kind=="PPO" else 0,cumulative_ppo_samples=n(d,"cumulative_ppo_samples") if kind=="PPO" else 0,loss=finite(d.get("loss")) if kind=="PPO" else None,**dict(m))
             for k in ("transitions","valid_transitions","meaningful_motion","valid_terminal_labeled","valid_strict_paired","bytes"):row[k]=n(a,k)
@@ -115,8 +124,9 @@ def build(root):
                 triple["matched"]+=1
                 triple["direct_success"]+=int(e["direct_baseline_success"][i]);triple["random_success"]+=int(f["ppo_success"][i]);triple["ppo_success"]+=int(e["ppo_success"][i])
         progress=read(visit/"online_progress.json") or {}
-        if progress or done:
-            current=dict(visit=visit.name,committed=len(done),planned=meta.get("rounds"),latest=progress.get("latest"))
+        live=read(visit/"live_progress.json") or {}
+        if progress or done or live or meta:
+            current=dict(visit=visit.name,committed=len(done),planned=meta.get("rounds"),latest=progress.get("latest"),live=live)
     history.sort(key=lambda x:(x["visit"],x["round"],x["method"]))
     for i,h in enumerate(history):h["sequence"]=i+1
     # Prefer supervisor's actual per-object archive counts; episode logs do not
