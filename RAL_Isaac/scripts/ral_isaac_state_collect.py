@@ -59,6 +59,10 @@ p.add_argument("--live-grasp-attempts",type=int,default=1,help="Fresh visual gra
 p.add_argument("--grasp-preflight",type=int,default=6,help="Maximum scored candidates checked for endpoint IK before one live grasp")
 p.add_argument("--grasp-local-v5",action="store_true",help="Use V5 wrist geometry in the matched audit or success PPO")
 p.add_argument("--interaction-collect-only",action="store_true",help="Random physical interaction data only; no PPO optimization")
+p.add_argument("--spatial-state-collect",action="store_true",help="Mesh antipodal multi-direction stable-state collection, no GraspNet or PPO")
+p.add_argument("--spatial-candidates",type=int,default=3000)
+p.add_argument("--spatial-points",type=int,default=12000)
+p.add_argument("--spatial-preflight",type=int,default=12)
 p.add_argument("--random-baseline-every",type=int,default=0,help="Independent random-interaction control on matched starts; no policy update")
 p.add_argument("--grasp-reliability",action="store_true",help="Paired V3 versus upgraded wrist geometry grasp audit, no PPO")
 p.add_argument("--success-ppo",action="store_true",help="External RGB-D PPO with optional grasp and terminal physical success; fresh development protocol")
@@ -141,8 +145,10 @@ try:
     success_pilot=(a.success_ppo and (a.online or a.grasp_reliability) and a.tensor_executor and a.cartesian_plan and a.grasp_controller=="joint" and a.robot_dynamics=="gomp" and a.num_envs<=32 and 1<=a.horizon<=4 and a.reverse_per_positive==0 and a.top_k==1 and a.min_hard_attempts==1 and a.drop_mode in ("so3","support") and not any((a.experience_bank,a.foundation_test,a.tensor_ycb_test,a.batch_foundation,a.replay_spec,a.candidate_replay,a.regression_file,a.positive_replay,a.from_positive,a.first_positive,a.seed_first,a.collection_reset,a.observe_only)))
     if not 1<=a.live_grasp_attempts<=3 or not 1<=a.grasp_preflight<=10 or (a.live_grasp_attempts>1 and not a.success_ppo):raise ValueError("Invalid live grasp retry/preflight budget")
     if a.success_ppo and not success_pilot:raise ValueError("Success PPO requires online tensor joint GOMP pilot, 1..32 worlds, 1..4 decisions, one candidate per live attempt, no reverse pairs, support/SO3 drops")
+    spatial_pilot=(a.spatial_state_collect and a.tensor_executor and a.cartesian_plan and a.grasp_controller=="joint" and a.robot_dynamics=="gomp" and a.num_envs<=32 and a.reverse_per_positive==0 and a.drop_mode in ("so3","support") and a.archive_mode=="key" and not any((a.online,a.success_ppo,a.grasp_reliability,a.foundation_test,a.tensor_ycb_test,a.experience_bank,a.replay_spec,a.candidate_replay,a.regression_file,a.positive_replay,a.from_positive,a.first_positive,a.seed_first,a.collection_reset,a.observe_only,a.resume)))
+    if a.spatial_state_collect and (not spatial_pilot or not 64<=a.spatial_candidates<=10000 or not 1000<=a.spatial_points<=30000 or not a.top_k<=a.spatial_preflight<=32):raise ValueError("Spatial collection requires independent tensor joint GOMP mode, key archive, and bounded candidate budget")
     joint_collection_pilot=(a.grasp_controller=="joint" and a.robot_dynamics=="gomp" and not any((a.replay_spec,a.candidate_replay,a.regression_file,a.positive_replay,a.from_positive,a.first_positive,a.seed_first,a.online,a.collection_reset)) and a.num_envs<=(512 if a.batch_foundation else 8) and a.rounds<=240 and a.reverse_per_positive==0 and a.drop_mode in ("so3","support") and a.archive_mode=="labeled")
-    if a.robot_dynamics=="gomp" and (a.grasp_controller!="joint" or not (a.replay_spec or a.candidate_replay or joint_collection_pilot or success_pilot) or a.joint_gravity_comp or source.suffix.lower()!=".urdf"):
+    if a.robot_dynamics=="gomp" and (a.grasp_controller!="joint" or not (a.replay_spec or a.candidate_replay or joint_collection_pilot or success_pilot or spatial_pilot) or a.joint_gravity_comp or source.suffix.lower()!=".urdf"):
         raise ValueError("GOMP dynamics requires URDF and joint replay or bounded offline labeled support/SO3 campaign (<=8 worlds, <=240 rounds, no reverse), without gravity feedforward")
     if a.joint_gravity_comp and a.grasp_controller!="joint":raise ValueError("Gravity compensation pilot requires joint controller")
     if a.hard_audit_repeats and (a.experience_bank is None or a.experience_audit is not None or not 2<=a.hard_audit_repeats<=8):
@@ -155,11 +161,11 @@ try:
     if a.tensor_executor and not a.cartesian_plan:raise ValueError("Tensor executor requires --cartesian-plan")
     if a.tensor_ycb_test and (not a.tensor_executor or not a.experience_bank or a.foundation_test or a.batch_foundation or a.resume or a.experience_audit or a.hard_audit_repeats):
         raise ValueError("YCB tensor test requires a fresh vision run, tensor executor and the original positive bank")
-    if a.tensor_executor and not (a.foundation_test or a.tensor_ycb_test or success_pilot):raise ValueError("Tensor executor enabled for fixture and YCB validation only")
+    if a.tensor_executor and not (a.foundation_test or a.tensor_ycb_test or success_pilot or spatial_pilot):raise ValueError("Tensor executor enabled for fixture and YCB validation only")
     if not 1<=a.proposal_repeats<=4 or (a.proposal_repeats>1 and (not a.tensor_executor or a.batch_foundation)):raise ValueError("Proposal ensemble only for camera-based tensor fixture tests; 1..4 passes")
     if a.experience_bank is not None and (not joint_collection_pilot or not (a.experience_bank/"campaign_config.json").is_file() or a.observe_only):
         raise ValueError("Experience collection requires the GOMP joint labeled offline profile and an existing campaign")
-    if a.grasp_controller=="joint" and not (a.replay_spec or a.candidate_replay or joint_collection_pilot or success_pilot):
+    if a.grasp_controller=="joint" and not (a.replay_spec or a.candidate_replay or joint_collection_pilot or success_pilot or spatial_pilot):
         raise ValueError("Joint IK requires recorded replay or bounded GOMP dynamics collection pilot")
     if a.grasp_controller=="direct" and not a.replay_spec:
         raise ValueError("Experimental direct controller is currently limited to recorded pair replay validation")
