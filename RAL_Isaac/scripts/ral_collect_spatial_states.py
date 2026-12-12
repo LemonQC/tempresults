@@ -22,7 +22,7 @@ def main():
     p.add_argument("--device",default="cuda:0")
     p.add_argument("--resume",action="store_true")
     a=p.parse_args()
-    if not 1<=a.envs<=32 or min(a.states_per_object,a.rounds_per_visit)<1 or not 1<=a.attempts<=min(a.preflight,10) or not a.preflight<=32 or a.hours<=0:raise ValueError("Invalid collection budget")
+    if not 1<=a.envs<=32 or min(a.states_per_object,a.rounds_per_visit)<1 or not 1<=a.attempts<=min(a.preflight,10) or not a.preflight<=32 or not 64<=a.candidates<=10000 or not 1000<=a.surface_points<=30000 or a.hours<=0:raise ValueError("Invalid collection budget")
     a.out=a.out.resolve();a.manifest=a.manifest.resolve()
     m=read(a.manifest);rows=m["objects"]
     if m.get("localization_split")!="train" or len(rows)!=66 or any(x["split"]!="train" for x in rows):raise ValueError("Require 66 seen assets")
@@ -52,13 +52,14 @@ def main():
                 for b in d["states"]:
                     oid=b["object_id"];c=counts[oid];g=b["geometry"];label=b["label"]
                     c["stable"]+=1;c[label]+=1;cround[label]+=1
+                    anchored=int(b.get("reference_positive_state_id") is not None);c["anchor_resets"]+=anchored;cround["anchor_resets"]+=anchored
                     vv=all(b["visual_valid"].get(name,False) for name in ("external","wrist"))
                     c["visual_valid"]+=int(vv);cround["visual_valid"]+=int(vv)
                     for k in ("geometry_count","top","side","oblique","upward","endpoint_checked","endpoint_passed"):
                         c[k]+=g[k];cround[k]+=g[k]
                     c["physical_attempts"]+=len(b["trials"]);cround["physical_attempts"]+=len(b["trials"])
                     for trial in b["trials"]:c["trial_"+trial["status"]]+=1
-                    stream.write(json.dumps(dict(visit=visit.name,round=d["round"],state_id=b["state_id"],object_id=oid,label=label,pose_local=b["pose_local"],geometry=g,views=b["views"],visual_valid=b["visual_valid"],geometry_file=b["geometry_file"],successful_grasp=b["successful_grasp"],reference_positive_state_id=b["reference_positive_state_id"],record=key))+"\n")
+                    stream.write(json.dumps(dict(visit=visit.name,round=d["round"],state_id=b["state_id"],object_id=oid,label=label,source=b["source"],pose_local=b["pose_local"],release_pose_local=b.get("release_pose_local"),geometry=g,views=b["views"],visual_valid=b["visual_valid"],geometry_file=b["geometry_file"],successful_grasp=b["successful_grasp"],reference_positive_state_id=b["reference_positive_state_id"],record=key))+"\n")
             history.append(dict(visit=visit.name,round=d["round"]+1,wall_seconds=d["wall_seconds"],**dict(cround)));seen.add(key)
     def publish():
         shutil.copyfile(tmp,index.with_suffix(".new"));index.with_suffix(".new").replace(index)
