@@ -148,7 +148,7 @@ def self_test():
         assert t["policy_success"]==1 and t["valid_transitions"]==3 and abs(t["reward_sum"]-9.97)<1e-8
         print("RAL_DASHBOARD_SELF_TEST_PASS")
 def main():
-    p=argparse.ArgumentParser(description=__doc__);p.add_argument("--root",type=Path,default=Path("datasets"));p.add_argument("--port",type=int,default=8765);p.add_argument("--self-test",action="store_true");a=p.parse_args()
+    p=argparse.ArgumentParser(description=__doc__);p.add_argument("--root",type=Path,default=Path("datasets"));p.add_argument("--host",default="127.0.0.1",help="Bind address; use 0.0.0.0 only on trusted networks");p.add_argument("--port",type=int,default=8765);p.add_argument("--self-test",action="store_true");a=p.parse_args()
     if a.self_test:self_test();return
     root=a.root.resolve();html=Path(__file__).with_name("ral_dashboard.html")
     if not html.is_file():raise FileNotFoundError(html)
@@ -171,6 +171,7 @@ def main():
             except (BrokenPipeError,ConnectionResetError):pass
             except Exception as exc:self.send({"error":str(exc)},status=500)
         def log_message(self,*args):pass
-    print("RAL dashboard: http://127.0.0.1:"+str(a.port),flush=True)
-    ThreadingHTTPServer(("127.0.0.1",a.port),Handler).serve_forever()
+    print("RAL dashboard listening: http://"+a.host+":"+str(a.port),flush=True)
+    if a.host!="127.0.0.1":print("Warning: dashboard has no authentication; restrict access to trusted networks.",flush=True)
+    ThreadingHTTPServer((a.host,a.port),Handler).serve_forever()
 if __name__=="__main__":main()
