@@ -1218,13 +1218,7 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
             write(a.out/"experience_summary.json",out)
             print("RAL_EXPERIENCE_PROGRESS",json.dumps({k:v for k,v in out.items() if k not in ("object_counts","experience_counts")}),flush=True)
         # Alternating rounds: A -> reset -> relabel; D -> physical sweep -> relabel.
-        collection_stop=None
         for r in range(a.rounds):
-            if a.interaction_collect_only:
-                deadline=float(os.environ.get("RAL_COLLECT_DEADLINE","0"))
-                stop_path=os.environ.get("RAL_COLLECT_STOP_FILE","")
-                if (deadline and time.time()>=deadline) or (stop_path and Path(stop_path).exists()):
-                    collection_stop="TIME_OR_USER_STOP";break
             commit=done_dir/f"round_{r:07d}.json"
             if commit.exists():continue
             start=time.time();rng=np.random.default_rng(a.seed+10007*r)
@@ -1715,7 +1709,13 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
                 child_pose_source="recorded_stable_pose" if exact_child else "random_release",graspnet_rerun_for_child=not exact_child))
             print("RAL_PAIR_REPLAY",json.dumps(dict(status=status,reproduced=ok and not direct,label_match=ok,labels=[b["replayed_label"] for b in replayed])),flush=True)
             return 0 if ok else 2
+        collection_stop=None
         for r in range(a.rounds):
+            if a.interaction_collect_only:
+                deadline=float(os.environ.get("RAL_COLLECT_DEADLINE","0"))
+                stop_path=os.environ.get("RAL_COLLECT_STOP_FILE","")
+                if (deadline and time.time()>=deadline) or (stop_path and Path(stop_path).exists()):
+                    collection_stop="TIME_OR_USER_STOP";break
             commit=done_dir/f"round_{r:07d}.json"
             if commit.exists():continue
             import shutil
