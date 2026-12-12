@@ -554,6 +554,7 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
     if a.success_ppo:config.update(online_objective="external_rgbd_terminal_grasp_success_v6" if a.online else None,live_grasp_attempts=a.live_grasp_attempts,grasp_preflight=a.grasp_preflight)
     if a.grasp_reliability:config.update(grasp_reliability_protocol=audit_protocol,training=False)
     if a.online and a.success_ppo:config.update(grasp_local_v5=a.grasp_local_v5,random_baseline_every=a.random_baseline_every,interaction_collect_only=a.interaction_collect_only,visual_archive=a.visual_archive,task_failure_policy="executed_control_failure_is_zero_reward; observation/inference failures excluded")
+    if a.spatial_state_collect:config.update(protocol="ral_spatial_state_v1",grasp_input="mesh_labels_only",checkpoint=None,training=False,spatial_candidates=a.spatial_candidates,spatial_points=a.spatial_points,spatial_preflight=a.spatial_preflight,label_definition="positive physical lift; sampled_geometry_blocked is bounded approximate evidence; execution and unknown separate")
     if a.foundation_test:config["foundation_fixture"]="cuboid_45x40x60mm_density600"
     if a.experience_bank is not None:
         config["experience_source"]=str(a.experience_bank.resolve())
@@ -614,8 +615,10 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
     worker=Path(__file__).with_name("ral_isaac_graspnet_daemon.py").resolve()
     cmd=[str(a.graspnet_python.absolute()),str(worker),"--graspnet-root",str(a.graspnet_root.resolve()),
          "--graspnet-checkpoint",str(a.graspnet_checkpoint.resolve()),"--graspnet-device",a.device,"--graspnet-collision-thresh",str(a.graspnet_collision_thresh),"--grasp-budget",str(a.grasp_budget),"--infer-batch-size",str(a.infer_batch_size)]
-    log=(a.out/"graspnet_daemon.log").open("a")
-    proc=subprocess.Popen(cmd,env=env,stdin=subprocess.PIPE,stdout=log,stderr=subprocess.STDOUT,text=True)
+    log=None;proc=None
+    if not a.spatial_state_collect:
+        log=(a.out/"graspnet_daemon.log").open("a")
+        proc=subprocess.Popen(cmd,env=env,stdin=subprocess.PIPE,stdout=log,stderr=subprocess.STDOUT,text=True)
     def predict(folder,seed):
         output=(folder/"graspnet_candidates.json").resolve()
         if output.exists():output.unlink()
@@ -655,7 +658,7 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
     def observe(folder,valid,snap):
         clouds=folder/"clouds";clouds.mkdir(parents=True,exist_ok=True)
         rgbfolder=folder/"rgbd"
-        if a.archive_mode in ("full","labeled"):rgbfolder.mkdir(exist_ok=True)
+        if a.archive_mode in ("full","labeled") or a.spatial_state_collect:rgbfolder.mkdir(exist_ok=True)
         # No stale input files from incomplete previous attempts.
         for f in clouds.glob("env_*.npz"):f.unlink()
         for _ in range(4):sim.render()
@@ -693,12 +696,18 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
                 if name=="wrist":scene.append(world[crop][::2])
                 meta=dict(points=len(pc),alignment=alignment,intrinsics=K.tolist(),position_local=(pos-o[i].cpu().numpy()).tolist(),rotation_ros=R.tolist())
                 obs.append(dict(env=e,camera=name,**meta));viewdata[name]=meta
+                if a.spatial_state_collect:
+                    # Compact observation, before any candidate execution; no truth pose in model input.
+                    rng=np.random.default_rng(a.seed+e*1009+(progress_context.get("round") or 0)*10007+(1 if name=="external" else 0))
+                    ix=rng.choice(len(pc),a.visual_points,replace=len(pc)<a.visual_points) if len(pc) else np.empty(0,dtype=int)
+                    context=lw[crop];cc=rgb[crop];ci=rng.choice(len(context),min(2048,len(context)),replace=False) if len(context) else np.empty(0,dtype=int)
+                    np.savez_compressed(rgbfolder/f"env_{e:06d}_{name}.npz",target_points_local=(pc[ix]-o[i].cpu().numpy()).astype(np.float16),target_rgb=rgbpc[ix],scene_points_local=context[ci].astype(np.float16),scene_rgb=cc[ci],intrinsics=K,camera_position_local=pos-o[i].cpu().numpy(),camera_to_world_R=R,target_count=len(pc),target_alignment=alignment if alignment is not None else np.nan)
                 if a.archive_mode in ("full","labeled"):
                     payload=dict(target_points_local=(pc-o[i].cpu().numpy()).astype(np.float32),target_rgb=rgbpc,
                                  intrinsics=K,camera_position_world=pos,camera_to_world_R=R)
                     if a.keep_rgbd:payload.update(rgb=rgb,depth_m=depth,segmentation=seg,target_mask=mask)
                     np.savez_compressed(rgbfolder/f"env_{e:06d}_{name}.npz",**payload)
-            if ref is not None and sum(map(len,pts))>=128 and sum(map(len,scene))>=128:
+            if ref is not None and sum(map(len,pts))>=128 and sum(map(len,scene))>=128 and not a.spatial_state_collect:
                 pos,R=ref;refs[e]=ref
                 saver=np.savez_compressed if a.archive_mode in ("full","labeled") else np.savez
                 saver(clouds/f"env_{e:06d}.npz",target_camera=((np.concatenate(pts)-pos)@R).astype(np.float32),
@@ -745,12 +754,12 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
         if not bool((~valid|torch.tensor(settle_report["accepted"],device=device,dtype=torch.bool)).all()):raise RuntimeError("Unsettled state reached grasp evaluator")
         case.mark("stable: capture wrist RGB-D" if a.success_ppo and a.archive_mode=="key" else "stable: capture wrist and external RGB-D")
         snap=snapshot();refs,obs=observe(folder,valid,snap)
-        case.mark("recorded candidate replay" if regression_candidate is not None else "GraspNet wrist-only inference")
-        progress("recorded_candidate_replay" if regression_candidate is not None else "graspnet_inference",wrist_eligible=len(refs))
+        case.mark("mesh candidates" if a.spatial_state_collect else "recorded candidate replay" if regression_candidate is not None else "GraspNet wrist-only inference")
+        progress("mesh_candidates" if a.spatial_state_collect else "recorded_candidate_replay" if regression_candidate is not None else "graspnet_inference",wrist_eligible=len(refs))
         infer_start=time.monotonic()
         prediction=(dict(provider=dict(mode="manual_fixture_geometry_only" if manual_candidates is not None else "recorded_candidate_replay_only"),results=[]) if regression_candidate is not None or manual_candidates is not None
                     else predict_ensemble(folder,seed) if refs else dict(provider=None,results=[]))
-        progress("graspnet_complete",inference_seconds=round(time.monotonic()-infer_start,2))
+        progress("mesh_candidates_ready" if a.spatial_state_collect else "graspnet_complete",inference_seconds=round(time.monotonic()-infer_start,2))
         geometry={};local_geometry={}
         if upgrade:
             from ral_grasp_geometry import topdown_candidates
@@ -1564,6 +1573,9 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
         report["graspnet_pass"]=report["graspnet_success"]>=math.ceil(.90*report["graspnet_requested"])
         save();return 0 if report["graspnet_pass"] else 2
     try:
+        if a.spatial_state_collect:
+            from ral_isaac_spatial_collect import run
+            return run(a,sim,robot,obj,ctl,joint_ik,o,order,envs,rows,dt,physics,drop,snapshot,wait_settled,restore,evaluate_once,progress,progress_context,case,done_dir,write,t,cpu)
         if a.tensor_ycb_test:return tensor_ycb_test()
         if a.foundation_test:return foundation_test()
         if a.experience_bank is not None:return experience_collect()
@@ -1861,7 +1873,7 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
     finally:
         try:case.close(reason="interrupted_or_finished")
         finally:
-            if proc.poll() is None:
+            if proc is not None and proc.poll() is None:
                 try:proc.stdin.write('{"stop":true}\n');proc.stdin.flush();proc.wait(timeout=10)
                 except Exception:proc.kill();proc.wait()
-            log.close()
+            if log is not None:log.close()
