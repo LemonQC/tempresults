@@ -12,18 +12,29 @@ def run(a,sim,robot,obj,ctl,joint_ik,o,order,envs,rows,dt,physics,drop,snapshot,
     from ral_isaac_tensor_executor import TensorExecutor
     stage=omni.usd.get_context().get_stage()
     dev=robot.device;n=len(envs);banks=[];counts={x["object_id"]:collections.Counter() for x in rows};anchors={}
-    cache=a.out/"candidate_library";cache.mkdir(exist_ok=True)
+    cache=Path(os.environ.get("RAL_SPATIAL_LIBRARY",str(a.out/"candidate_library")));cache.mkdir(parents=True,exist_ok=True)
+    anchor_path=Path(os.environ.get("RAL_SPATIAL_ANCHORS",str(a.out/"positive_anchors.json")))
+    from ral_isaac_manifest import read
+    if anchor_path.is_file():anchors.update(read(anchor_path))
+    library_contract="mesh_antipodal_sampled_v1:"+str(a.spatial_points)+":"+str(a.spatial_candidates)
     for i,e in enumerate(envs):
         row=rows[i];oid=row["object_id"]
         # Seed candidate library by object identity, not the current visit.
         seed=int(hashlib.sha256((oid+row["source_sha256"]).encode()).hexdigest()[:8],16)
         progress("mesh_library",object_id=oid,object_index=i+1,objects=n)
         try:
-            pts,norm,meta=surface(stage,f"/World/envs/env_{e:06d}/Object",seed,a.spatial_points)
-            bank=antipodal(pts,norm,seed,a.spatial_candidates)
-            mask=object_filter(bank,pts,dev)
-            np.savez_compressed(cache/(oid+".npz"),**bank,object_clear=mask,surface_points=pts,surface_normals=norm)
-            info=dict(**meta,object_id=oid,source_sha256=row["source_sha256"],sampled=len(bank["tcp"]),object_clear=int(mask.sum()),seed=seed,error=None)
+            npz=cache/(oid+".npz");meta_path=cache/(oid+".json")
+            old=read(meta_path) if meta_path.is_file() else {}
+            if npz.is_file() and old.get("contract")==library_contract and old.get("source_sha256")==row["source_sha256"] and old.get("scale")==row["scale"] and not old.get("error"):
+                with np.load(npz,allow_pickle=False) as z:
+                    bank={k:z[k] for k in ("tcp","rotation","width","score","contacts")};mask=z["object_clear"]
+                info=old
+            else:
+                pts,norm,meta=surface(stage,f"/World/envs/env_{e:06d}/Object",seed,a.spatial_points)
+                bank=antipodal(pts,norm,seed,a.spatial_candidates)
+                mask=object_filter(bank,pts,dev)
+                tmp=npz.with_suffix(".tmp.npz");np.savez_compressed(tmp,**bank,object_clear=mask,surface_points=pts,surface_normals=norm);tmp.replace(npz)
+                info=dict(**meta,object_id=oid,source_sha256=row["source_sha256"],scale=row["scale"],contract=library_contract,sampled=len(bank["tcp"]),object_clear=int(mask.sum()),seed=seed,error=None)
             banks.append((bank,mask,info))
         except (ValueError,RuntimeError,TypeError,AttributeError) as exc:
             info=dict(object_id=oid,sampled=0,object_clear=0,error=str(exc));banks.append((None,None,info))
@@ -108,6 +119,7 @@ def run(a,sim,robot,obj,ctl,joint_ik,o,order,envs,rows,dt,physics,drop,snapshot,
         case.close(states)
         write(folder/"states.json",dict(protocol="ral_spatial_state_v1",states=states,training=False))
         write(done_dir/f"round_{r:07d}.json",dict(round=r,states=states,transitions=[],random_requested=n,stable_random=int(valid.sum()),wall_seconds=time.monotonic()-wall))
+        write(anchor_path,anchors)
         completed=r+1;status="COLLECTING";summary(completed)
         progress("round_committed",positive=sum(b["physical_success"] for b in states),seconds=time.monotonic()-wall)
     if status=="COLLECTING":status="COLLECTION_COMPLETE"
