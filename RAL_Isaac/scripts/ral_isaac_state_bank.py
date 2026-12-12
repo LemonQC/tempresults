@@ -168,18 +168,35 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
         if r%4==3:
             q=t(rng.normal(size=(n,4)));q=q/q.norm(dim=1,keepdim=True)
         return q
-    def drop(rng,r,requested=None):
+    def drop(rng,r,requested=None,reference_poses=None):
         if a.drop_mode=="so3":
             q=t(rng.normal(size=(n,4)));q=q/q.norm(dim=1,keepdim=True)
         else:q=discovery_quats(rng,r)
         p=o.clone();p[:,0]+=.56;p[:,:2]+=t(rng.uniform(-.045,.045,(n,2)))
+        if reference_poses is not None:
+            from ral_isaac_sr5_control import quat_mul
+            for i,ref in enumerate(reference_poses):
+                if ref is None:continue
+                prior=t(ref);p[i,:2]=o[i,:2]+prior[:2]+t(rng.uniform(-.025,.025,2))
+                p[i,0]=p[i,0].clamp(o[i,0]+.515,o[i,0]+.605);p[i,1]=p[i,1].clamp(o[i,1]-.045,o[i,1]+.045)
+                # Mixture of relative tilts and globally sampled support poses.
+                # No attempt to force a formerly positive pose into a negative one.
+                if r%4 in (1,2):
+                    angle=float(rng.uniform(-math.pi,math.pi));az=float(rng.uniform(-math.pi,math.pi));yaw=float(rng.uniform(-math.pi,math.pi))
+                    delta=t([math.cos(angle/2),math.cos(az)*math.sin(angle/2),math.sin(az)*math.sin(angle/2),0.])
+                    spin=t([math.cos(yaw/2),0.,0.,math.sin(yaw/2)])
+                    q[i]=quat_mul(spin[None],quat_mul(delta[None],prior[None,3:7]))[0]
+                elif r%4==3:q[i]=quat_mul(q[i:i+1],prior[None,3:7])[0]
         x=quat_apply(q[:,None].expand(-1,8,-1),corners)
         # Low release retains proposed support faces more often; every fourth
         # support sweep still uses a high unrestricted SO(3) release.
         release=.008 if a.drop_mode=="support" and r%4!=3 else .08
         p[:,2]=release-x[:,:,2].amin(1)
         reset(torch.cat((p,q),1),settle=80)
-        return wait_settled(allmask if requested is None else requested)
+        accepted,report=wait_settled(allmask if requested is None else requested)
+        if reference_poses is not None:
+            report.update(release_pose_local=cpu(torch.cat((p-o,q),1)),reference_pose_local=reference_poses,physical_transition=False)
+        return accepted,report
     def phase(name,gp,gq,active,waypoints=80,trace=None):
         nonlocal targets
         case.mark(name)
