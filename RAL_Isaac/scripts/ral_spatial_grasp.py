@@ -140,5 +140,16 @@ def self_test():
     assert len(b["tcp"])>100 and np.allclose(np.linalg.det(b["rotation"]),1,atol=1e-5)
     assert np.allclose(b["rotation"][:,:,2]*.006+b["tcp"],b["contacts"].mean(1),atol=1e-6)
     assert len(np.unique(np.round(b["rotation"][:,:,2],1),axis=0))>6
-    print("RAL_SPATIAL_GRASP_SELF_TEST_PASS",len(b["tcp"]))
+    import torch
+    keep=object_filter(b,p,"cpu")
+    assert int(keep.sum())>0
+    xyz=torch.tensor([.56,0.,.045],dtype=torch.float32)
+    R=torch.eye(3)
+    pp,rr,ok,z=world_candidates(b,keep,xyz,R,0.,"cpu")
+    assert int(ok.sum())>0 and bool((z[ok]>=.004).all())
+    chosen=diverse(b,pp,rr,ok,z,5)
+    assert chosen and all(x["finger_clearance_m"]>=.004 for x in chosen)
+    _,_,bad,_=world_candidates(b,keep,xyz-torch.tensor([0.,0.,.30]),R,0.,"cpu")
+    assert not bool(bad.any())
+    print("RAL_SPATIAL_GRASP_SELF_TEST_PASS",len(b["tcp"]),int(keep.sum()),int(ok.sum()),len(chosen))
 if __name__=="__main__":self_test()
