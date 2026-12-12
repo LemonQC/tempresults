@@ -35,6 +35,9 @@ def run(a,sim,robot,obj,ctl,joint_ik,o,order,envs,rows,dt,physics,drop,snapshot,
                 mask=object_filter(bank,pts,dev)
                 tmp=npz.with_suffix(".tmp.npz");np.savez_compressed(tmp,**bank,object_clear=mask,surface_points=pts,surface_normals=norm);tmp.replace(npz)
                 info=dict(**meta,object_id=oid,source_sha256=row["source_sha256"],scale=row["scale"],contract=library_contract,sampled=len(bank["tcp"]),object_clear=int(mask.sum()),seed=seed,error=None)
+            # A large proposal count alone is not sufficient coverage; count distinct approach directions among object-clear proposals.
+            dirs=bank["rotation"][mask,:,2]
+            info["object_clear_direction_bins"]=int(len(np.unique(np.rint(dirs/.5).astype(int),axis=0)))
             banks.append((bank,mask,info))
         except (ValueError,RuntimeError,TypeError,AttributeError) as exc:
             info=dict(object_id=oid,sampled=0,object_clear=0,error=str(exc));banks.append((None,None,info))
@@ -65,7 +68,7 @@ def run(a,sim,robot,obj,ctl,joint_ik,o,order,envs,rows,dt,physics,drop,snapshot,
         for i,e in enumerate(envs):
             oid=rows[i]["object_id"];c=counts[oid];c["requested"]+=1
             bank,mask,info=banks[i]
-            audit=dict(object_id=oid,env=e,stable=bool(valid[i]),sampled=info["sampled"],object_clear=info["object_clear"],geometry_count=0,top=0,side=0,oblique=0,upward=0,endpoint_checked=0,endpoint_passed=0,mesh_error=info["error"])
+            audit=dict(object_id=oid,env=e,stable=bool(valid[i]),sampled=info["sampled"],object_clear=info["object_clear"],geometry_count=0,top=0,side=0,oblique=0,upward=0,endpoint_checked=0,endpoint_passed=0,mesh_error=info["error"],object_clear_direction_bins=info.get("object_clear_direction_bins",0))
             pool=[]
             if bool(valid[i]):
                 c["stable"]+=1
@@ -103,7 +106,7 @@ def run(a,sim,robot,obj,ctl,joint_ik,o,order,envs,rows,dt,physics,drop,snapshot,
             b=by[e];audit=audits[i];oid=b["object_id"];c=counts[oid]
             statuses=[x["status"] for x in b["trials"]]
             if b["physical_success"]:label="GRASPABLE"
-            elif audit["sampled"]<256 or audit["mesh_error"] or audit["object_clear"]==0:label="CANDIDATE_COVERAGE_INSUFFICIENT"
+            elif audit["sampled"]<256 or audit["mesh_error"] or audit["object_clear"]<32 or audit["object_clear_direction_bins"]<4:label="CANDIDATE_COVERAGE_INSUFFICIENT"
             elif audit["geometry_count"]==0:label="SAMPLED_GEOMETRY_BLOCKED"
             elif not selected[i] or any(x.startswith(("RESET_","PLAN_","TRACKING_")) for x in statuses):label="EXECUTION_UNRESOLVED"
             else:label="PHYSICAL_FAILURE_UNRESOLVED"
