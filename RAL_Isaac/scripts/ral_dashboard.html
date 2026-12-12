@@ -59,10 +59,48 @@ function chart(id,title,note,h,series,ylab,percent=false,minZero=false,xlab="Com
 }
 const objectHead=["Object","Category","Matched","Direct (%)","After (%)","Strict pairs","Rescued","Regressed","Control fail","Unknown","Valid transitions"];
 function objectRow(id,t,a){return [id,category(id),t.matched||0,fmt(pct(t.direct_success,t.matched)),fmt(pct(t.policy_success,t.matched)),t.strict_pair||0,t.strict_rescue||0,t.strict_regression||0,t.control_failure||0,t.terminal_unknown||0,a?.valid_transitions??"—"];}
-function renderObjects(){if(!D)return;let filter=$("filter").value.toLowerCase(),o=D.objects[method()]||{},a=method()==="Random"?D.archive_objects:{};let ids=new Set([...Object.keys(o),...Object.keys(a||{})]);let rr=[...ids].filter(id=>(id+" "+category(id)).toLowerCase().includes(filter)).map(id=>objectRow(id,o[id]||{},a?.[id]));rr.sort((a,b)=>{let x=a[sortKey],y=b[sortKey];return sortDir*(isFinite(+x)&&isFinite(+y)?+x-+y:String(x).localeCompare(String(y)));});table("objects",objectHead,rr,true);}
+function renderObjects(){if(!D)return;if(D.spatial){renderSpatialObjects();return;}let filter=$("filter").value.toLowerCase(),o=D.objects[method()]||{},a=method()==="Random"?D.archive_objects:{};let ids=new Set([...Object.keys(o),...Object.keys(a||{})]);let rr=[...ids].filter(id=>(id+" "+category(id)).toLowerCase().includes(filter)).map(id=>objectRow(id,o[id]||{},a?.[id]));rr.sort((a,b)=>{let x=a[sortKey],y=b[sortKey];return sortDir*(isFinite(+x)&&isFinite(+y)?+x-+y:String(x).localeCompare(String(y)));});table("objects",objectHead,rr,true);}
 $("filter").oninput=renderObjects;
+function renderSpatial(){
+ const d=D.spatial_summary,t=d.totals||{},h=d.history||[],pos=t.GRASPABLE||0,blocked=t.SAMPLED_GEOMETRY_BLOCKED||0,stable=t.stable||0;
+ const labels=["GRASPABLE","SAMPLED_GEOMETRY_BLOCKED","CANDIDATE_COVERAGE_INSUFFICIENT","EXECUTION_UNRESOLVED","PHYSICAL_FAILURE_UNRESOLVED"];
+ $("status").textContent=d.status;
+ $("last").textContent="最后更新: "+new Date(D.last_committed*1000).toLocaleString();
+ $("notice").className="notice"+(/FAIL|ERROR|DISK/.test(d.status)?" error":"");
+ $("notice").textContent="多方向抓取状态采集 · 不调用 GraspNet、不训练 PPO、不执行随机推动。几何受限仅指当前有限采样和近似碰撞筛选范围，不能认定绝对不可抓。"+(D.current?" 当前组 "+D.current.visit+"，已完成 "+D.current.committed+"/"+(D.current.planned??"—")+" 轮，阶段 "+(D.current.live?.stage??"—"):"");
+ $("metrics").innerHTML=[
+ metric("采集轮次",num(d.rounds_completed),"请求 "+num(t.requested||0)+" 个随机状态"),
+ metric("稳定物体状态",num(stable),pc(stable,t.requested)),
+ metric("实际成功抓取状态",num(pos),pc(pos,stable)),
+ metric("采样范围内几何受限",num(blocked),pc(blocked,stable)),
+ metric("可抓物体覆盖",num(d.objects_with_positive)+"/66","已实际抓起至少一次"),
+ metric("几何受限物体覆盖",num(d.objects_with_geometry_blocked)+"/66","有受限候选状态"),
+ metric("执行未判定",num(t.EXECUTION_UNRESOLVED||0),"IK / 规划 / 跟踪 / 恢复"),
+ metric("物理失败未判定",num(t.PHYSICAL_FAILURE_UNRESOLVED||0),"不作几何负样本"),
+ metric("候选覆盖不足",num(t.CANDIDATE_COVERAGE_INSUFFICIENT||0),"不作几何负样本"),
+ metric("双视角有效状态",num(t.visual_valid||0),pc(t.visual_valid,stable)),
+ metric("PPO 更新 / GraspNet 调用","0 / 0","纯状态采集"),
+ metric("运行时间",fmt(d.elapsed_this_launch_s/3600)+" h","剩余磁盘 "+fmt(d.free_gib)+" GiB")].join("");
+ $("charts").innerHTML="";
+ chart("spatial_counts","累计状态数量","仅统计已提交轮次",h,[{name:"Stable",key:"stable",cumulative:true},{name:"Graspable",key:"GRASPABLE",cumulative:true},{name:"Sampled blocked",key:"SAMPLED_GEOMETRY_BLOCKED",cumulative:true}],"States",false,true);
+ chart("spatial_rate","抓取状态分布","滑动窗口加权；非训练收敛曲线",h,[{name:"Graspable",key:"GRASPABLE",den:"stable"},{name:"Sampled blocked",key:"SAMPLED_GEOMETRY_BLOCKED",den:"stable"},{name:"Execution unresolved",key:"EXECUTION_UNRESOLVED",den:"stable"}],"Fraction (%)",true);
+ chart("spatial_direction","多方向几何候选","候选计数不是独立抓取成功次数",h,[{name:"Top",key:"top",cumulative:true},{name:"Side",key:"side",cumulative:true},{name:"Oblique",key:"oblique",cumulative:true},{name:"Upward",key:"upward",cumulative:true}],"Candidates",false,true);
+ chart("spatial_ik","端点预检通过率","仅已检查的候选；完整物理执行另计",h,[{name:"Endpoint pass",key:"endpoint_passed",den:"endpoint_checked"}],"Pass rate (%)",true);
+ table("comparison",["State label","Count","Stable (%)"],labels.map(k=>[k,t[k]||0,fmt(pct(t[k],stable))]));
+ let cats={};for(let [id,v] of Object.entries(d.by_object||{})){let c=cats[category(id)]??={};add(c,v);c.objects=(c.objects||0)+1;}
+ const head=["Category","Objects","Requested","Stable","Graspable","Sampled blocked","Coverage insufficient","Execution unresolved","Physical unresolved","Visual valid"];
+ table("categories",head,Object.entries(cats).map(([k,v])=>[k,v.objects,v.requested||0,v.stable||0,...labels.map(x=>v[x]||0),v.visual_valid||0]));
+ renderSpatialObjects();
+ table("rounds",["Visit","Round","Requested","Stable","Graspable","Sampled blocked","Coverage insufficient","Execution unresolved","Physical unresolved","Wall (s)"],h.slice().reverse().map(r=>[r.visit,r.round,r.requested,r.stable,...labels.map(k=>r[k]||0),fmt(r.wall_seconds)]));
+ table("visits",["Visit","Committed rounds","Planned","Objects","Status","Return code","Stop reason"],(d.visits||[]).slice().reverse().map(v=>[v.visit,v.committed_rounds,v.rounds,v.objects?.length,v.status,v.returncode??"—",v.stop_reason??"—"]));
+}
+function renderSpatialObjects(){
+ let d=D.spatial_summary,filter=$("filter").value.toLowerCase(),head=["Object","Category","Requested","Stable","Graspable","Sampled blocked","Coverage insufficient","Execution unresolved","Physical unresolved","Visual valid","Top candidates","Side candidates","Oblique candidates","Upward candidates"];
+ let rows=Object.entries(d.by_object||{}).filter(([id])=>(id+" "+category(id)).toLowerCase().includes(filter)).map(([id,v])=>[id,category(id),v.requested||0,v.stable||0,v.GRASPABLE||0,v.SAMPLED_GEOMETRY_BLOCKED||0,v.CANDIDATE_COVERAGE_INSUFFICIENT||0,v.EXECUTION_UNRESOLVED||0,v.PHYSICAL_FAILURE_UNRESOLVED||0,v.visual_valid||0,v.top||0,v.side||0,v.oblique||0,v.upward||0]);
+ rows.sort((a,b)=>sortDir*(isFinite(+a[sortKey])&&isFinite(+b[sortKey])?+a[sortKey]-+b[sortKey]:String(a[sortKey]).localeCompare(String(b[sortKey]))));table("objects",head,rows,true);
+}
 function render(){
- if(!D)return;let m=method(),t=D.totals[m]||{},h=rows(),other=m==="PPO"?"Random":"PPO",last=h[h.length-1],total=t.matched||0,planned=D.current?.planned;
+ if(!D)return;if(D.spatial){renderSpatial();return;}let m=method(),t=D.totals[m]||{},h=rows(),other=m==="PPO"?"Random":"PPO",last=h[h.length-1],total=t.matched||0,planned=D.current?.planned;
  $("status").textContent=D.status;
  $("last").textContent="最后提交: "+(D.last_committed?new Date(D.last_committed*1000).toLocaleString():"—");
  let stale=D.last_committed&&(Date.now()/1000-D.last_committed>180);
@@ -112,7 +150,7 @@ async function update(initial=false){if(loading)return;loading=true;try{
  if(list.some(r=>r.name===prev))$("run").value=prev;if(!list.length)throw Error("datasets 中尚无实验目录");
  let r=await fetch("/api/run?name="+encodeURIComponent($("run").value),{cache:"no-store"}),data=await r.json();if(!r.ok)throw Error(data.error||"读取失败");
  let changed=!D||D.name!==data.name;D=data;
- if(changed)$("method").value=(D.totals.PPO?"PPO":"Random");
+ if(D.spatial){$("method").innerHTML='<option value="Spatial">多方向状态采集</option>';$("method").value="Spatial";}else{if(!$("method").querySelector('option[value="Random"]'))$("method").innerHTML='<option value="Random">随机交互采集</option><option value="PPO">PPO 训练</option>';if(changed)$("method").value=(D.totals.PPO?"PPO":"Random");}
  render();
  }catch(e){$("notice").className="notice error";$("notice").textContent="读取失败: "+e.message;$("status").textContent="连接异常";}finally{loading=false;}}
  $("run").onchange=()=>update();$("method").onchange=render;$("window").onchange=render;$("refresh").onclick=()=>update();
