@@ -67,7 +67,7 @@ function render(){
  $("last").textContent="最后提交: "+(D.last_committed?new Date(D.last_committed*1000).toLocaleString():"—");
  let stale=D.last_committed&&(Date.now()/1000-D.last_committed>180);
  $("notice").className="notice"+(/FAIL|ERROR|DISK/.test(D.status)?" error":"");
- $("notice").textContent=(m==="Random"?"当前显示随机交互数据，不进行策略更新。":"当前显示实际 PPO 训练日志；无更新时不会虚构收敛曲线。")+" 已提交 "+D.committed_rounds+" 轮；待提交报告 "+D.pending_reports+"。"+(D.current?" 最新组 "+D.current.visit+"： "+D.current.committed+(planned?"/"+planned:"")+" 轮。":"")+(stale?" 最后提交已超过3分钟，请结合终端确认进程是否仍运行。":"")+" 状态来自日志，不是进程存活检测。";
+ $("notice").textContent=(m==="Random"?"当前显示随机交互数据，不进行策略更新。":"当前显示实际 PPO 训练日志；无更新时不会虚构收敛曲线。")+" 已提交 "+D.committed_rounds+" 轮；待提交报告 "+D.pending_reports+"。"+(D.current?" 最新组 "+D.current.visit+"： "+D.current.committed+(planned?"/"+planned:"")+" 轮。"+(D.current.live?.stage?" 当前阶段 "+D.current.live.stage+"，组内第 "+((D.current.live.round??0)+1)+" 轮。":""):"")+(stale?" 最后提交已超过3分钟，请结合终端确认进程是否仍运行。":"")+" 状态来自日志，不是进程存活检测。";
  $("metrics").innerHTML=[
  metric(m==="PPO"?"PPO 累计更新":"随机采集轮次",num(m==="PPO"?t.updates||0:t.rounds||0),"完整提交；"+(m==="PPO"?"累计样本 "+num(t.cumulative_ppo_samples||0):"不是训练轮数")),
  metric("匹配任务",num(total),"稳定初始化后可匹配"),
@@ -76,10 +76,15 @@ function render(){
  metric(m==="PPO"?"有效训练样本":"有效交互数据",num(m==="PPO"?t.ppo_samples||0:t.valid_transitions||0),m==="PPO"?"当前目录累计（不含继承训练）":"具有终端任务标签 "+num(t.valid_terminal_labeled||0)),
  metric("交互后成功任务",num(t.interaction_success||0),"交互任务 "+num(t.interaction_episodes||0)),
  metric("终端结果未知",num(t.terminal_unknown||0),pc(t.terminal_unknown,total)),
- metric("控制失败",num(t.control_failure||0),"物体丢失 "+num(t.lost||0))
+ metric("控制失败",num(t.control_failure||0),"物体丢失 "+num(t.lost||0)),
+ metric("最近一轮成功",last?num(last.policy_success||0)+" / "+num(last.matched||0):"—",last?"直接 "+num(last.direct_success||0)+"，严格改善 "+num(last.strict_rescue||0):"暂无完整轮次"),
+ metric("初始状态",num(t.initial_requested||0),"稳定 "+num(t.stable_initial||0)),
+ metric("物体覆盖",num(Object.values(m==="Random"?D.archive_objects||{}:D.objects[m]||{}).filter(v=>m==="Random"?(v.valid_transitions||0)>0:(v.matched||0)>0).length),"当前方法有效数据"),
+ metric("运行时间",D.elapsed_s!=null?fmt(D.elapsed_s/3600)+" h":"—",D.free_gib!=null?"剩余磁盘 "+fmt(D.free_gib)+" GiB":"日志累计时间")
  ].join("");
  $("charts").innerHTML="";
  chart("success_rate","抓取成功率","滑动窗口内按任务数加权；直接与当前方法匹配",h,[{name:"Direct grasp",key:"direct_success",den:"matched"},{name:m==="PPO"?"PPO":"Random interaction",key:"policy_success",den:"matched"}],"Success rate (%)",true);
+ chart("strict_success_rate","严格匹配成功率","仅双方抓取结果明确的匹配任务；避免将未知结果误作确定失败",h,[{name:"Direct grasp",key:"strict_direct",den:"strict_pair"},{name:m==="PPO"?"PPO":"Random interaction",key:"strict_policy",den:"strict_pair"}],"Success rate (%)",true);
  chart("success_count","累计成功与改善任务","累计计数，不是成功率",h,[{name:"Final success",key:"policy_success",cumulative:true},{name:"Strict rescue",key:"strict_rescue",cumulative:true},{name:"Strict regression",key:"strict_regression",cumulative:true}],"Episodes",false,true);
  if(m==="PPO"){
  chart("reward","PPO 平均回报","仅 eligible 任务；依据已记录动作和物理结果重算",h,[{name:"Mean return",key:"reward_sum",den:"eligible"}],"Episode return",false,false,"PPO updates","updates");
@@ -92,6 +97,7 @@ function render(){
  chart("failure","执行失败与未知比例","以匹配任务为分母；两类可重叠",h,[{name:"Control failure",key:"control_failure",den:"matched"},{name:"Unknown grasp",key:"terminal_unknown",den:"matched"}],"Rate (%)",true);
  let comp=[];
  for(let k of ["Random","PPO"]){let s=D.totals[k];if(!s?.matched)continue;comp.push([k+" cohort","Direct",s.matched,s.direct_success,fmt(pct(s.direct_success,s.matched)), "—","—"]);comp.push([k+" cohort",k,s.matched,s.policy_success,fmt(pct(s.policy_success,s.matched)),s.strict_rescue||0,s.strict_regression||0]);}
+ for(let k of ["Random","PPO"]){let s=D.totals[k];if(!s?.strict_pair)continue;comp.push([k+" strict","Direct",s.strict_pair,s.strict_direct,fmt(pct(s.strict_direct,s.strict_pair)),"—","—"]);comp.push([k+" strict",k,s.strict_pair,s.strict_policy,fmt(pct(s.strict_policy,s.strict_pair)),s.strict_rescue||0,s.strict_regression||0]);}
  let tr=D.triple||{};if(tr.matched)for(let [k,key] of [["Direct","direct_success"],["Random","random_success"],["PPO","ppo_success"]])comp.push(["Same triple states",k,tr.matched,tr[key],fmt(pct(tr[key],tr.matched)),"—","—"]);
  table("comparison",["Cohort","Method","Matched","Success","Success (%)","Strict rescue","Strict regression"],comp);
  let cats={};for(let [id,v] of Object.entries(D.objects[m]||{})){let c=cats[category(id)]??={};add(c,v);c.objects=(c.objects||0)+1;}
