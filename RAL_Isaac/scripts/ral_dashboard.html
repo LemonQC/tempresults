@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>RAL · GOMP Experiment Monitor</title>
+<style>
+:root{font-family:Inter,"Noto Sans SC","Microsoft YaHei",system-ui,sans-serif;color:#172535;background:#f3f6fa;font-size:14px}
+*{box-sizing:border-box}body{margin:0}header{background:#172535;color:white;padding:22px max(24px,calc((100% - 1360px)/2));display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}header h1{font-size:23px;margin:0 0 4px}header small{color:#c6d5e5}main{max-width:1400px;margin:auto;padding:22px 24px 44px}.toolbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:16px}.toolbar label{color:#506174;font-weight:600}select,button,input{font:inherit;border:1px solid #c9d4e0;border-radius:6px;padding:8px 11px;background:white;color:inherit}button{cursor:pointer;font-weight:600}button:hover{background:#eaf2fb}select{max-width:100%}.grow{flex:1}.muted{color:#617286;font-size:12px}.notice{padding:11px 14px;background:#fff;border-left:3px solid #367db6;margin:12px 0 17px;color:#435469;line-height:1.65}.error{border-left-color:#ba3d42;color:#9f3131}.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}.metric,.panel{background:#fff;border:1px solid #dce4ed;border-radius:10px;box-shadow:0 1px 2px #17253509}.metric{padding:16px}.metric label{display:block;color:#5c6d7f;font-size:12px;font-weight:600}.metric strong{display:block;font-size:29px;letter-spacing:-1px;margin:7px 0 3px;font-variant-numeric:tabular-nums}.metric small{color:#617286;font-size:11px}.panel{padding:16px;margin-top:14px;min-width:0}.panel h2{margin:0 0 5px;font-size:17px}.panel-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:10px}.charts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.charts .panel{margin-top:14px}.chart svg{width:100%;height:auto;display:block}.tablewrap{overflow:auto;max-height:600px}table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums;font-size:13px}th,td{text-align:right;white-space:nowrap;padding:9px 10px;border-bottom:1px solid #e3e9f0}th{background:#f0f4f8;color:#3b4e64;font-weight:650;position:sticky;top:0;cursor:pointer}td:first-child,th:first-child{text-align:left}tbody tr:nth-child(even){background:#f8fafc}tbody tr:hover{background:#edf4fb}.pos{color:#087f65}.neg{color:#bc4651}.status{font-size:12px;background:#30485f;color:#fff;padding:6px 10px;border-radius:5px}.empty{color:#6f8195;text-align:center;padding:48px 8px}.tabs{display:flex;gap:8px;flex-wrap:wrap}.tabs button.active{background:#1d5c91;color:white;border-color:#1d5c91}footer{margin-top:22px;color:#617286;font-size:12px;line-height:1.6}.mini{font-size:12px;padding:5px 9px}.progress{height:7px;background:#dfe7ef;border-radius:4px;overflow:hidden;margin-top:8px}.progress i{display:block;background:#377bad;height:100%}.nowrap{white-space:nowrap}
+@media(max-width:900px){.grid{grid-template-columns:repeat(2,1fr)}.charts{grid-template-columns:1fr}main{padding:16px}}
+@media(max-width:480px){.metric strong{font-size:23px}.metric{padding:12px}header{padding:16px}.panel{padding:11px}}
+</style></head>
+<body><header><div><h1>RAL / GOMP 实验监控</h1><small>SR5 · dual RGB-D · physical grasp outcome · local read-only monitor</small></div><span class="status" id="status">连接中</span></header>
+<main><div class="toolbar"><label for="run">实验目录</label><select id="run"></select><label for="method">查看</label><select id="method"><option value="Random">随机交互采集</option><option value="PPO">PPO 训练</option></select><label for="window">滑动窗口</label><select id="window"><option value="1">原始每轮</option><option value="5">5轮</option><option value="10" selected>10轮</option><option value="20">20轮</option></select><button id="refresh">立即刷新</button><label><input type="checkbox" id="auto" checked> 每15秒刷新</label><span class="grow"></span><span id="last" class="muted"></span></div>
+<div id="notice" class="notice"></div><div id="metrics" class="grid"></div>
+<div class="charts" id="charts"></div>
+<section class="panel"><div class="panel-head"><div><h2>方法对比 / Paper-ready comparison</h2><span class="muted">端到端结果：分母为匹配初始任务；未完成抓取不算成功。不同采样队列单独列出。</span></div><div><button class="mini" id="compcsv">CSV</button> <button class="mini" id="comptex">LaTeX</button></div></div><div class="tablewrap" id="comparison"></div></section>
+<section class="panel"><div class="panel-head"><div><h2>物体类别统计 / Object categories</h2><span class="muted">按实际任务数加权，而非物体成功率的简单平均。</span></div><div><button class="mini" id="catcsv">CSV</button> <button class="mini" id="cattex">LaTeX</button></div></div><div class="tablewrap" id="categories"></div></section>
+<section class="panel"><div class="panel-head"><div><h2>逐物体结果 / Per-object results</h2><span class="muted">点击列名排序；类别与 ID 对应 GOMP 原始划分。</span></div><div><input id="filter" placeholder="筛选 ID / 类别" size="18"> <button class="mini" id="objcsv">CSV</button> <button class="mini" id="objtex">LaTeX</button></div></div><div class="tablewrap" id="objects"></div></section>
+<section class="panel"><div class="panel-head"><div><h2>逐轮日志 / Round log</h2><span class="muted">只读取已提交完整轮次；最新轮次在最上方。</span></div><button class="mini" id="roundcsv">CSV</button></div><div class="tablewrap" id="rounds"></div></section>
+<section class="panel"><div class="panel-head"><h2>采集组与异常 / Worker visits</h2></div><div class="tablewrap" id="visits"></div></section>
+<footer>论文使用说明：本页统计为开发集采集或在线训练数据。不能替代固定模型、独立随机种子及未见物体的正式测试结果；没有多随机种子方差时不绘制置信区间。随机交互的曲线不是 PPO 收敛曲线。奖励根据当前 V6 奖励定义及 eligible 标记重算，loss 为实际记录的优化损失。</footer>
+</main>
+<script>
+"use strict";
+const $=id=>document.getElementById(id),num=v=>Number.isFinite(v)?v.toLocaleString("en-US"):"—",pct=(a,b)=>b?100*(a||0)/b:null,fmt=v=>v==null?"—":Number(v).toFixed(2),pc=(a,b)=>b?fmt(pct(a,b))+"%":"—",esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])),add=(a,b)=>Object.entries(b||{}).forEach(([k,v])=>{if(typeof v==="number")a[k]=(a[k]||0)+v;});
+let D=null,loading=false,tables={},sortKey=0,sortDir=1;
+const palettes=["#245d94","#d77b29","#148275","#7357a0","#67798d"];
+const category=id=>{let n=+id.split("_").pop();return id.startsWith("gomp_seen_")?(n<11?"YCB":n<50?"GraspFactory":"DGN"):id.startsWith("gomp_unseen_")?(n<5?"DGN":"GraspFactory"):"Other";};
+function download(name,data,type){let a=document.createElement("a");a.href=URL.createObjectURL(new Blob([data],{type}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);}
+function csv(t){return [t.head,...t.rows].map(r=>r.map(x=>'"'+String(x??"").replace(/"/g,'""')+'"').join(",")).join("\r\n");}
+function tex(t){const q=x=>String(x??"--").replace(/[\\{}%_$&#~^]/g,c=>({"\\":"\\textbackslash{}","{":"\\{","}":"\\}","%":"\\%","_":"\\_","$":"\\$","&":"\\&","#":"\\#","~":"\\textasciitilde{}","^":"\\textasciicircum{}"}[c]));return "% Requires \\usepackage{booktabs}\n\\begin{tabular}{l"+ "r".repeat(t.head.length-1)+"}\n\\toprule\n"+t.head.map(q).join(" & ")+" \\\\\n\\midrule\n"+t.rows.map(r=>r.map(q).join(" & ")+" \\\\").join("\n")+"\n\\bottomrule\n\\end{tabular}\n";}
+function table(id,head,rows,sortable=false){tables[id]={head,rows};$(id).innerHTML='<table><thead><tr>'+head.map((h,i)=>'<th data-i="'+i+'">'+esc(h)+(sortable&&sortKey===i?(sortDir===1?" ▲":" ▼"):"")+'</th>').join("")+'</tr></thead><tbody>'+rows.map(r=>"<tr>"+r.map(v=>"<td>"+esc(v??"—")+"</td>").join("")+"</tr>").join("")+"</tbody></table>";if(sortable)$(id).querySelectorAll("th").forEach(th=>th.onclick=()=>{let i=+th.dataset.i;sortDir=i===sortKey?-sortDir:1;sortKey=i;renderObjects();});}
+function exportTable(id,format){if(!tables[id]||!D)return;download(D.name+"_"+id+"."+format,format==="tex"?tex(tables[id]):"\ufeff"+csv(tables[id]),format==="tex"?"text/plain":"text/csv;charset=utf-8");}
+for(const [button,id,format] of [["compcsv","comparison","csv"],["comptex","comparison","tex"],["catcsv","categories","csv"],["cattex","categories","tex"],["objcsv","objects","csv"],["objtex","objects","tex"],["roundcsv","rounds","csv"]])$(button).onclick=()=>exportTable(id,format);
+function metric(name,value,detail){return '<div class="metric"><label>'+esc(name)+'</label><strong>'+esc(value)+'</strong><small>'+esc(detail)+'</small></div>';}
+function method(){return $("method").value;}
+function rows(){return (D?.history||[]).filter(r=>r.method===method());}
+function rolling(h,i,key,den,window){let seg=h.slice(Math.max(0,i-window+1),i+1);if(den){let n=0,d=0;for(let r of seg){n+=r[key]||0;d+=r[den]||0;}return d?n/d:null;}let vals=seg.map(r=>r[key]).filter(Number.isFinite);return vals.length?vals.reduce((a,b)=>a+b,0)/vals.length:null;}
+function chart(id,title,note,h,series,ylab,percent=false,minZero=false,xlab="Committed round",xkey=null){
+ const W=760,H=350,L=78,R=28,T=43,B=58,iw=W-L-R,ih=H-T-B,win=+$("window").value;
+ let ss=series.map((s,j)=>({name:s.name,color:palettes[j],dash:j===0?"":j===1?"6 3":"",data:h.map((r,i)=>({x:xkey?(r[xkey]??i+1):i+1,y:s.cumulative?h.slice(0,i+1).reduce((a,b)=>a+(b[s.key]||0),0):s.raw?(r[s.key]??null):rolling(h,i,s.key,s.den,win)})).map(p=>({x:p.x,y:p.y==null?null:p.y*(percent?100:1)}))}));
+ let pts=ss.flatMap(s=>s.data).filter(p=>Number.isFinite(p.y)&&Number.isFinite(p.x));
+ let body;
+ if(!pts.length){body='<div class="empty">当前没有此项数据</div>';}else{
+   let xmin=Math.min(...pts.map(p=>p.x)),xmax=Math.max(...pts.map(p=>p.x));if(xmin===xmax)xmax=xmin+1;
+   let ymin=percent||minZero?0:Math.min(...pts.map(p=>p.y)),ymax=percent?100:Math.max(...pts.map(p=>p.y));if(ymin===ymax)ymax=ymin+1;if(!percent&&!minZero){let pad=.07*(ymax-ymin);ymin-=pad;ymax+=pad;}if(!percent&&minZero)ymax*=1.06;
+   const X=x=>L+(x-xmin)/(xmax-xmin)*iw,Y=y=>T+(ymax-y)/(ymax-ymin)*ih;
+   let svg='<svg id="svg_'+id+'" xmlns="http://www.w3.org/2000/svg" width="'+W+'" height="'+H+'" viewBox="0 0 '+W+' '+H+'"><rect width="100%" height="100%" fill="white"/><g font-family="Arial, sans-serif" font-size="12" fill="#263647">';
+   for(let j=0;j<=5;j++){let y=ymin+(ymax-ymin)*j/5;svg+='<line x1="'+L+'" y1="'+Y(y)+'" x2="'+(W-R)+'" y2="'+Y(y)+'" stroke="#dce4eb" stroke-width="0.8"/><text text-anchor="end" x="'+(L-9)+'" y="'+(Y(y)+4)+'">'+esc(Math.abs(y)>=1000?Math.round(y).toLocaleString("en-US"):Math.abs(y)<10?y.toFixed(2):y.toFixed(0))+'</text>';}
+   for(let j=0;j<=5;j++){let x=xmin+(xmax-xmin)*j/5;svg+='<line x1="'+X(x)+'" y1="'+(H-B)+'" x2="'+X(x)+'" y2="'+(H-B+5)+'" stroke="#172535"/><text x="'+X(x)+'" y="'+(H-B+21)+'" text-anchor="middle">'+esc(xmax-xmin<5?x.toFixed(1):Math.round(x))+'</text>';}
+   svg+='<path d="M'+L+' '+T+' V'+(H-B)+' H'+(W-R)+'" stroke="#172535" fill="none" stroke-width="1.4"/><text x="'+(L+iw/2)+'" y="'+(H-13)+'" text-anchor="middle" font-size="13">'+esc(xlab)+'</text><text transform="translate(19 '+(T+ih/2)+') rotate(-90)" text-anchor="middle" font-size="13">'+esc(ylab)+'</text>';
+   let lx=L;
+   for(let s of ss){let path="",open=false;for(let p of s.data){if(!Number.isFinite(p.y)){open=false;continue;}path+=(open?" L":" M")+X(p.x).toFixed(2)+" "+Y(p.y).toFixed(2);open=true;}
+     svg+='<path d="'+path+'" stroke="'+s.color+'" stroke-width="2.1" fill="none" stroke-dasharray="'+s.dash+'"/>';
+     if(s.data.length<=30)for(let p of s.data)if(Number.isFinite(p.y))svg+='<circle cx="'+X(p.x)+'" cy="'+Y(p.y)+'" r="2.4" fill="'+s.color+'"><title>'+esc(s.name+": "+fmt(p.y))+'</title></circle>';
+     svg+='<line x1="'+lx+'" y1="19" x2="'+(lx+21)+'" y2="19" stroke="'+s.color+'" stroke-width="2.3" stroke-dasharray="'+s.dash+'"/><text x="'+(lx+27)+'" y="23">'+esc(s.name)+'</text>';lx+=s.name.length*7.2+45;
+   }svg+='</g></svg>';body=svg;
+ }
+ $("charts").insertAdjacentHTML("beforeend",'<section class="panel"><div class="panel-head"><div><h2>'+esc(title)+'</h2><span class="muted">'+esc(note)+'</span></div><button class="mini" id="save_'+id+'">SVG</button></div><div class="chart">'+body+'</div></section>');
+ $("save_"+id).onclick=()=>{let svg=$("svg_"+id);if(svg)download(D.name+"_"+id+".svg",new XMLSerializer().serializeToString(svg),"image/svg+xml");};
+}
+const objectHead=["Object","Category","Matched","Direct (%)","After (%)","Strict pairs","Rescued","Regressed","Control fail","Unknown","Valid transitions"];
+function objectRow(id,t,a){return [id,category(id),t.matched||0,fmt(pct(t.direct_success,t.matched)),fmt(pct(t.policy_success,t.matched)),t.strict_pair||0,t.strict_rescue||0,t.strict_regression||0,t.control_failure||0,t.terminal_unknown||0,a?.valid_transitions??"—"];}
+function renderObjects(){if(!D)return;let filter=$("filter").value.toLowerCase(),o=D.objects[method()]||{},a=method()==="Random"?D.archive_objects:{};let ids=new Set([...Object.keys(o),...Object.keys(a||{})]);let rr=[...ids].filter(id=>(id+" "+category(id)).toLowerCase().includes(filter)).map(id=>objectRow(id,o[id]||{},a?.[id]));rr.sort((a,b)=>{let x=a[sortKey],y=b[sortKey];return sortDir*(isFinite(+x)&&isFinite(+y)?+x-+y:String(x).localeCompare(String(y)));});table("objects",objectHead,rr,true);}
+$("filter").oninput=renderObjects;
+function render(){
+ if(!D)return;let m=method(),t=D.totals[m]||{},h=rows(),other=m==="PPO"?"Random":"PPO",last=h[h.length-1],total=t.matched||0,planned=D.current?.planned;
+ $("status").textContent=D.status;
+ $("last").textContent="最后提交: "+(D.last_committed?new Date(D.last_committed*1000).toLocaleString():"—");
+ let stale=D.last_committed&&(Date.now()/1000-D.last_committed>180);
+ $("notice").className="notice"+(/FAIL|ERROR|DISK/.test(D.status)?" error":"");
+ $("notice").textContent=(m==="Random"?"当前显示随机交互数据，不进行策略更新。":"当前显示实际 PPO 训练日志；无更新时不会虚构收敛曲线。")+" 已提交 "+D.committed_rounds+" 轮；待提交报告 "+D.pending_reports+"。"+(D.current?" 最新组 "+D.current.visit+"： "+D.current.committed+(planned?"/"+planned:"")+" 轮。":"")+(stale?" 最后提交已超过3分钟，请结合终端确认进程是否仍运行。":"")+" 状态来自日志，不是进程存活检测。";
+ $("metrics").innerHTML=[
+ metric(m==="PPO"?"PPO 累计更新":"随机采集轮次",num(m==="PPO"?t.updates||0:t.rounds||0),"完整提交；"+(m==="PPO"?"累计样本 "+num(t.cumulative_ppo_samples||0):"不是训练轮数")),
+ metric("匹配任务",num(total),"稳定初始化后可匹配"),
+ metric("最终抓取成功",num(t.policy_success||0),pc(t.policy_success,total)+" / 直接 "+pc(t.direct_success,total)),
+ metric("严格改善",num(t.strict_rescue||0),"严格退化 "+num(t.strict_regression||0)),
+ metric(m==="PPO"?"有效训练样本":"有效交互数据",num(m==="PPO"?t.ppo_samples||0:t.valid_transitions||0),m==="PPO"?"当前目录累计（不含继承训练）":"具有终端任务标签 "+num(t.valid_terminal_labeled||0)),
+ metric("交互后成功任务",num(t.interaction_success||0),"交互任务 "+num(t.interaction_episodes||0)),
+ metric("终端结果未知",num(t.terminal_unknown||0),pc(t.terminal_unknown,total)),
+ metric("控制失败",num(t.control_failure||0),"物体丢失 "+num(t.lost||0))
+ ].join("");
+ $("charts").innerHTML="";
+ chart("success_rate","抓取成功率","滑动窗口内按任务数加权；直接与当前方法匹配",h,[{name:"Direct grasp",key:"direct_success",den:"matched"},{name:m==="PPO"?"PPO":"Random interaction",key:"policy_success",den:"matched"}],"Success rate (%)",true);
+ chart("success_count","累计成功与改善任务","累计计数，不是成功率",h,[{name:"Final success",key:"policy_success",cumulative:true},{name:"Strict rescue",key:"strict_rescue",cumulative:true},{name:"Strict regression",key:"strict_regression",cumulative:true}],"Episodes",false,true);
+ if(m==="PPO"){
+ chart("reward","PPO 平均回报","仅 eligible 任务；依据已记录动作和物理结果重算",h,[{name:"Mean return",key:"reward_sum",den:"eligible"}],"Episode return",false,false,"PPO updates","updates");
+ chart("loss","PPO 优化损失","实际日志记录的混合损失；不能单独证明收敛",h,[{name:"PPO loss",key:"loss"}],"Loss",false,false,"PPO updates","updates");
+ chart("samples","累计 PPO 样本","共享 checkpoint 继承的全局累计样本",h,[{name:"On-policy samples",key:"cumulative_ppo_samples",raw:true}],"Samples",false,true,"PPO updates","updates");
+ }else{
+ chart("data_count","累计交互数据","分开统计尝试、有效观测与任务标签",h,[{name:"Attempted",key:"transitions",cumulative:true},{name:"Valid",key:"valid_transitions",cumulative:true},{name:"Task-labelled",key:"valid_terminal_labeled",cumulative:true}],"Transitions",false,true);
+ chart("quality","交互数据质量","按交互次数加权",h,[{name:"Valid transition",key:"valid_transitions",den:"transitions"},{name:"Meaningful motion",key:"meaningful_motion",den:"transitions"}],"Fraction (%)",true);
+ }
+ chart("failure","执行失败与未知比例","以匹配任务为分母；两类可重叠",h,[{name:"Control failure",key:"control_failure",den:"matched"},{name:"Unknown grasp",key:"terminal_unknown",den:"matched"}],"Rate (%)",true);
+ let comp=[];
+ for(let k of ["Random","PPO"]){let s=D.totals[k];if(!s?.matched)continue;comp.push([k+" cohort","Direct",s.matched,s.direct_success,fmt(pct(s.direct_success,s.matched)), "—","—"]);comp.push([k+" cohort",k,s.matched,s.policy_success,fmt(pct(s.policy_success,s.matched)),s.strict_rescue||0,s.strict_regression||0]);}
+ let tr=D.triple||{};if(tr.matched)for(let [k,key] of [["Direct","direct_success"],["Random","random_success"],["PPO","ppo_success"]])comp.push(["Same triple states",k,tr.matched,tr[key],fmt(pct(tr[key],tr.matched)),"—","—"]);
+ table("comparison",["Cohort","Method","Matched","Success","Success (%)","Strict rescue","Strict regression"],comp);
+ let cats={};for(let [id,v] of Object.entries(D.objects[m]||{})){let c=cats[category(id)]??={};add(c,v);c.objects=(c.objects||0)+1;}
+ let cr=Object.entries(cats).map(([k,v])=>[k,v.objects,v.matched||0,fmt(pct(v.direct_success,v.matched)),fmt(pct(v.policy_success,v.matched)),v.strict_pair||0,v.strict_rescue||0,v.strict_regression||0,fmt(pct(v.control_failure,v.matched)),fmt(pct(v.terminal_unknown,v.matched))]);table("categories",["Category","Objects","Matched","Direct (%)","After (%)","Strict pairs","Rescued","Regressed","Control fail (%)","Unknown (%)"],cr);
+ renderObjects();
+ table("rounds",["Visit","Round","PPO updates","Matched","Direct success","Final success","Strict rescue","Strict regression","Valid transitions","PPO samples","Loss","Wall (s)"],h.slice().reverse().map(r=>[r.visit,r.round,r.updates,r.matched||0,r.direct_success||0,r.policy_success||0,r.strict_rescue||0,r.strict_regression||0,r.valid_transitions||0,r.ppo_samples||0,r.loss==null?"—":r.loss.toFixed(5),fmt(r.wall_seconds)]));
+ table("visits",["Visit","Committed rounds","Planned","Objects","Status","Return code","Stop reason"],D.visits.slice().reverse().map(v=>[v.name,v.completed,v.planned??"—",v.objects,v.status,v.returncode??"—",v.stop_reason??"—"]));
+}
+async function update(initial=false){if(loading)return;loading=true;try{
+ let rr=await fetch("/api/runs",{cache:"no-store"});if(!rr.ok)throw Error("目录读取失败");let list=await rr.json();let prev=$("run").value;
+ $("run").innerHTML=list.map(r=>'<option value="'+esc(r.name)+'">'+esc(r.name)+'</option>').join("");
+ if(list.some(r=>r.name===prev))$("run").value=prev;if(!list.length)throw Error("datasets 中尚无实验目录");
+ let r=await fetch("/api/run?name="+encodeURIComponent($("run").value),{cache:"no-store"}),data=await r.json();if(!r.ok)throw Error(data.error||"读取失败");
+ let changed=!D||D.name!==data.name;D=data;
+ if(changed)$("method").value=(D.totals.PPO?"PPO":"Random");
+ render();
+ }catch(e){$("notice").className="notice error";$("notice").textContent="读取失败: "+e.message;$("status").textContent="连接异常";}finally{loading=false;}}
+ $("run").onchange=()=>update();$("method").onchange=render;$("window").onchange=render;$("refresh").onclick=()=>update();
+ update(true);setInterval(()=>{if($("auto").checked)update();},15000);
+</script></body></html>
