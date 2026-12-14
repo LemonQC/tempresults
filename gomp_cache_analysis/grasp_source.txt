@@ -1,0 +1,14 @@
+lib/learn/general_manip_distill.py:135:                    grasp_posi_gt_world = obs["sensor"]["object_grasp_pose"][:, :3]  # [B, 3]
+lib/learn/general_manip_distill.py:141:                    grasp_pose_gt_world = obs["sensor"]["object_grasp_pose"]
+lib/learn/general_manip_distill.py:142:                    assert grasp_pose_gt_world.shape[1] == 7, "Expected quaternion representation for grasp pose"
+lib/learn/general_manip_distill.py:143:                    grasp_quat_gt_world = grasp_pose_gt_world[:, 3:]  # [B, 4]
+lib/tasks/franka/agents/rsl_rl_ppo_cfg_gomp_stu.py:25:    predict_grasp_rot = True  # this should be same as return_quat in mdp.active_grasp_pose
+lib/tasks/gomp_stu_env_cfg.py:100:        object_grasp_pose = ObsTerm(func=mdp.active_grasp_pose,
+lib/tasks/mdp/observations.py:589:def active_grasp_pose(
+lib/tasks/mdp/observations.py:627:    active_grasp_pose = pre_computed_grasps[torch.arange(env.num_envs, device=env.device), active_idx]
+lib/tasks/mdp/observations.py:628:    active_grasp_pose_w = torch.eye(4, device=env.device).unsqueeze(0).repeat(env.num_envs, 1, 1)
+lib/tasks/mdp/observations.py:629:    active_grasp_pose_w[:, :3, :3] = math_utils.matrix_from_quat(object_quat) @ active_grasp_pose[:, :3, :3]
+lib/tasks/mdp/observations.py:630:    active_grasp_pose_w[:, :3, 3] = math_utils.quat_apply(object_quat, active_grasp_pose[:, :3, 3]) + object_pos
+lib/tasks/mdp/observations.py:635:    active_grasp_posi_w = math_utils.quat_apply(math_utils.quat_from_matrix(active_grasp_pose_w[:, :3, :3]),
+lib/tasks/mdp/observations.py:636:                                                active_grasp_posi_w) + active_grasp_pose_w[:, :3, 3]
+lib/tasks/mdp/observations.py:638:        active_grasp_quat_w = math_utils.quat_from_matrix(active_grasp_pose_w[:, :3, :3])

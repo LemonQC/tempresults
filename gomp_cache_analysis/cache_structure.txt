@@ -1,0 +1,167 @@
+CACHE DIR: /home/soft/cipan/lemon/GOMP_official_cache/assets/grasp_cache
+NUMBER OF FILES: 5
+
+================================================================================
+FILE: fix_random_scale_20objs_512buffer_range0d8-1d2_0ae3e009e3378cc7539d93d381afe041.json
+SIZE: 148010 bytes
+================================================================================
+root: type=builtins.list
+  len=512
+    [0]: type=builtins.dict
+      len=5
+      keys=['usd_path', 'scale', 'random_scale_x', 'random_scale_y', 'random_scale_z']
+        'usd_path': type=builtins.str
+          value=data/GOMP_USD/DGN/usd/sem-Camera-3008d608438d62a96e70c97582b58466-0_060/sem-Camera-3008d608438d62a96e70c97582b58466-0_060.usd
+        'scale': type=builtins.list
+          len=3
+            [0]: type=builtins.float
+              value=1.6
+            [1]: type=builtins.float
+              value=1.6
+        'random_scale_x': type=builtins.float
+          value=1.0
+        'random_scale_y': type=builtins.float
+          value=1.0
+        'random_scale_z': type=builtins.float
+          value=1.0
+    [1]: type=builtins.dict
+      len=5
+      keys=['usd_path', 'scale', 'random_scale_x', 'random_scale_y', 'random_scale_z']
+        'usd_path': type=builtins.str
+          value=data/GOMP_USD/DGN/usd/sem-Clock-f13269cf1c50893d2ea98d69e91ba870-0_120/sem-Clock-f13269cf1c50893d2ea98d69e91ba870-0_120.usd
+        'scale': type=builtins.list
+          len=3
+            [0]: type=builtins.float
+              value=0.8
+            [1]: type=builtins.float
+              value=0.8
+        'random_scale_x': type=builtins.float
+          value=1.0
+        'random_scale_y': type=builtins.float
+          value=1.0
+        'random_scale_z': type=builtins.float
+          value=1.0
+
+================================================================================
+FILE: fix_random_scale_66objs_512buffer_range0d8-1d2_71ca9404fad64477c413307b0163c1e0.json
+SIZE: 137514 bytes
+================================================================================
+root: type=builtins.list
+  len=512
+    [0]: type=builtins.dict
+      len=5
+      keys=['usd_path', 'scale', 'random_scale_x', 'random_scale_y', 'random_scale_z']
+        'usd_path': type=builtins.str
+          value=data/GOMP_USD/ycb/002_master_chef_can.usd
+        'scale': type=builtins.list
+          len=3
+            [0]: type=builtins.float
+              value=1.0
+            [1]: type=builtins.float
+              value=1.0
+        'random_scale_x': type=builtins.float
+          value=1.0
+        'random_scale_y': type=builtins.float
+          value=1.0
+        'random_scale_z': type=builtins.float
+          value=1.0
+    [1]: type=builtins.dict
+      len=5
+      keys=['usd_path', 'scale', 'random_scale_x', 'random_scale_y', 'random_scale_z']
+        'usd_path': type=builtins.str
+          value=data/GOMP_USD/ycb/003_cracker_box.usd
+        'scale': type=builtins.list
+          len=3
+            [0]: type=builtins.float
+              value=1.0
+            [1]: type=builtins.float
+              value=1.0
+        'random_scale_x': type=builtins.float
+          value=1.0
+        'random_scale_y': type=builtins.float
+          value=1.0
+        'random_scale_z': type=builtins.float
+          value=1.0
+
+================================================================================
+FILE: pre_computed_10grasps_1024envs_rm_rs_9f19e071d5069123df7d61c4575d9544.pkl
+SIZE: 6554015 bytes
+================================================================================
+root: type=torch.Tensor
+  shape=(1024, 100, 4, 4)
+  dtype=torch.float32
+  device=cpu
+    numpy: type=numpy.ndarray
+      shape=(1024, 100, 4, 4)
+      dtype=float32
+      finite=1638400/1638400
+      min=-0.9999993443489075
+      max=1.0000005960464478
+      mean=0.07665756344795227
+      sample=[-0.9976271  -0.01759059 -0.06655637  0.06479355  0.01666475 -0.9997576
+  0.014438    0.01775477 -0.06679441  0.01329439  0.99767846 -0.12960888
+  0.          0.          0.          1.         -0.36069366  0.04785623
+ -0.93145573  0.15877908  0.20031142 -0.97140294 -0.12747642  0.027478
+ -0.91092056 -0.23256122  0.34079292 -0.0378013   0.          0.
+  0.          1.        ]
+      first_entry=
+[[-0.9976271  -0.01759059 -0.06655637  0.06479355]
+ [ 0.01666475 -0.9997576   0.014438    0.01775477]
+ [-0.06679441  0.01329439  0.99767846 -0.12960888]
+ [ 0.          0.          0.          1.        ]]
+
+================================================================================
+FILE: pre_computed_10grasps_2048envs_rm_rs_08274434629006eba930c762a76092d1.pkl
+SIZE: 13107627 bytes
+================================================================================
+root: type=torch.Tensor
+  shape=(2048, 100, 4, 4)
+  dtype=torch.float32
+  device=cpu
+    numpy: type=numpy.ndarray
+      shape=(2048, 100, 4, 4)
+      dtype=float32
+      finite=3276800/3276800
+      min=-1.0000003576278687
+      max=1.0
+      mean=0.07130897045135498
+      sample=[-0.62633485 -0.76293576 -0.16010933  0.05193639  0.09040995 -0.27509043
+  0.9571577  -0.1607274  -0.774294    0.5850251   0.24127552 -0.04646311
+  0.          0.          0.          1.          0.9849621  -0.10541842
+ -0.13687922  0.01897848 -0.11666322  0.1785356  -0.97699296  0.16171893
+  0.12743117  0.9782702   0.16355254 -0.05522418  0.          0.
+  0.          1.        ]
+      first_entry=
+[[-0.62633485 -0.76293576 -0.16010933  0.05193639]
+ [ 0.09040995 -0.27509043  0.9571577  -0.1607274 ]
+ [-0.774294    0.5850251   0.24127552 -0.04646311]
+ [ 0.          0.          0.          1.        ]]
+
+================================================================================
+FILE: pre_computed_10grasps_4096envs_rm_rs_2a2698a398eb84453762e09862a236ce.pkl
+SIZE: 26214827 bytes
+================================================================================
+root: type=torch.Tensor
+  shape=(4096, 100, 4, 4)
+  dtype=torch.float32
+  device=cpu
+    numpy: type=numpy.ndarray
+      shape=(4096, 100, 4, 4)
+      dtype=float32
+      finite=6553600/6553600
+      min=-1.0000004768371582
+      max=1.0000007152557373
+      mean=0.07107320427894592
+      sample=[-0.87822926 -0.42265135  0.2237836  -0.04258421 -0.05160774 -0.3814435
+ -0.92295027  0.15588245  0.47544643 -0.82211125  0.31318343 -0.06955358
+  0.          0.          0.          1.          0.9831743  -0.12716071
+ -0.13114013  0.01913976 -0.10907922  0.16716485 -0.9798762   0.16171713
+  0.1465242   0.9776947   0.1504812  -0.05441942  0.          0.
+  0.          1.        ]
+      first_entry=
+[[-0.87822926 -0.42265135  0.2237836  -0.04258421]
+ [-0.05160774 -0.3814435  -0.92295027  0.15588245]
+ [ 0.47544643 -0.82211125  0.31318343 -0.06955358]
+ [ 0.          0.          0.          1.        ]]
+
+FINISHED

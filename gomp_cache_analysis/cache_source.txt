@@ -1,0 +1,31 @@
+lib/tasks/franka/franka_gomp_env_cfg.py:212:        if self.random_scale and self.use_dumped_grasp:
+lib/tasks/franka/franka_gomp_env_cfg.py:224:            random_scale_cache_file_name = f"fix_random_scale_{origin_len}objs_{self.max_num_meta_cache_buffer}buffer_range{str(self.scale_range[0]).replace('.','d')}-{str(self.scale_range[1]).replace('.','d')}_{self.random_scale_cache_identifier}.json"
+lib/tasks/franka/franka_gomp_env_cfg.py:226:            cache_path = os.path.join(pwd, "assets/grasp_cache", random_scale_cache_file_name)
+lib/tasks/franka/franka_gomp_env_cfg.py:269:                if self.use_dumped_grasp:
+lib/tasks/franka/franka_gomp_env_cfg.py:345:        if self.debug or self.use_dumped_grasp:
+lib/tasks/gomp_env_cfg.py:360:    use_dumped_grasp: bool = True  # only single gpu
+lib/tasks/gomp_rl_env.py:32:        if self.use_dumped_grasp:
+lib/tasks/gomp_rl_env.py:35:            assert False, "Recommend using dumped grasps for faster initialization and better reproducibility. (Set use_dumped_grasp to True)"
+lib/tasks/gomp_rl_env.py:39:            pre_computed_grasps_mirrored = self.pre_computed_grasps.clone()
+lib/tasks/gomp_rl_env.py:49:            # pre_computed_grasps_mirrored = rot_z_180 @ pre_computed_grasps_mirrored
+lib/tasks/gomp_rl_env.py:50:            pre_computed_grasps_mirrored = pre_computed_grasps_mirrored @ rot_z_180
+lib/tasks/gomp_rl_env.py:51:            self.pre_computed_grasps = torch.cat([self.pre_computed_grasps, pre_computed_grasps_mirrored],
+lib/tasks/gomp_rl_env.py:58:        self.use_dumped_grasp = cfg.use_dumped_grasp
+lib/tasks/gomp_rl_env.py:334:        self.pre_computed_grasps = []
+lib/tasks/gomp_rl_env.py:365:            self.pre_computed_grasps.append(H.to(cfg.sim.device))  # (G, 4, 4)
+lib/tasks/gomp_rl_env.py:367:        self.pre_computed_grasps = torch.stack(self.pre_computed_grasps, dim=0)  # (N, G, 4, 4)
+lib/tasks/gomp_rl_env.py:381:        self.pre_grasp_cache_identifier_dict = {
+lib/tasks/gomp_rl_env.py:392:        self.pre_grasp_cache_identifier_raw = json.dumps(self.pre_grasp_cache_identifier_dict, sort_keys=True)
+lib/tasks/gomp_rl_env.py:393:        self.pre_grasp_cache_identifier = hashlib.md5(self.pre_grasp_cache_identifier_raw.encode("ascii")).hexdigest()
+lib/tasks/gomp_rl_env.py:396:        pre_grasp_cache_file_name = f"pre_computed_{self.num_grasps_per_object}grasps_{self.num_envs}envs{mass_info}{scale_info}_{self.pre_grasp_cache_identifier}.pkl"
+lib/tasks/gomp_rl_env.py:398:        cache_path = os.path.join(pwd, "assets/grasp_cache", pre_grasp_cache_file_name)
+lib/tasks/gomp_rl_env.py:403:            # with open("assets/pre_computed_10grasps_4096_20251110.pkl", "rb") as f:
+lib/tasks/gomp_rl_env.py:405:                pre_computed_grasps = pickle.load(f)
+lib/tasks/gomp_rl_env.py:406:            self.pre_computed_grasps = torch.tensor(pre_computed_grasps[:self.num_envs],
+lib/tasks/gomp_rl_env.py:415:                pickle.dump(self.pre_computed_grasps.detach().cpu(), f)
+lib/tasks/gomp_rl_env.py:429:        for i in range(self.pre_computed_grasps.shape[1]):
+lib/tasks/gomp_rl_env.py:430:            # for pre_computed_grasps obj_to_w is eye(4)
+lib/tasks/gomp_rl_env.py:431:            grasp_to_obj = self.pre_computed_grasps[:, i, :, :]  # (N, 4, 4)
+lib/tasks/mdp/events.py:116:    grasps = env.pre_computed_grasps[env_ids]
+lib/tasks/mdp/observations.py:626:    pre_computed_grasps = env.pre_computed_grasps.clone()  # (num_envs, G, 4, 4)
+lib/tasks/mdp/observations.py:627:    active_grasp_pose = pre_computed_grasps[torch.arange(env.num_envs, device=env.device), active_idx]
