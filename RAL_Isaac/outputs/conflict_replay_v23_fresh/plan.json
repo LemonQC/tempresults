@@ -1,0 +1,58 @@
+{
+  "protocol": "ral_conflict_replay_plan_v23",
+  "manifest": "/home/soft/cipan/lemon/RAL_Isaac/outputs/conflict_replay_v23_fresh/replay_manifest.json",
+  "contract": "/home/soft/cipan/lemon/RAL_Isaac/assets/sr5_contract.json",
+  "manifest_sha256": "b11f0bd481f49e72a648bf09da111563e718c791af2c9f65f4bbac9ecf7ca90d",
+  "contract_sha256": "22b45ae2c25d0a64c34cb4a3d344e4324cede6e4745e1b41962b3c9fc2bf7a16",
+  "cache": "/home/soft/cipan/lemon/RAL_Isaac/outputs/conflict_protocol_v21",
+  "audit": "/home/soft/cipan/lemon/RAL_Isaac/outputs/conflict_settled_v22",
+  "clearance_m": 0.003,
+  "skips": {
+    "no_fixed_proxy_clearance": 213,
+    "unknown_trial_outcome": 222
+  },
+  "specs": [
+    {
+      "object_id": "gomp_seen_001",
+      "spec": "/home/soft/cipan/lemon/RAL_Isaac/outputs/conflict_replay_v23_fresh/specs/gomp_seen_001.json",
+      "cases": 7
+    },
+    {
+      "object_id": "gomp_seen_002",
+      "spec": "/home/soft/cipan/lemon/RAL_Isaac/outputs/conflict_replay_v23_fresh/specs/gomp_seen_002.json",
+      "cases": 9
+    },
+    {
+      "object_id": "gomp_seen_005",
+      "spec": "/home/soft/cipan/lemon/RAL_Isaac/outputs/conflict_replay_v23_fresh/specs/gomp_seen_005.json",
+      "cases": 4
+    }
+  ],
+  "settings": {
+    "candidates": 3,
+    "controls_per_object": 3,
+    "failures_per_object": 6,
+    "allow_original_pose_seeds": true
+  },
+  "selection_counts": {
+    "gomp_seen_001": {
+      "fresh_seed_from_trial_failure": 126,
+      "fresh_seed_from_positive": 6,
+      "known_success": 0,
+      "historical_failure_proxy_clear": 0
+    },
+    "gomp_seen_002": {
+      "fresh_seed_from_positive": 23,
+      "fresh_seed_from_trial_failure": 33,
+      "known_success": 0,
+      "historical_failure_proxy_clear": 0
+    },
+    "gomp_seen_005": {
+      "fresh_seed_from_positive": 12,
+      "fresh_seed_from_trial_failure": 1,
+      "known_success": 0,
+      "historical_failure_proxy_clear": 0
+    }
+  },
+  "warning": "Exact replay and fresh original-wrapper pose seeds are separate cohorts. Seed historical outcomes are sampling hints only; new physical evidence required. Finite proxy-clear candidates; no ungraspability or causal claims."
+}

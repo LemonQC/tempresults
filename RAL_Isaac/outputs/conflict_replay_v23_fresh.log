@@ -1,0 +1,46 @@
+RUN gomp_seen_001 cases 7
+RAL_BANK_BATCH conflict_0000 positive 1 hard 0 states 1
+CONFLICT_REPLAY 0 fresh_seed_from_positive v21_fixed_open_cache matched True success True
+RAL_BANK_BATCH conflict_0001 positive 0 hard 0 states 1
+CONFLICT_REPLAY 1 fresh_seed_from_trial_failure v21_fixed_open_cache matched True success False
+RAL_BANK_BATCH conflict_0002 positive 0 hard 0 states 1
+CONFLICT_REPLAY 2 fresh_seed_from_trial_failure v21_fixed_open_cache matched True success False
+RAL_BANK_BATCH conflict_0003 positive 1 hard 0 states 1
+CONFLICT_REPLAY 3 fresh_seed_from_trial_failure v21_fixed_open_cache matched True success True
+RAL_BANK_BATCH conflict_0004 positive 1 hard 0 states 1
+CONFLICT_REPLAY 4 fresh_seed_from_trial_failure v21_fixed_open_cache matched True success True
+RAL_BANK_BATCH conflict_0005 positive 1 hard 0 states 1
+CONFLICT_REPLAY 5 fresh_seed_from_trial_failure v21_fixed_open_cache matched True success True
+RAL_BANK_BATCH conflict_0006 positive 0 hard 0 states 1
+CONFLICT_REPLAY 6 fresh_seed_from_trial_failure v21_fixed_open_cache matched True success False
+REPLAY_SUMMARY [{"object_id": "gomp_seen_001", "group": "fresh_seed_from_positive", "protocol": "v21_fixed_open_cache", "planned_states": 1, "completed": 1, "matched": 1, "physical_success": 1, "attempts": 1, "statuses": {"PHYSICAL_GRASP_SUCCESS": 1}}, {"object_id": "gomp_seen_001", "group": "fresh_seed_from_trial_failure", "protocol": "v21_fixed_open_cache", "planned_states": 6, "completed": 6, "matched": 6, "physical_success": 3, "attempts": 12, "statuses": {"LIFT_OR_HOLD_FAILED": 3, "TRACKING_FAILED_PREGRASP": 2, "PLAN_REJECTED_PREGRASP": 2, "TRACKING_FAILED_APPROACH": 2, "PHYSICAL_GRASP_SUCCESS": 3}}, {"object_id": "gomp_seen_002", "group": "fresh_seed_from_positive", "protocol": "v21_fixed_open_cache", "planned_states": 3, "completed": 0, "matched": 0, "physical_success": 0, "attempts": 0, "statuses": {}}, {"object_id": "gomp_seen_002", "group": "fresh_seed_from_trial_failure", "protocol": "v21_fixed_open_cache", "planned_states": 6, "completed": 0, "matched": 0, "physical_success": 0, "attempts": 0, "statuses": {}}, {"object_id": "gomp_seen_005", "group": "fresh_seed_from_positive", "protocol": "v21_fixed_open_cache", "planned_states": 3, "completed": 0, "matched": 0, "physical_success": 0, "attempts": 0, "statuses": {}}, {"object_id": "gomp_seen_005", "group": "fresh_seed_from_trial_failure", "protocol": "v21_fixed_open_cache", "planned_states": 1, "completed": 0, "matched": 0, "physical_success": 0, "attempts": 0, "statuses": {}}]
+RUN gomp_seen_002 cases 9
+RAL_BANK_BATCH conflict_0000 positive 0 hard 0 states 1
+CONFLICT_REPLAY 0 fresh_seed_from_positive v21_fixed_open_cache matched True success False
+RAL_BANK_BATCH conflict_0001 positive 0 hard 0 states 0
+CONFLICT_REPLAY 1 fresh_seed_from_positive v21_fixed_open_cache matched False success False
+RAL_BANK_BATCH conflict_0002 positive 1 hard 0 states 1
+CONFLICT_REPLAY 2 fresh_seed_from_positive v21_fixed_open_cache matched True success True
+RAL_BANK_BATCH conflict_0003 positive 0 hard 0 states 1
+CONFLICT_REPLAY 3 fresh_seed_from_trial_failure v21_fixed_open_cache matched True success False
+RAL_BANK_BATCH conflict_0004 positive 0 hard 0 states 0
+CONFLICT_REPLAY 4 fresh_seed_from_trial_failure v21_fixed_open_cache matched False success False
+RAL_BANK_BATCH conflict_0005 positive 1 hard 0 states 1
+CONFLICT_REPLAY 5 fresh_seed_from_trial_failure v21_fixed_open_cache matched True success True
+RAL_BANK_BATCH conflict_0006 positive 0 hard 0 states 0
+CONFLICT_REPLAY 6 fresh_seed_from_trial_failure v21_fixed_open_cache matched False success False
+RAL_BANK_BATCH conflict_0007 positive 0 hard 0 states 1
+CONFLICT_REPLAY 7 fresh_seed_from_trial_failure v21_fixed_open_cache matched True success False
+RAL_BANK_BATCH conflict_0008 positive 0 hard 0 states 1
+CONFLICT_REPLAY 8 fresh_seed_from_trial_failure v21_fixed_open_cache matched True success False
+REPLAY_SUMMARY [{"object_id": "gomp_seen_001", "group": "fresh_seed_from_positive", "protocol": "v21_fixed_open_cache", "planned_states": 1, "completed": 1, "matched": 1, "physical_success": 1, "attempts": 1, "statuses": {"PHYSICAL_GRASP_SUCCESS": 1}}, {"object_id": "gomp_seen_001", "group": "fresh_seed_from_trial_failure", "protocol": "v21_fixed_open_cache", "planned_states": 6, "completed": 6, "matched": 6, "physical_success": 3, "attempts": 12, "statuses": {"LIFT_OR_HOLD_FAILED": 3, "TRACKING_FAILED_PREGRASP": 2, "PLAN_REJECTED_PREGRASP": 2, "TRACKING_FAILED_APPROACH": 2, "PHYSICAL_GRASP_SUCCESS": 3}}, {"object_id": "gomp_seen_002", "group": "fresh_seed_from_positive", "protocol": "v21_fixed_open_cache", "planned_states": 3, "completed": 3, "matched": 2, "physical_success": 1, "attempts": 4, "statuses": {"TRACKING_FAILED_LIFT": 1, "PLAN_REJECTED_PREGRASP": 1, "TRACKING_FAILED_PREGRASP": 1, "PHYSICAL_GRASP_SUCCESS": 1}}, {"object_id": "gomp_seen_002", "group": "fresh_seed_from_trial_failure", "protocol": "v21_fixed_open_cache", "planned_states": 6, "completed": 6, "matched": 4, "physical_success": 1, "attempts": 10, "statuses": {"LIFT_OR_HOLD_FAILED": 3, "TRACKING_FAILED_PREGRASP": 3, "PLAN_REJECTED_PREGRASP": 3, "PHYSICAL_GRASP_SUCCESS": 1}}, {"object_id": "gomp_seen_005", "group": "fresh_seed_from_positive", "protocol": "v21_fixed_open_cache", "planned_states": 3, "completed": 0, "matched": 0, "physical_success": 0, "attempts": 0, "statuses": {}}, {"object_id": "gomp_seen_005", "group": "fresh_seed_from_trial_failure", "protocol": "v21_fixed_open_cache", "planned_states": 1, "completed": 0, "matched": 0, "physical_success": 0, "attempts": 0, "statuses": {}}]
+RUN gomp_seen_005 cases 4
+RAL_BANK_BATCH conflict_0000 positive 1 hard 0 states 1
+CONFLICT_REPLAY 0 fresh_seed_from_positive v21_fixed_open_cache matched True success True
+RAL_BANK_BATCH conflict_0001 positive 1 hard 0 states 1
+CONFLICT_REPLAY 1 fresh_seed_from_positive v21_fixed_open_cache matched True success True
+RAL_BANK_BATCH conflict_0002 positive 1 hard 0 states 1
+CONFLICT_REPLAY 2 fresh_seed_from_positive v21_fixed_open_cache matched True success True
+RAL_BANK_BATCH conflict_0003 positive 1 hard 0 states 1
+CONFLICT_REPLAY 3 fresh_seed_from_trial_failure v21_fixed_open_cache matched True success True
+REPLAY_SUMMARY [{"object_id": "gomp_seen_001", "group": "fresh_seed_from_positive", "protocol": "v21_fixed_open_cache", "planned_states": 1, "completed": 1, "matched": 1, "physical_success": 1, "attempts": 1, "statuses": {"PHYSICAL_GRASP_SUCCESS": 1}}, {"object_id": "gomp_seen_001", "group": "fresh_seed_from_trial_failure", "protocol": "v21_fixed_open_cache", "planned_states": 6, "completed": 6, "matched": 6, "physical_success": 3, "attempts": 12, "statuses": {"LIFT_OR_HOLD_FAILED": 3, "TRACKING_FAILED_PREGRASP": 2, "PLAN_REJECTED_PREGRASP": 2, "TRACKING_FAILED_APPROACH": 2, "PHYSICAL_GRASP_SUCCESS": 3}}, {"object_id": "gomp_seen_002", "group": "fresh_seed_from_positive", "protocol": "v21_fixed_open_cache", "planned_states": 3, "completed": 3, "matched": 2, "physical_success": 1, "attempts": 4, "statuses": {"TRACKING_FAILED_LIFT": 1, "PLAN_REJECTED_PREGRASP": 1, "TRACKING_FAILED_PREGRASP": 1, "PHYSICAL_GRASP_SUCCESS": 1}}, {"object_id": "gomp_seen_002", "group": "fresh_seed_from_trial_failure", "protocol": "v21_fixed_open_cache", "planned_states": 6, "completed": 6, "matched": 4, "physical_success": 1, "attempts": 10, "statuses": {"LIFT_OR_HOLD_FAILED": 3, "TRACKING_FAILED_PREGRASP": 3, "PLAN_REJECTED_PREGRASP": 3, "PHYSICAL_GRASP_SUCCESS": 1}}, {"object_id": "gomp_seen_005", "group": "fresh_seed_from_positive", "protocol": "v21_fixed_open_cache", "planned_states": 3, "completed": 3, "matched": 3, "physical_success": 3, "attempts": 3, "statuses": {"PHYSICAL_GRASP_SUCCESS": 3}}, {"object_id": "gomp_seen_005", "group": "fresh_seed_from_trial_failure", "protocol": "v21_fixed_open_cache", "planned_states": 1, "completed": 1, "matched": 1, "physical_success": 1, "attempts": 1, "statuses": {"PHYSICAL_GRASP_SUCCESS": 1}}]

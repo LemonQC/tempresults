@@ -1,0 +1,149 @@
+Loading user config located at: '/home/soft/cipan/xlb/isaacsim/kit/data/Kit/Isaac-Sim/4.5/user.config.json'
+[Info] [carb] Logging to file: /home/soft/cipan/xlb/isaacsim/kit/logs/Kit/Isaac-Sim/4.5/kit_20261215_215032.log
+2026-12-15 13:50:32 [0ms] [Warning] [omni.kit.app.plugin] No crash reporter present, dumps uploading isn't available.
+2026-12-15 13:50:32 [1ms] [Warning] [omni.ext.plugin] [ext: rendering_modes] Extensions config 'extension.toml' doesn't exist '/home/soft/cipan/xlb/IsaacLab/apps/rendering_modes' or '/home/soft/cipan/xlb/IsaacLab/apps/rendering_modes/config'
+2026-12-15 13:50:32 [242ms] [Warning] [omni.datastore] OmniHub is inaccessible
+2026-12-15 13:50:32 [359ms] [Warning] [carb.windowing-glfw.plugin] GLFW initialization failed.
+2026-12-15 13:50:32 [359ms] [Warning] [carb] Failed to startup plugin carb.windowing-glfw.plugin (interfaces: [carb::windowing::IGLContext v1.0],[carb::windowing::IWindowing v1.5]) (impl: carb.windowing-glfw.plugin)
+2026-12-15 13:50:32 [502ms] [Warning] [omni.platforminfo.plugin] failed to open the default display.  Can't verify X Server version.
+2026-12-15 13:50:32 [729ms] [Warning] [carb.cudainterop.plugin] CUDA_VISIBLE_DEVICES environment variable is set.
+2026-12-15 13:50:32 [729ms] [Warning] [carb.cudainterop.plugin] Note CUDA device enumeration and Omniverse device enumeration are different.
+2026-12-15 13:50:32 [729ms] [Warning] [carb.cudainterop.plugin] Setting CUDA_VISIBLE_DEVICES can lead to undesired behavior or crashes.
+
+|---------------------------------------------------------------------------------------------|
+| Driver Version: 570.133.07    | Graphics API: Vulkan
+|=============================================================================================|
+| GPU | Name                             | Active | LDA | GPU Memory | Vendor-ID | LUID       |
+|     |                                  |        |     |            | Device-ID | UUID       |
+|     |                                  |        |     |            | Bus-ID    |            |
+|---------------------------------------------------------------------------------------------|
+| 0   | NVIDIA GeForce RTX 4090          | Yes: 0 |     | 24564   MB | 10de      | 0          |
+|     |                                  |        |     |            | 2684      | 8bb6801e.. |
+|     |                                  |        |     |            | 1         |            |
+|=============================================================================================|
+| OS: 20.04.6 LTS (Focal Fossa) ubuntu, Version: 20.04.6, Kernel: 5.15.0-139-generic
+| Processor: Intel(R) Core(TM) i9-14900K
+| Cores: 24 | Logical Cores: 32
+|---------------------------------------------------------------------------------------------|
+| Total Memory (MB): 64012 | Free Memory: 10490
+| Total Page/Swap (MB): 61966 | Free Page/Swap: 17592186044415
+|---------------------------------------------------------------------------------------------|
+2026-12-15 13:50:33 [1,617ms] [Warning] [carb.windowing-glfw.plugin] GLFW initialization failed.
+2026-12-15 13:50:33 [1,617ms] [Warning] [carb] Failed to startup plugin carb.windowing-glfw.plugin (interfaces: [carb::windowing::IGLContext v1.0],[carb::windowing::IWindowing v1.5]) (impl: carb.windowing-glfw.plugin)
+2026-12-15 13:50:33 [1,727ms] [Warning] [carb.windowing-glfw.plugin] GLFW initialization failed.
+2026-12-15 13:50:33 [1,727ms] [Warning] [carb] Failed to startup plugin carb.windowing-glfw.plugin (interfaces: [carb::windowing::IGLContext v1.0],[carb::windowing::IWindowing v1.5]) (impl: carb.windowing-glfw.plugin)
+2026-12-15 13:50:33 [1,821ms] [Warning] [carb.windowing-glfw.plugin] GLFW initialization failed.
+2026-12-15 13:50:33 [1,821ms] [Warning] [carb] Failed to startup plugin carb.windowing-glfw.plugin (interfaces: [carb::windowing::IGLContext v1.0],[carb::windowing::IWindowing v1.5]) (impl: carb.windowing-glfw.plugin)
+2026-12-15 13:50:33 [1,920ms] [Warning] [carb.windowing-glfw.plugin] GLFW initialization failed.
+2026-12-15 13:50:33 [1,920ms] [Warning] [carb] Failed to startup plugin carb.windowxcb_connection_has_error() returned true
+[INFO][AppLauncher]: The argument 'width' will be used to configure the SimulationApp.
+[INFO][AppLauncher]: The argument 'height' will be used to configure the SimulationApp.
+[INFO][AppLauncher]: Using device: cuda:0
+[INFO][AppLauncher]: Loading experience file: /home/soft/cipan/xlb/IsaacLab/apps/isaaclab.python.headless.rendering.kit
+RAL_LIVE {"round": null, "batch": "conflict_0000", "stage": "observe", "physics_world_steps": 160, "candidate_attempts": 0, "wall_time": 1797342642.2294931, "stable_worlds": 1}
+RAL_LIVE {"round": null, "batch": "conflict_0000", "stage": "recorded_candidate_replay", "physics_world_steps": 160, "candidate_attempts": 0, "wall_time": 1797342642.2857966, "wrist_eligible": 1}
+RAL_LIVE {"round": null, "batch": "conflict_0000", "stage": "graspnet_complete", "physics_world_steps": 160, "candidate_attempts": 0, "wall_time": 1797342642.2859633, "inference_seconds": 0.0}
+RAL_LIVE {"round": null, "batch": "conflict_0000", "stage": "candidate_restore", "physics_world_steps": 160, "candidate_attempts": 0, "wall_time": 1797342642.297733, "candidate": 1, "max_candidates": 3, "worlds": 1, "positive_so_far": 0}
+RAL_LIVE {"round": null, "batch": "conflict_0000", "stage": "pregrasp", "physics_world_steps": 584, "candidate_attempts": 0, "wall_time": 1797342643.7668738, "controller": "tensor_free_transit", "active": 1, "completed": 1}
+RAL_LIVE {"round": null, "batch": "conflict_0000", "stage": "approach", "physics_world_steps": 844, "candidate_attempts": 0, "wall_time": 1797342644.5440893, "controller": "tensor_cartesian", "active": 1, "completed": 1}
+RAL_LIVE {"round": null, "batch": "conflict_0000", "stage": "lift", "physics_world_steps": 1004, "candidate_attempts": 0, "wall_time": 1797342645.0046413, "controller": "tensor_cartesian", "active": 1, "completed": 0}
+RAL_LIVE {"round": null, "batch": "conflict_0000", "stage": "candidate_complete", "physics_world_steps": 1084, "candidate_attempts": 1, "wall_time": 1797342645.2613916, "candidate": 1, "seconds": 2.96, "positive_so_far": 0}
+RAL_LIVE {"round": null, "batch": "conflict_0000", "stage": "candidate_restore", "physics_world_steps": 1084, "candidate_attempts": 1, "wall_time": 1797342645.2617023, "candidate": 2, "max_candidates": 3, "worlds": 1, "positive_so_far": 0}
+RAL_LIVE {"round": null, "batch": "conflict_0000", "stage": "pregrasp", "physics_world_steps": 1252, "candidate_attempts": 1, "wall_time": 1797342646.136893, "controller": "tensor_free_transit", "active": 0, "completed": 0}
+RAL_LIVE {"round": null, "batch": "conflict_0000", "stage": "approach", "physics_world_steps": 1252, "candidate_attempts": 1, "wall_time": 1797342646.146267, "controller": "tensor_cartesian", "active": 0, "completed": 0}
+RAL_LIVE {"round": null, "batch": "conflict_0000", "stage": "candidate_complete", "physics_world_steps": 1252, "candidate_attempts": 2, "wall_time": 1797342646.1475668, "candidate": 2, "seconds": 0.89, "positive_so_far": 0}
+RAL_LIVE {"round": null, "batch": "conflict_0000", "stage": "candidate_restore", "physics_world_steps": 1252, "candidate_attempts": 2, "wall_time": 1797342646.1478047, "candidate": 3, "max_candidates": 3, "worlds": 1, "positive_so_far": 0}
+RAL_LIVE {"round": null, "batch": "conflict_0000", "stage": "pregrasp", "physics_world_steps": 1811, "candidate_attempts": 2, "wall_time": 1797342647.9197705, "controller": "tensor_free_transit", "active": 1, "completed": 0}
+RAL_LIVE {"round": null, "batch": "conflict_0000", "stage": "approach", "physics_world_steps": 1811, "candidate_attempts": 2, "wall_time": 1797342647.9292028, "controller": "tensor_cartesian", "active": 0, "completed": 0}
+RAL_LIVE {"round": null, "batch": "conflict_0000", "stage": "candidate_complete", "physics_world_steps": 1811, "candidate_attempts": 3, "wall_time": 1797342647.9308627, "candidate": 3, "seconds": 1.78, "positive_so_far": 0}
+RAL_BANK_BATCH conflict_0000 positive 0 hard 0 states 1
+CONFLICT_REPLAY 0 fresh_seed_from_positive v21_fixed_open_cache matched True success False
+RAL_LIVE {"round": null, "batch": "conflict_0001", "stage": "observe", "physics_world_steps": 2771, "candidate_attempts": 3, "wall_time": 1797342650.7448614, "stable_worlds": 0}
+RAL_LIVE {"round": null, "batch": "conflict_0001", "stage": "recorded_candidate_replay", "physics_world_steps": 2771, "candidate_attempts": 3, "wall_time": 1797342650.7878628, "wrist_eligible": 0}
+RAL_LIVE {"round": null, "batch": "conflict_0001", "stage": "graspnet_complete", "physics_world_steps": 2771, "candidate_attempts": 3, "wall_time": 1797342650.7880282, "inference_seconds": 0.0}
+RAL_BANK_BATCH conflict_0001 positive 0 hard 0 states 0
+CONFLICT_REPLAY 1 fresh_seed_from_positive v21_fixed_open_cache matched False success False
+RAL_LIVE {"round": null, "batch": "conflict_0002", "stage": "observe", "physics_world_steps": 2931, "candidate_attempts": 3, "wall_time": 1797342651.2575254, "stable_worlds": 1}
+RAL_LIVE {"round": null, "batch": "conflict_0002", "stage": "recorded_candidate_replay", "physics_world_steps": 2931, "candidate_attempts": 3, "wall_time": 1797342651.3246784, "wrist_eligible": 1}
+RAL_LIVE {"round": null, "batch": "conflict_0002", "stage": "graspnet_complete", "physics_world_steps": 2931, "candidate_attempts": 3, "wall_time": 1797342651.3248062, "inference_seconds": 0.0}
+RAL_LIVE {"round": null, "batch": "conflict_0002", "stage": "candidate_restore", "physics_world_steps": 2931, "candidate_attempts": 3, "wall_time": 1797342651.3387032, "candidate": 1, "max_candidates": 3, "worlds": 1, "positive_so_far": 0}
+RAL_LIVE {"round": null, "batch": "conflict_0002", "stage": "pregrasp", "physics_world_steps": 3343, "candidate_attempts": 3, "wall_time": 1797342652.5726154, "controller": "tensor_free_transit", "active": 1, "completed": 1}
+RAL_LIVE {"round": null, "batch": "conflict_0002", "stage": "approach", "physics_world_steps": 3407, "candidate_attempts": 3, "wall_time": 1797342652.7846403, "controller": "tensor_cartesian", "active": 1, "completed": 1}
+RAL_LIVE {"round": null, "batch": "conflict_0002", "stage": "lift", "physics_world_steps": 3647, "candidate_attempts": 3, "wall_time": 1797342653.4990306, "controller": "tensor_cartesian", "active": 1, "completed": 1}
+RAL_LIVE {"round": null, "batch": "conflict_0002", "stage": "candidate_complete", "physics_world_steps": 3727, "candidate_attempts": 4, "wall_time": 1797342653.756397, "candidate": 1, "seconds": 2.42, "positive_so_far": 1}
+RAL_BANK_BATCH conflict_0002 positive 1 hard 0 states 1
+CONFLICT_REPLAY 2 fresh_seed_from_positive v21_fixed_open_cache matched True success True
+RAL_LIVE {"round": null, "batch": "conflict_0003", "stage": "observe", "physics_world_steps": 3887, "candidate_attempts": 4, "wall_time": 1797342654.2437832, "stable_worlds": 1}
+RAL_LIVE {"round": null, "batch": "conflict_0003", "stage": "recorded_candidate_replay", "physics_world_steps": 3887, "candidate_attempts": 4, "wall_time": 1797342654.320208, "wrist_eligible": 1}
+RAL_LIVE {"round": null, "batch": "conflict_0003", "stage": "graspnet_complete", "physics_world_steps": 3887, "candidate_attempts": 4, "wall_time": 1797342654.32034, "inference_seconds": 0.0}
+RAL_LIVE {"round": null, "batch": "conflict_0003", "stage": "candidate_restore", "physics_world_steps": 3887, "candidate_attempts": 4, "wall_time": 1797342654.3238857, "candidate": 1, "max_candidates": 3, "worlds": 1, "positive_so_far": 0}
+RAL_LIVE {"round": null, "batch": "conflict_0003", "stage": "pregrasp", "physics_world_steps": 4155, "candidate_attempts": 4, "wall_time": 1797342655.2273695, "controller": "tensor_free_transit", "active": 1, "completed": 1}
+RAL_LIVE {"round": null, "batch": "conflict_0003", "stage": "approach", "physics_world_steps": 4219, "candidate_attempts": 4, "wall_time": 1797342655.4382951, "controller": "tensor_cartesian", "active": 1, "completed": 1}
+RAL_LIVE {"round": null, "batch": "conflict_0003", "stage": "lift", "physics_world_steps": 4459, "candidate_attempts": 4, "wall_time": 1797342656.196442, "controller": "tensor_cartesian", "active": 1, "completed": 1}
+RAL_LIVE {"round": null, "batch": "conflict_0003", "stage": "candidate_complete", "physics_world_steps": 4539, "candidate_attempts": 5, "wall_time": 1797342656.4629471, "candidate": 1, "seconds": 2.14, "positive_so_far": 0}
+RAL_LIVE {"round": null, "batch": "conflict_0003", "stage": "candidate_restore", "physics_world_steps": 4539, "candidate_attempts": 5, "wall_time": 1797342656.463266, "candidate": 2, "max_candidates": 3, "worlds": 1, "positive_so_far": 0}
+RAL_LIVE {"round": null, "batch": "conflict_0003", "stage": "pregrasp", "physics_world_steps": 5079, "candidate_attempts": 5, "wall_time": 1797342658.129058, "controller": "tensor_free_transit", "active": 1, "completed": 0}
+RAL_LIVE {"round": null, "batch": "conflict_0003", "stage": "approach", "physics_world_steps": 5079, "candidate_attempts": 5, "wall_time": 1797342658.1382692, "controller": "tensor_cartesian", "active": 0, "completed": 0}
+RAL_LIVE {"round": null, "batch": "conflict_0003", "stage": "candidate_complete", "physics_world_steps": 5079, "candidate_attempts": 6, "wall_time": 1797342658.139815, "candidate": 2, "seconds": 1.68, "positive_so_far": 0}
+RAL_LIVE {"round": null, "batch": "conflict_0003", "stage": "candidate_restore", "physics_world_steps": 5079, "candidate_attempts": 6, "wall_time": 1797342658.1400268, "candidate": 3, "max_candidates": 3, "worlds": 1, "positive_so_far": 0}
+RAL_LIVE {"round": null, "batch": "conflict_0003", "stage": "pregrasp", "physics_world_steps": 5239, "candidate_attempts": 6, "wall_time": 1797342658.9708939, "controller": "tensor_free_transit", "active": 0, "completed": 0}
+RAL_LIVE {"round": null, "batch": "conflict_0003", "stage": "approach", "physics_world_steps": 5239, "candidate_attempts": 6, "wall_time": 1797342658.9797065, "controller": "tensor_cartesian", "active": 0, "completed": 0}
+RAL_LIVE {"round": null, "batch": "conflict_0003", "stage": "candidate_complete", "physics_world_steps": 5239, "candidate_attempts": 7, "wall_time": 1797342658.9810867, "candidate": 3, "seconds": 0.84, "positive_so_far": 0}
+RAL_BANK_BATCH conflict_0003 positive 0 hard 0 states 1
+CONFLICT_REPLAY 3 fresh_seed_from_trial_failure v21_fixed_open_cache matched True success False
+RAL_LIVE {"round": null, "batch": "conflict_0004", "stage": "observe", "physics_world_steps": 6199, "candidate_attempts": 7, "wall_time": 1797342661.7990055, "stable_worlds": 0}
+RAL_LIVE {"round": null, "batch": "conflict_0004", "stage": "recorded_candidate_replay", "physics_world_steps": 6199, "candidate_attempts": 7, "wall_time": 1797342661.8253896, "wrist_eligible": 0}
+RAL_LIVE {"round": null, "batch": "conflict_0004", "stage": "graspnet_complete", "physics_world_steps": 6199, "candidate_attempts": 7, "wall_time": 1797342661.825545, "inference_seconds": 0.0}
+RAL_BANK_BATCH conflict_0004 positive 0 hard 0 states 0
+CONFLICT_REPLAY 4 fresh_seed_from_trial_failure v21_fixed_open_cache matched False success False
+RAL_LIVE {"round": null, "batch": "conflict_0005", "stage": "observe", "physics_world_steps": 6359, "candidate_attempts": 7, "wall_time": 1797342662.2965524, "stable_worlds": 1}
+RAL_LIVE {"round": null, "batch": "conflict_0005", "stage": "recorded_candidate_replay", "physics_world_steps": 6359, "candidate_attempts": 7, "wall_time": 1797342662.340437, "wrist_eligible": 1}
+RAL_LIVE {"round": null, "batch": "conflict_0005", "stage": "graspnet_complete", "physics_world_steps": 6359, "candidate_attempts": 7, "wall_time": 1797342662.3406086, "inference_seconds": 0.0}
+RAL_LIVE {"round": null, "batch": "conflict_0005", "stage": "candidate_restore", "physics_world_steps": 6359, "candidate_attempts": 7, "wall_time": 1797342662.3456254, "candidate": 1, "max_candidates": 3, "worlds": 1, "positive_so_far": 0}
+RAL_LIVE {"round": null, "batch": "conflict_0005", "stage": "pregrasp", "physics_world_steps": 6719, "candidate_attempts": 7, "wall_time": 1797342663.7664304, "controller": "tensor_free_transit", "active": 1, "completed": 1}
+RAL_LIVE {"round": null, "batch": "conflict_0005", "stage": "approach", "physics_world_steps": 6783, "candidate_attempts": 7, "wall_time": 1797342663.979481, "controller": "tensor_cartesian", "active": 1, "completed": 1}
+RAL_LIVE {"round": null, "batch": "conflict_0005", "stage": "lift", "physics_world_steps": 7023, "candidate_attempts": 7, "wall_time": 1797342664.7230704, "controller": "tensor_cartesian", "active": 1, "completed": 1}
+RAL_LIVE {"round": null, "batch": "conflict_0005", "stage": "candidate_complete", "physics_world_steps": 7103, "candidate_attempts": 8, "wall_time": 1797342664.9705505, "candidate": 1, "seconds": 2.62, "positive_so_far": 1}
+RAL_BANK_BATCH conflict_0005 positive 1 hard 0 states 1
+CONFLICT_REPLAY 5 fresh_seed_from_trial_failure v21_fixed_open_cache matched True success True
+RAL_LIVE {"round": null, "batch": "conflict_0006", "stage": "observe", "physics_world_steps": 8063, "candidate_attempts": 8, "wall_time": 1797342667.6759725, "stable_worlds": 0}
+RAL_LIVE {"round": null, "batch": "conflict_0006", "stage": "recorded_candidate_replay", "physics_world_steps": 8063, "candidate_attempts": 8, "wall_time": 1797342668.1520898, "wrist_eligible": 0}
+RAL_LIVE {"round": null, "batch": "conflict_0006", "stage": "graspnet_complete", "physics_world_steps": 8063, "candidate_attempts": 8, "wall_time": 1797342668.1525834, "inference_seconds": 0.0}
+RAL_BANK_BATCH conflict_0006 positive 0 hard 0 states 0
+CONFLICT_REPLAY 6 fresh_seed_from_trial_failure v21_fixed_open_cache matched False success False
+RAL_LIVE {"round": null, "batch": "conflict_0007", "stage": "observe", "physics_world_steps": 8223, "candidate_attempts": 8, "wall_time": 1797342668.6399336, "stable_worlds": 1}
+RAL_LIVE {"round": null, "batch": "conflict_0007", "stage": "recorded_candidate_replay", "physics_world_steps": 8223, "candidate_attempts": 8, "wall_time": 1797342668.676977, "wrist_eligible": 1}
+RAL_LIVE {"round": null, "batch": "conflict_0007", "stage": "graspnet_complete", "physics_world_steps": 8223, "candidate_attempts": 8, "wall_time": 1797342668.6771438, "inference_seconds": 0.0}
+RAL_LIVE {"round": null, "batch": "conflict_0007", "stage": "candidate_restore", "physics_world_steps": 8223, "candidate_attempts": 8, "wall_time": 1797342668.6817114, "candidate": 1, "max_candidates": 3, "worlds": 1, "positive_so_far": 0}
+RAL_LIVE {"round": null, "batch": "conflict_0007", "stage": "pregrasp", "physics_world_steps": 8495, "candidate_attempts": 8, "wall_time": 1797342669.585175, "controller": "tensor_free_transit", "active": 1, "completed": 1}
+RAL_LIVE {"round": null, "batch": "conflict_0007", "stage": "approach", "physics_world_steps": 8559, "candidate_attempts": 8, "wall_time": 1797342669.8066986, "controller": "tensor_cartesian", "active": 1, "completed": 1}
+RAL_LIVE {"round": null, "batch": "conflict_0007", "stage": "lift", "physics_world_steps": 8799, "candidate_attempts": 8, "wall_time": 1797342670.5746922, "controller": "tensor_cartesian", "active": 1, "completed": 1}
+RAL_LIVE {"round": null, "batch": "conflict_0007", "stage": "candidate_complete", "physics_world_steps": 8879, "candidate_attempts": 9, "wall_time": 1797342670.842087, "candidate": 1, "seconds": 2.16, "positive_so_far": 0}
+RAL_LIVE {"round": null, "batch": "conflict_0007", "stage": "candidate_restore", "physics_world_steps": 8879, "candidate_attempts": 9, "wall_time": 1797342670.8423154, "candidate": 2, "max_candidates": 3, "worlds": 1, "positive_so_far": 0}
+RAL_LIVE {"round": null, "batch": "conflict_0007", "stage": "pregrasp", "physics_world_steps": 9413, "candidate_attempts": 9, "wall_time": 1797342672.418371, "controller": "tensor_free_transit", "active": 1, "completed": 0}
+RAL_LIVE {"round": null, "batch": "conflict_0007", "stage": "approach", "physics_world_steps": 9413, "candidate_attempts": 9, "wall_time": 1797342672.4277034, "controller": "tensor_cartesian", "active": 0, "completed": 0}
+RAL_LIVE {"round": null, "batch": "conflict_0007", "stage": "candidate_complete", "physics_world_steps": 9413, "candidate_attempts": 10, "wall_time": 1797342672.4291537, "candidate": 2, "seconds": 1.59, "positive_so_far": 0}
+RAL_LIVE {"round": null, "batch": "conflict_0007", "stage": "candidate_restore", "physics_world_steps": 9413, "candidate_attempts": 10, "wall_time": 1797342672.4293327, "candidate": 3, "max_candidates": 3, "worlds": 1, "positive_so_far": 0}
+RAL_LIVE {"round": null, "batch": "conflict_0007", "stage": "pregrasp", "physics_world_steps": 9573, "candidate_attempts": 10, "wall_time": 1797342673.286338, "controller": "tensor_free_transit", "active": 0, "completed": 0}
+RAL_LIVE {"round": null, "batch": "conflict_0007", "stage": "approach", "physics_world_steps": 9573, "candidate_attempts": 10, "wall_time": 1797342673.2958426, "controller": "tensor_cartesian", "active": 0, "completed": 0}
+RAL_LIVE {"round": null, "batch": "conflict_0007", "stage": "candidate_complete", "physics_world_steps": 9573, "candidate_attempts": 11, "wall_time": 1797342673.2973416, "candidate": 3, "seconds": 0.87, "positive_so_far": 0}
+RAL_BANK_BATCH conflict_0007 positive 0 hard 0 states 1
+CONFLICT_REPLAY 7 fresh_seed_from_trial_failure v21_fixed_open_cache matched True success False
+RAL_LIVE {"round": null, "batch": "conflict_0008", "stage": "observe", "physics_world_steps": 9741, "candidate_attempts": 11, "wall_time": 1797342673.8037934, "stable_worlds": 1}
+RAL_LIVE {"round": null, "batch": "conflict_0008", "stage": "recorded_candidate_replay", "physics_world_steps": 9741, "candidate_attempts": 11, "wall_time": 1797342673.8478553, "wrist_eligible": 1}
+RAL_LIVE {"round": null, "batch": "conflict_0008", "stage": "graspnet_complete", "physics_world_steps": 9741, "candidate_attempts": 11, "wall_time": 1797342673.848, "inference_seconds": 0.0}
+RAL_LIVE {"round": null, "batch": "conflict_0008", "stage": "candidate_restore", "physics_world_steps": 9741, "candidate_attempts": 11, "wall_time": 1797342673.85092, "candidate": 1, "max_candidates": 3, "worlds": 1, "positive_so_far": 0}
+RAL_LIVE {"round": null, "batch": "conflict_0008", "stage": "pregrasp", "physics_world_steps": 10017, "candidate_attempts": 11, "wall_time": 1797342674.8014119, "controller": "tensor_free_transit", "active": 1, "completed": 1}
+RAL_LIVE {"round": null, "batch": "conflict_0008", "stage": "approach", "physics_world_steps": 10145, "candidate_attempts": 11, "wall_time": 1797342675.213027, "controller": "tensor_cartesian", "active": 1, "completed": 1}
+RAL_LIVE {"round": null, "batch": "conflict_0008", "stage": "lift", "physics_world_steps": 10385, "candidate_attempts": 11, "wall_time": 1797342675.9846973, "controller": "tensor_cartesian", "active": 1, "completed": 1}
+RAL_LIVE {"round": null, "batch": "conflict_0008", "stage": "candidate_complete", "physics_world_steps": 10465, "candidate_attempts": 12, "wall_time": 1797342676.268612, "candidate": 1, "seconds": 2.42, "positive_so_far": 0}
+RAL_LIVE {"round": null, "batch": "conflict_0008", "stage": "candidate_restore", "physics_world_steps": 10465, "candidate_attempts": 12, "wall_time": 1797342676.268847, "candidate": 2, "max_candidates": 3, "worlds": 1, "positive_so_far": 0}
+RAL_LIVE {"round": null, "batch": "conflict_0008", "stage": "pregrasp", "physics_world_steps": 11211, "candidate_attempts": 12, "wall_time": 1797342678.813117, "controller": "tensor_free_transit", "active": 1, "completed": 0}
+RAL_LIVE {"round": null, "batch": "conflict_0008", "stage": "approach", "physics_world_steps": 11211, "candidate_attempts": 12, "wall_time": 1797342678.8224156, "controller": "tensor_cartesian", "active": 0, "completed": 0}
+RAL_LIVE {"round": null, "batch": "conflict_0008", "stage": "candidate_complete", "physics_world_steps": 11211, "candidate_attempts": 13, "wall_time": 1797342678.823881, "candidate": 2, "seconds": 2.55, "positive_so_far": 0}
+RAL_LIVE {"round": null, "batch": "conflict_0008", "stage": "candidate_restore", "physics_world_steps": 11211, "candidate_attempts": 13, "wall_time": 1797342679.3612254, "candidate": 3, "max_candidates": 3, "worlds": 1, "positive_so_far": 0}
+RAL_LIVE {"round": null, "batch": "conflict_0008", "stage": "pregrasp", "physics_world_steps": 11371, "candidate_attempts": 13, "wall_time": 1797342680.2281795, "controller": "tensor_free_transit", "active": 0, "completed": 0}
+RAL_LIVE {"round": null, "batch": "conflict_0008", "stage": "approach", "physics_world_steps": 11371, "candidate_attempts": 13, "wall_time": 1797342680.2375357, "controller": "tensor_cartesian", "active": 0, "completed": 0}
+RAL_LIVE {"round": null, "batch": "conflict_0008", "stage": "candidate_complete", "physics_world_steps": 11371, "candidate_attempts": 14, "wall_time": 1797342680.238848, "candidate": 3, "seconds": 0.88, "positive_so_far": 0}
+RAL_BANK_BATCH conflict_0008 positive 0 hard 0 states 1
+CONFLICT_REPLAY 8 fresh_seed_from_trial_failure v21_fixed_open_cache matched True success False
