@@ -1666,6 +1666,19 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
                 raise ValueError("Conflict replay provenance mismatch")
             reports=[]
             for k,rec in enumerate(source["cases"]):
+                identity=rec.get("identity_mode","exact_composed")
+                if identity=="exact_composed":
+                    if rec["recorded_asset_sha256"]!=source["asset_sha256"]:
+                        raise ValueError("Exact replay record hash mismatch")
+                elif identity=="original_wrapper_pose_seed":
+                    if (rec["recorded_asset_sha256"]!=rows[0].get("original_source_sha256")
+                        or rec["recorded_asset_sha256"]==source["asset_sha256"]
+                        or rec["group"] not in ("fresh_seed_from_positive","fresh_seed_from_trial_failure")
+                        or rec["kind"]!="v21_fixed_open_cache"
+                        or not all("conflict_local_tcp" in c and "conflict_sweep_vertices" in c for c in rec["candidates"])):
+                        raise ValueError("Invalid fresh pose seed provenance")
+                else:
+                    raise ValueError("Unknown replay identity mode")
                 folder=a.out/"batches"/f"conflict_{k:04d}"
                 folder.mkdir(parents=True,exist_ok=True)
                 pose=t(rec["pose_local"]).reshape(1,7);pose[:,:3]+=o
@@ -1683,7 +1696,7 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
                 states,_=evaluate_once(folder,matched,"conflict_cache_replay",[rec["state_id"]],a.seed,settle,regression_candidate=candidates)
                 case.close(states)
                 trials=states[0]["trials"] if states else []
-                reports.append(dict(case=k,source_state_id=rec["state_id"],group=rec["group"],protocol=rec["kind"],recorded_outcome=rec["recorded_outcome"],recorded_asset_sha256=rec["recorded_asset_sha256"],matched_pose=bool(matched[0]),position_error_m=cpu(dp),rotation_error_rad=cpu(dr),planned_candidates=len(candidates),physical_success=bool(states and states[0]["physical_success"]),trials=trials))
+                reports.append(dict(case=k,source_state_id=rec["state_id"],group=rec["group"],identity_mode=identity,historical_outcome_sampling_hint=rec["recorded_outcome"],recorded_outcome=rec["recorded_outcome"],recorded_asset_sha256=rec["recorded_asset_sha256"],executed_asset_sha256=source["asset_sha256"],matched_pose=bool(matched[0]),position_error_m=cpu(dp),rotation_error_rad=cpu(dr),planned_candidates=len(candidates),physical_success=bool(states and states[0]["physical_success"]),trials=trials))
                 write(a.out/"conflict_replay_result.json",dict(protocol="ral_conflict_cache_replay_result_v1",object_id=rows[0]["object_id"],controller=config["grasp_controller_revision"],training=False,graspnet_calls=0,cases=reports))
                 print("CONFLICT_REPLAY",k,rec["group"],rec["kind"],"matched",bool(matched[0]),"success",reports[-1]["physical_success"],flush=True)
             return 0
