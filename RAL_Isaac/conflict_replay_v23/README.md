@@ -11,3 +11,15 @@ Reuses outputs/conflict_protocol_v21, outputs/conflict_settled_v22, source state
 Manifest verifies the original asset and exact composed file used in V2.1. Historical records must match the composed hash exactly; original-wrapper-only aliases are not physically replayed. 1170 mismatches from V2.2 remain unresolved; no bypass. The selected historical records are not random independent population samples. No actual failed state is claimed impossible. Residual conflict states are not deliberately collided. Standalone usd-core is excluded from subprocess PYTHONPATH.
 
 `--prepare-only` writes plan, exact replay manifest, per-object specs and eligibility.csv without simulator startup. `--run-prepared` runs the same plan (completed object runs reused, partial evidence archived). Use a new --out for new selection. Summary JSON and replay_cases.csv distinguish missing results, reset mismatch, planning rejection, physical attempts and success. Inspect physical/<id>/console.log and raw trial files if incomplete. No new dependencies beyond existing numpy/scipy/Isaac environment. This integration has not been executed in Isaac on the workstation yet; run selftest first.
+
+## Recovery when all historical records use original-wrapper hashes
+
+Strict exact replay remains the default. The optional recovery mode uses only poses and joint snapshots whose recorded hash equals the verified original source hash and whose V22 audit identity agrees. It executes fresh grasp trials using V21's verified localized USD and cached object-local candidates. It does **not** assume physical equivalence of wrapper and localized assets, does not replay old successful TCPs for these seeds, and does not inherit historical labels. The fresh_seed_from_positive / fresh_seed_from_trial_failure groups describe sampling hints, not current physical outcomes; do not pool them with exact replay. The same settling, restored pose, actual fixed-open proxy clearance and physical contact/lift/hold gates still apply.
+
+```bash
+python conflict_replay_v23/run_replay.py --selftest
+python -u conflict_replay_v23/run_replay.py --allow-original-pose-seeds --out outputs/conflict_replay_v23_fresh --prepare-only
+python -u conflict_replay_v23/run_replay.py --out outputs/conflict_replay_v23_fresh --run-prepared
+```
+
+Use a new output directory if the previous attempt already created plan.json. Unknown hashes and stale audit identities remain excluded. Empty prepared plans cannot be run. This patch has not been tested on the Isaac workstation.
