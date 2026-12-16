@@ -459,7 +459,10 @@ def main():
 
     device = torch.device(args.device if args.device == "cpu" or torch.cuda.is_available() else "cpu")
     model = FExecNet(META_DIM).to(device)
+    pos_weight_value = min(max(train_counts[0] / max(1, train_counts[1]), 0.5), 5.0)
+    pos_weight = torch.tensor([pos_weight_value], dtype=torch.float32, device=device)
     optimizer = torch.optim.AdamW(model.parameters(), lr=8e-4, weight_decay=1e-4)
+    report["training_pos_weight"] = pos_weight_value
     best_score = -1.0
     best_loss = float("inf")
     history = []
@@ -476,7 +479,7 @@ def main():
             obj = obj + torch.randn_like(obj) * 0.0015
             scene = scene + torch.randn_like(scene) * 0.0015
             logits = model(obj, scene, meta)
-            loss = nn.functional.binary_cross_entropy_with_logits(logits, labels)
+            loss = nn.functional.binary_cross_entropy_with_logits(logits, labels, pos_weight=pos_weight)
             if not torch.isfinite(loss):
                 raise RuntimeError("nonfinite F_exec loss")
             optimizer.zero_grad(set_to_none=True)
@@ -503,6 +506,7 @@ def main():
                 model=model.state_dict(),
                 epoch=epoch + 1,
                 metrics=val_metrics,
+                training_pos_weight=pos_weight_value,
                 normalization=dict(point_offset=POINT_OFFSET.tolist(), point_scale=POINT_SCALE),
                 formal_ready=False,
                 training_scope="development only; same-object pose-bin holdout",
