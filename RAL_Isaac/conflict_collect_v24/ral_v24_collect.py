@@ -10,10 +10,14 @@ from ral_isaac_tensor_executor import TensorExecutor
 from cache_tools import read, sha, candidate_order
 
 BUDGETS=(1,3,10,30)
-def label(trials,geometry,selected):
+def label(trials,geometry,selected,checks=None):
     if any(x["physical_success"] for x in trials):return "PHYSICAL_SUCCESS"
     if not geometry:return "NO_FIXED_PROXY_CLEAR_CANDIDATE"
-    if not selected:return "ENDPOINT_PREFLIGHT_UNRESOLVED"
+    if not selected:
+        checks=checks or []
+        if any(x.get("path_preflight_passed") and x.get("proxy_clearance_passed") is False for x in checks):
+            return "NO_FIXED_PROXY_CANDIDATE_AFTER_SYMMETRY"
+        return "NO_EXECUTABLE_PATH_CANDIDATE"
     if len(trials)!=selected or any(x["status"].startswith(("RESET_","PLAN_","TRACKING_","PROXY_")) for x in trials):return "EXECUTION_UNRESOLVED"
     return "FINITE_PHYSICAL_TRIAL_FAILURE" if trials else "NO_PHYSICAL_TRIAL"
 
@@ -33,13 +37,13 @@ def run(a,sim,robot,obj,ctl,joint_ik,o,order,envs,rows,dt,physics,drop,snapshot,
     if not len(T) or V.ndim!=3 or V.shape[0]!=len(T) or valid.shape!=(len(T),) or W.shape!=(len(T),) or not np.isfinite(T).all() or not np.isfinite(V).all() or not np.isfinite(W).all():raise ValueError("Invalid fixed cache")
     vertices=t(V);mask=torch.as_tensor(valid,device=dev);exe=TensorExecutor(robot,ctl,joint_ik,o,physics,dt)
     total=collections.Counter();hist=collections.Counter();budget={str(k):collections.Counter() for k in BUDGETS if k<=a.top_k};rounds=[]
-    write(a.out/"v24_provenance.json",dict(protocol="ral_v24_1_fixed_cache_fresh",candidate_orientation_revision="ik_selected_symmetry_propagated",object_id=oid,asset_sha256=row["source_sha256"],cache_sha256=sha(cache/oid/"cache.npz"),cache_meta_sha256=sha(cache/oid/"meta.json"),clearance_m=eps,search_budget=search,physical_budget=a.top_k,worlds=n,seed=a.seed,privileged_pose=True,gpu_geometry=True,graspnet_calls=0,training=False))
+    write(a.out/"v24_provenance.json",dict(protocol="ral_v24_2_fixed_cache_execution_path",candidate_orientation_revision="shared_pregrasp_approach_lift_path_preflight",object_id=oid,asset_sha256=row["source_sha256"],cache_sha256=sha(cache/oid/"cache.npz"),cache_meta_sha256=sha(cache/oid/"meta.json"),clearance_m=eps,search_budget=search,physical_budget=a.top_k,worlds=n,seed=a.seed,privileged_pose=True,gpu_geometry=True,graspnet_calls=0,training=False))
     start=time.monotonic()
     def publish(status):
-        write(a.out/"v24_summary.json",dict(protocol="ral_v24_1_fixed_cache_fresh",status=status,object_id=oid,worlds=n,rounds_completed=len(rounds),rounds_requested=a.rounds,totals=dict(total),trial_statuses=dict(hist),budget={k:dict(v) for k,v in budget.items()},rounds=rounds,wall_seconds=time.monotonic()-start,formal_ready=False))
+        write(a.out/"v24_summary.json",dict(protocol="ral_v24_2_fixed_cache_execution_path",status=status,object_id=oid,worlds=n,rounds_completed=len(rounds),rounds_requested=a.rounds,totals=dict(total),trial_statuses=dict(hist),budget={k:dict(v) for k,v in budget.items()},rounds=rounds,wall_seconds=time.monotonic()-start,formal_ready=False))
     publish("RUNNING")
     for r in range(a.rounds):
-        tick=time.monotonic();context.update(round=r,batch=f"r{r:07d}_v24")
+        tick=time.monotonic();context.update(round=r,batch=f"r{r:07d}_v242")
         rng=np.random.default_rng(a.seed+10007*r)
         stable,settle=drop(rng,r,reference_poses=[None]*n);snap=snapshot()
         pose=snap["pose"];rot=matrix_from_quat(pose[:,3:7]);local=pose[:,:3]-o
@@ -77,7 +81,7 @@ def run(a,sim,robot,obj,ctl,joint_ik,o,order,envs,rows,dt,physics,drop,snapshot,
                 clearance_ge_threshold=clearance_ge_threshold,clearance_ge_3mm=clearance_ge_3mm,
                 clearance_ge_10mm=clearance_ge_10mm,max_proxy_clearance_m=best_margin,
                 best_candidate_id=best_candidate_id,proxy_clearance_quantiles_m=margin_quantiles,
-                proposal_count=len(pool),endpoint_checks=[],selected_ids=[]))
+                proposal_count=len(pool),endpoint_checks=[],trajectory_checks=[],selected_ids=[]))
         selected=[[] for _ in envs]
         for k in range(max(map(len,pools),default=0)):
             active=torch.tensor([bool(stable[i]) and k<len(pools[i]) and len(selected[i])<a.top_k for i in range(n)],dtype=torch.bool,device=dev)
@@ -86,10 +90,24 @@ def run(a,sim,robot,obj,ctl,joint_ik,o,order,envs,rows,dt,physics,drop,snapshot,
             ix=torch.where(active)[0].cpu().tolist()
             for i in ix:
                 b=pools[i][k];gp[i]=t(b["tcp"]);gq[i]=quat_from_matrix(t(b["rotation"]));direction[i]=t(b["approach"])
-            chosen_q,ok,flip=exe.choose_grasp_orientation(gp,gq,direction,active)
+            chosen_q,ok,flip,path_diag=exe.choose_grasp_orientation_path(gp,gq,direction,active)
             for i in ix:
                 b=pools[i][k]
-                check=dict(candidate_id=b["candidate_id"],proposal_rank=b["proposal_rank"],passed=bool(ok[i]),symmetry_flipped=bool(flip[i]),selected=False)
+                path_info={}
+                for phase_name in ("pregrasp","approach","lift"):
+                    phase=path_diag["phases"][phase_name]
+                    clear_value=float(phase["min_clearance_m"][i])
+                    step_value=float(phase["max_joint_step_rad"][i])
+                    error_value=float(phase["max_path_error_m"][i])
+                    path_info[phase_name]=dict(
+                        passed=bool(phase["passed"][i]),
+                        min_clearance_m=clear_value if math.isfinite(clear_value) else None,
+                        max_joint_step_rad=step_value if math.isfinite(step_value) else None,
+                        max_path_error_m=error_value if math.isfinite(error_value) else None,
+                        segments=int(phase["segments"]))
+                check=dict(candidate_id=b["candidate_id"],proposal_rank=b["proposal_rank"],
+                    passed=bool(ok[i]),path_preflight_passed=bool(ok[i]),path_preflight=path_info,
+                    symmetry_flipped=bool(flip[i]),selected=False)
                 if bool(ok[i]):
                     # IMPORTANT: the IK preflight may choose the 180-degree
                     # parallel-jaw symmetry. Carry that exact orientation into
@@ -107,12 +125,13 @@ def run(a,sim,robot,obj,ctl,joint_ik,o,order,envs,rows,dt,physics,drop,snapshot,
                         chosen=dict(b,rank=len(selected[i])+1,rotation=rw.tolist(),approach=rw[:,2].tolist(),
                                     conflict_local_rotation=r_local.tolist(),conflict_sweep_vertices=sweep_new.tolist(),
                                     score=chosen_margin,finger_clearance_m=chosen_margin,
-                                    symmetry_flipped=bool(flip[i]),endpoint_preflight=True)
+                                    symmetry_flipped=bool(flip[i]),endpoint_preflight=True,trajectory_preflight=True)
                         selected[i].append(chosen);audits[i]["selected_ids"].append(b["candidate_id"]);check["selected"]=True
                 audits[i]["endpoint_checks"].append(check)
+                audits[i]["trajectory_checks"].append(check)
         folder=a.out/"batches"/context["batch"];folder.mkdir(parents=True,exist_ok=True)
         write(folder/"v24_geometry.json",dict(records=audits))
-        progress("v24_endpoint_complete",stable=int(stable.sum()),selected=sum(map(len,selected)))
+        progress("v24_trajectory_preflight_complete",stable=int(stable.sum()),selected=sum(map(len,selected)))
         states,_=evaluate(folder,stable,"v24_fresh_random",[None]*n,a.seed+10007*r,settle,manual_candidates=selected)
         by={b["env"]:b for b in states};records=[];cnt=collections.Counter()
         for i,e in enumerate(envs):
@@ -121,7 +140,7 @@ def run(a,sim,robot,obj,ctl,joint_ik,o,order,envs,rows,dt,physics,drop,snapshot,
                 status="SETTLING_UNRESOLVED";rec=dict(env=e,object_id=oid,label=status,geometry=au,pose_local=cpu(torch.cat((local[i],pose[i,3:7]))),trials=[])
             elif b is None:raise RuntimeError("Stable environment missing from evaluator")
             else:
-                cnt["stable"]+=1;tr=b["trials"];status=label(tr,au["geometry_count"],len(selected[i]))
+                cnt["stable"]+=1;tr=b["trials"];status=label(tr,au["geometry_count"],len(selected[i]),au["trajectory_checks"])
                 rec=dict(b,label=status,geometry=au,physical_transition=False)
                 for x in tr:hist[x["status"]]+=1
                 cnt["candidate_attempts"]+=len(tr)
@@ -137,7 +156,7 @@ def run(a,sim,robot,obj,ctl,joint_ik,o,order,envs,rows,dt,physics,drop,snapshot,
                 if len(selected[i])>=k:v["selected_at_least_budget"]+=1
                 if bool(stable[i]) and len(tr)<k and not any(x["physical_success"] for x in tr):v["short_pool_no_success"]+=1
         total.update(cnt);rounds.append(dict(round=r,seconds=time.monotonic()-tick,**dict(cnt)))
-        write(folder/"states.json",dict(protocol="ral_v24_fixed_cache_fresh",states=records,training=False))
+        write(folder/"states.json",dict(protocol="ral_v24_2_fixed_cache_execution_path",states=records,training=False))
         write(done_dir/f"round_{r:07d}.json",dict(round=r,states=records,transitions=[],random_requested=n,stable_random=int(stable.sum())))
         publish("RUNNING");print("V24_ROUND",oid,r,dict(cnt),flush=True)
     publish("COMPLETE");return 0
