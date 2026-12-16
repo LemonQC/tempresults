@@ -1,0 +1,29 @@
+name: constraint-reverse-v1-check
+
+on:
+  push:
+    branches:
+      - v25-constraint-reverse-v1
+    paths:
+      - "RAL_Isaac/constraint_reverse_v1/**"
+
+jobs:
+  geometry-and-syntax:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.10"
+      - name: Install geometry dependency
+        run: python -m pip install numpy
+      - name: Compile Python sources
+        run: |
+          python -m py_compile RAL_Isaac/constraint_reverse_v1/planner.py
+          python -m py_compile RAL_Isaac/constraint_reverse_v1/run_v1.py
+      - name: Run geometry self-test
+        run: python RAL_Isaac/constraint_reverse_v1/planner.py
+      - name: Check shell launchers
+        run: |
+          bash -n RAL_Isaac/constraint_reverse_v1/run_plan_pilot.sh
+          bash -n RAL_Isaac/constraint_reverse_v1/run_execute_pilot.sh
