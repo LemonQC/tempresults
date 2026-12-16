@@ -114,7 +114,8 @@ class TensorExecutor:
                 min_clearance_m=self.cpu(torch.where(other,a1["min_clearance"],a0["min_clearance"])),
                 max_joint_step_rad=self.cpu(torch.where(other,a1["max_joint_step"],a0["max_joint_step"])),
                 max_path_error_m=self.cpu(torch.where(other,a1["max_path_error"],a0["max_path_error"])),
-                segments=max(a0["segments"],a1["segments"]))
+                segments=self.cpu(torch.where(other,torch.full((self.n,),a1["segments"],device=self.device),
+                    torch.full((self.n,),a0["segments"],device=self.device))))
         chosen_clear=torch.stack([torch.where(other,plans[1][k]["min_clearance"],plans[0][k]["min_clearance"]) for k in ("pregrasp","approach","lift")]).amin(0)
         diagnostics=dict(phases=phases,path_preflight_passed=self.cpu(ok),symmetry_flipped=self.cpu(other),
             min_clearance_m=self.cpu(chosen_clear),
