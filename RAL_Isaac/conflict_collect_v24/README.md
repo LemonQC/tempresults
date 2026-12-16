@@ -20,7 +20,7 @@ V24.2 remains a privileged-pose, fixed-cache, no-interaction, no-learning engine
 
 ## Frozen V21 cache location
 
-The V21 cache is a required frozen input and is not recreated by V24.2. The default is `RAL_Isaac/outputs/conflict_protocol_v21`. If this checkout is `tempresults/RAL_Isaac`, the launcher also checks the sibling canonical checkout at `../.. /RAL_Isaac/outputs/conflict_protocol_v21` (resolved automatically only when `run_config.json` and all selected objects' `cache.npz` / `meta.json` files exist).
+The V21 cache is a required frozen input and is not recreated by V24.2. The default is `RAL_Isaac/outputs/conflict_protocol_v21`. If this checkout is `tempresults/RAL_Isaac`, the launcher also checks the sibling canonical checkout at `../../RAL_Isaac/outputs/conflict_protocol_v21` (resolved automatically only when `run_config.json` and all selected objects' `cache.npz` / `meta.json` files exist).
 
 If your cache is elsewhere, pass its absolute directory explicitly:
 
