@@ -66,11 +66,30 @@ def run(a,sim,robot,obj,ctl,joint_ik,o,order,envs,rows,dt,physics,drop,snapshot,
             ix=torch.where(active)[0].cpu().tolist()
             for i in ix:
                 b=pools[i][k];gp[i]=t(b["tcp"]);gq[i]=quat_from_matrix(t(b["rotation"]));direction[i]=t(b["approach"])
-            _,ok,flip=exe.choose_grasp_orientation(gp,gq,direction,active)
+            chosen_q,ok,flip=exe.choose_grasp_orientation(gp,gq,direction,active)
             for i in ix:
-                b=pools[i][k];audits[i]["endpoint_checks"].append(dict(candidate_id=b["candidate_id"],proposal_rank=b["proposal_rank"],passed=bool(ok[i]),symmetry_flipped=bool(flip[i])))
+                b=pools[i][k]
+                check=dict(candidate_id=b["candidate_id"],proposal_rank=b["proposal_rank"],passed=bool(ok[i]),symmetry_flipped=bool(flip[i]),selected=False)
                 if bool(ok[i]):
-                    selected[i].append(dict(b,rank=len(selected[i])+1));audits[i]["selected_ids"].append(b["candidate_id"])
+                    # IMPORTANT: the IK preflight may choose the 180-degree
+                    # parallel-jaw symmetry. Carry that exact orientation into
+                    # execution AND into the object-local replay geometry.
+                    rw=np.asarray(cpu(matrix_from_quat(chosen_q[i])),dtype=np.float64)
+                    r_old=np.asarray(b["conflict_local_rotation"],dtype=np.float64)
+                    r_local=rr[i].T@rw
+                    delta=r_local@r_old.T
+                    tcp_local=np.asarray(b["conflict_local_tcp"],dtype=np.float64)
+                    sweep_old=np.asarray(b["conflict_sweep_vertices"],dtype=np.float64)
+                    sweep_new=(sweep_old-tcp_local)@delta.T+tcp_local
+                    chosen_margin=float((sweep_new@rr[i,2,:]).min()+local[i,2])
+                    check.update(chosen_proxy_clearance_m=chosen_margin,proxy_clearance_passed=bool(chosen_margin>=eps))
+                    if chosen_margin>=eps:
+                        chosen=dict(b,rank=len(selected[i])+1,rotation=rw.tolist(),approach=rw[:,2].tolist(),
+                                    conflict_local_rotation=r_local.tolist(),conflict_sweep_vertices=sweep_new.tolist(),
+                                    score=chosen_margin,finger_clearance_m=chosen_margin,
+                                    symmetry_flipped=bool(flip[i]),endpoint_preflight=True)
+                        selected[i].append(chosen);audits[i]["selected_ids"].append(b["candidate_id"]);check["selected"]=True
+                audits[i]["endpoint_checks"].append(check)
         folder=a.out/"batches"/context["batch"];folder.mkdir(parents=True,exist_ok=True)
         write(folder/"v24_geometry.json",dict(records=audits))
         progress("v24_endpoint_complete",stable=int(stable.sum()),selected=sum(map(len,selected)))
