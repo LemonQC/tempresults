@@ -104,7 +104,7 @@ def run(a,sim,robot,obj,ctl,joint_ik,o,order,envs,rows,dt,physics,drop,snapshot,
                         min_clearance_m=clear_value if math.isfinite(clear_value) else None,
                         max_joint_step_rad=step_value if math.isfinite(step_value) else None,
                         max_path_error_m=error_value if math.isfinite(error_value) else None,
-                        segments=int(phase["segments"]))
+                        segments=int(phase["segments"][i]))
                 check=dict(candidate_id=b["candidate_id"],proposal_rank=b["proposal_rank"],
                     passed=bool(ok[i]),path_preflight_passed=bool(ok[i]),path_preflight=path_info,
                     symmetry_flipped=bool(flip[i]),selected=False)
