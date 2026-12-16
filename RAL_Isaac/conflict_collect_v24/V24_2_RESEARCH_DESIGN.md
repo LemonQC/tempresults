@@ -272,3 +272,53 @@ Still to implement after the V24.2 pilot:
 - learned push policy and baselines.
 
 The V24.2 branch is an engineering step and a research-data foundation, not yet the final algorithm.
+
+
+## 10. Framework overview
+
+The intended framework has three connected parts: (A) candidate-level execution-aware graspability evaluation, (B) matched physical transition data and learning, and (C) closed-loop deployment. No desired object pose is specified.
+
+```mermaid
+flowchart TB
+  subgraph A["A. Matched physical data and executable-grasp labels"]
+    S0["Restore the same initial scene\nobject state + robot state + environment"]
+    S0 --> DA["Branch A: direct grasp"]
+    S0 --> PB["Branch B: physical push"]
+    DA --> DRES["Record actual grasp / lift / hold outcome"]
+    PB --> PUSH["Execute parameterized push\ncontact point, direction, height, stroke"]
+    PUSH --> SET["Physical settling and re-observation"]
+    SET --> REFRESH["Refresh grasp proposals from new observation"]
+    REFRESH --> EVAL["Candidate-level execution evaluator"]
+    EVAL --> PRES["Record path stages and physical grasp / lift / hold"]
+    DRES --> PAIR["Matched transition dataset"]
+    PRES --> PAIR
+  end
+
+  subgraph B["B. Learning"]
+    PAIR --> LABEL["Train calibrated execution-aware graspability predictor"]
+    LABEL --> FIELD["Per-candidate outputs:\ngeometry / IK / path / collision / lift-hold likelihood"]
+    FIELD --> POLICY["Train push policy to improve executable graspability"]
+    POLICY --> REWARD["Reward: field improvement + physical success\n- interaction cost - risk"]
+    REWARD --> POLICY
+  end
+
+  subgraph C["C. Closed-loop deployment"]
+    OBS["RGB-D / point cloud + robot proprioception\n+ local environment geometry"] --> PROP["Generate grasp candidates"]
+    PROP --> EVAL2["Evaluate each candidate from current robot state"]
+    EVAL2 --> SCORE["Execution-aware graspability"]
+    SCORE --> DEC{"Reliable executable grasp exists?"}
+    DEC -->|Yes| GRASP["Execute selected pregrasp / approach / grasp / lift"]
+    GRASP --> VERIFY["Verify physical lift and hold"]
+    VERIFY --> DONE["Task success"]
+    DEC -->|No| ACT["Learned push policy"]
+    ACT --> MOVE["Execute physical push"]
+    MOVE --> SET2["Settle and re-observe"]
+    SET2 --> OBS
+  end
+
+  FIELD -. "supervision and progress signal" .-> SCORE
+```
+
+**How to read the framework.** GOMP constructs an object-state graspability field from synthesized graspable reference configurations and their geometric discrepancy. The proposed method instead evaluates individual grasp candidates against the current robot state and scene, including the planned execution path, and calibrates the prediction against physical lift-and-hold outcomes. The push policy uses the resulting change in executable graspability to decide how to reconfigure the object. The same evaluator is used before and after interaction, so direct-grasp and push-then-grasp outcomes are comparable.
+
+**Current implementation status.** V24.2 implements only an early path-preflight component for the engineering pilot. It does not yet implement the matched push branches, refreshed post-push candidates, learned field, push policy, or full-arm mesh collision checks. The diagram is the target research framework, not a claim that all modules already exist.
