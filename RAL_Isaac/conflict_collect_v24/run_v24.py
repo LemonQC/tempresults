@@ -39,6 +39,16 @@ def main():
     a.out=a.out.resolve();a.cache=a.cache.resolve();a.out.mkdir(parents=True,exist_ok=True)
     planfile=a.out/"plan.json"
     if a.run_prepared:
+        if not planfile.is_file():
+            raise FileNotFoundError(
+                f"No prepared V24.2 plan found: {planfile}\n"
+                "Run this command first (using the SAME --out directory):\n"
+                f"  {sys.executable} -u {HERE.relative_to(ROOT)}/run_v24.py "
+                f"--envs {a.envs} --rounds {a.rounds} --top-k {a.top_k} "
+                f"--search {a.search} --drop {a.drop} "
+                f"--settle-timeout-s {a.settle_timeout_s} "
+                f"--out {a.out} --prepare-only"
+            )
         plan=read(planfile)
         current_code=git_info()
         if plan.get("code_commit_sha") not in (None,"unknown") and current_code["sha"]!=plan["code_commit_sha"]:
