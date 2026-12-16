@@ -38,6 +38,10 @@ Do not overwrite V24.1 output. First inspect the 8-world pilot and compare:
 
 Only expand to 32 camera worlds after the 8-world pilot passes.
 
+## 中文框架图
+
+见 [V24.2 中文总体框架图与 GOMP 区别](V24_2_中文框架图.md)，包含总体流程、与 GOMP 的直观对比、配对数据采集流程及拟议创新点。
+
 ## Research direction
 
 See [V24.2 research and implementation design](V24_2_RESEARCH_DESIGN.md). The intended research contribution is not simply adding a push before grasping. The proposed distinction from GOMP (Zhong & Lee, ECCV 2026) is an **execution-aware, robot- and environment-conditioned graspability representation**, with physically paired direct-grasp versus push-then-grasp transitions. This remains a research hypothesis until the field, policy, data, and ablations are implemented and validated.
