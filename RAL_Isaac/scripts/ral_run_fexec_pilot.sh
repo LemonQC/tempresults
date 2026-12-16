@@ -2,15 +2,15 @@
 # Small-scale GOMP multi-object data pilot + candidate-conditioned F_exec learner.
 # Run from RAL_Isaac; activate the existing Isaac Lab environment first.
 set -euo pipefail
-cd "$(dirname -- "\${BASH_SOURCE[0]}")/.."
+cd "$(dirname -- "${BASH_SOURCE[0]}")/.."
 
-OUT="\${OUT:-datasets/fexec_pilot_v1}"
-CKPT="\${CKPT:-checkpoints/fexec_pilot_v1}"
-ROUNDS="\${ROUNDS:-12}"
-PY="\${PYTHON_BIN:-python}"
-EPOCHS="\${FEXEC_EPOCHS:-60}"
-POINTS="\${FEXEC_POINTS:-512}"
-MIN_PER_CLASS="\${FEXEC_MIN_PER_CLASS:-8}"
+OUT="${OUT:-datasets/fexec_pilot_v1}"
+CKPT="${CKPT:-checkpoints/fexec_pilot_v1}"
+ROUNDS="${ROUNDS:-12}"
+PY="${PYTHON_BIN:-python}"
+EPOCHS="${FEXEC_EPOCHS:-60}"
+POINTS="${FEXEC_POINTS:-512}"
+MIN_PER_CLASS="${FEXEC_MIN_PER_CLASS:-8}"
 
 if [[ -e "$OUT/collection_config.json" ]]; then
   echo "Output already exists: $OUT"
