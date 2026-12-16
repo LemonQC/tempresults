@@ -1,0 +1,61 @@
+#!/usr/bin/env bash
+# Small-scale GOMP multi-object data pilot + candidate-conditioned F_exec learner.
+# Run from RAL_Isaac; activate the existing Isaac Lab environment first.
+set -euo pipefail
+cd "$(dirname -- "\${BASH_SOURCE[0]}")/.."
+
+OUT="\${OUT:-datasets/fexec_pilot_v1}"
+CKPT="\${CKPT:-checkpoints/fexec_pilot_v1}"
+ROUNDS="\${ROUNDS:-12}"
+PY="\${PYTHON_BIN:-python}"
+EPOCHS="\${FEXEC_EPOCHS:-60}"
+POINTS="\${FEXEC_POINTS:-512}"
+MIN_PER_CLASS="\${FEXEC_MIN_PER_CLASS:-8}"
+
+if [[ -e "$OUT/collection_config.json" ]]; then
+  echo "Output already exists: $OUT"
+  echo "Choose a fresh OUT path to preserve previous evidence."
+  exit 2
+fi
+mkdir -p "$OUT" "$CKPT"
+
+"$PY" -m py_compile \
+  scripts/ral_isaac_state_collect.py \
+  scripts/ral_isaac_state_bank.py \
+  scripts/ral_isaac_joint_ik.py \
+  scripts/ral_train_fexec.py
+
+echo "=== F_exec v1 collection ==="
+echo "Objects: six official GOMP Seen assets (can, box, bottle)"
+echo "Worlds: 6 | rounds: $ROUNDS | controller: joint_cartesian_path_v1"
+"$PY" -u scripts/ral_isaac_state_collect.py \
+  --robot-urdf ../RAL_MuJoCo/RobotSR5/source/assembled_portable.urdf \
+  --objects gomp_seen_000 gomp_seen_001 gomp_seen_002 gomp_seen_003 gomp_seen_004 gomp_seen_005 \
+  --num-envs 6 --rounds "$ROUNDS" --seed 12173 \
+  --drop-mode support --reverse-per-positive 0 --min-hard-attempts 2 \
+  --grasp-controller joint --robot-dynamics gomp --cartesian-plan \
+  --graspnet-collision-thresh .01 --top-k 10 --grasp-budget 30 \
+  --archive-mode labeled --points-only --width 640 --height 480 \
+  --headless --enable_cameras --device cuda:0 \
+  --out "$OUT" --exit-on-complete 2>&1 | tee "$OUT/run.log"
+
+if [[ -f "$OUT/fatal.json" ]]; then
+  echo "Collection failed; inspect $OUT/fatal.json and $OUT/run.log"
+  exit 2
+fi
+if [[ ! -f "$OUT/positive_bank.json" || ! -f "$OUT/hard_state_bank.json" ]]; then
+  echo "Collection did not produce both label banks; inspect $OUT/summary.json"
+  exit 2
+fi
+
+echo "=== F_exec v1 candidate-level training ==="
+"$PY" -u scripts/ral_train_fexec.py \
+  --dataset "$OUT" --out "$CKPT" \
+  --epochs "$EPOCHS" --points "$POINTS" \
+  --min-per-class "$MIN_PER_CLASS" --device cuda:0 --threads 2 \
+  2>&1 | tee "$CKPT/train.log"
+
+echo "Collection summary: $OUT/summary.json"
+echo "F_exec data audit:   $CKPT/data_audit.json"
+echo "F_exec train report: $CKPT/training_summary.json"
+echo "Checkpoint (only if data gate passes): $CKPT/best.pt"
