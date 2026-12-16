@@ -18,6 +18,18 @@ The path preflight shares the executor's existing checks: endpoint IK, waypoint 
 
 V24.2 remains a privileged-pose, fixed-cache, no-interaction, no-learning engineering pilot. A state with no candidate is only infeasible under the current V21 cache and proxy/clearance protocol; it is not an absolute ungraspability label.
 
+## Frozen V21 cache location
+
+The V21 cache is a required frozen input and is not recreated by V24.2. The default is `RAL_Isaac/outputs/conflict_protocol_v21`. If this checkout is `tempresults/RAL_Isaac`, the launcher also checks the sibling canonical checkout at `../.. /RAL_Isaac/outputs/conflict_protocol_v21` (resolved automatically only when `run_config.json` and all selected objects' `cache.npz` / `meta.json` files exist).
+
+If your cache is elsewhere, pass its absolute directory explicitly:
+
+```bash
+python -u conflict_collect_v24/run_v24.py --cache /absolute/path/to/conflict_protocol_v21 --envs 8 --rounds 2 --top-k 10 --search 64 --drop so3 --settle-timeout-s 24 --out outputs/conflict_collect_v24_2 --prepare-only
+```
+
+Do not create an empty cache folder or regenerate a different cache while claiming a same-cache V24.1/V24.2 comparison. The launcher validates the cache's `run_config.json`, object files, and hashes before execution.
+
 ## Run
 
 Run from `RAL_Isaac` using the validated leisaac/IsaacLab Python environment:
