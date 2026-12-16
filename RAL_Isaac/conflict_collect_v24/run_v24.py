@@ -6,6 +6,14 @@ from collections import Counter
 from cache_tools import read,write,sha,resolve_manifest
 HERE=Path(__file__).resolve().parent;ROOT=HERE.parent
 IDS=["gomp_seen_001","gomp_seen_002","gomp_seen_005"]
+def git_info():
+    try:
+        sha=subprocess.check_output(["git","rev-parse","HEAD"],cwd=ROOT,text=True,stderr=subprocess.DEVNULL).strip()
+        branch=subprocess.check_output(["git","branch","--show-current"],cwd=ROOT,text=True,stderr=subprocess.DEVNULL).strip()
+        dirty=bool(subprocess.check_output(["git","status","--porcelain"],cwd=ROOT,text=True,stderr=subprocess.DEVNULL).strip())
+        return dict(sha=sha,branch=branch,dirty=dirty)
+    except Exception:
+        return dict(sha="unknown",branch="unknown",dirty=None)
 def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument("--ids",nargs="+",default=IDS);p.add_argument("--envs",type=int,default=8)
@@ -32,13 +40,19 @@ def main():
     planfile=a.out/"plan.json"
     if a.run_prepared:
         plan=read(planfile)
+        current_code=git_info()
+        if plan.get("code_commit_sha") not in (None,"unknown") and current_code["sha"]!=plan["code_commit_sha"]:
+            raise RuntimeError("Code commit changed after prepare; prepare a new output directory")
+        if plan.get("code_branch") not in (None,"unknown") and current_code["branch"]!=plan["code_branch"]:
+            raise RuntimeError("Code branch changed after prepare; prepare a new output directory")
     else:
         if planfile.exists():raise RuntimeError("Existing plan: use --run-prepared or new --out")
         manifest,assets=resolve_manifest(a,a.cache,a.ids,a.out)
         if set(assets)!=set(a.ids):raise ValueError("Missing selected manifest objects")
         for oid in a.ids:
             if not (a.cache/oid/"cache.npz").is_file():raise FileNotFoundError(a.cache/oid/"cache.npz")
-        plan=dict(protocol="ral_v24_2_plan",ids=a.ids,envs=a.envs,rounds=a.rounds,top_k=a.top_k,search=a.search,seed=a.seed,device=a.device,drop=a.drop,clearance=a.clearance,settle_timeout_s=a.settle_timeout_s,cache=str(a.cache),manifest=str(manifest),manifest_sha256=sha(manifest),contract=str(a.contract.resolve()),contract_sha256=sha(a.contract),robot_urdf=str(a.robot_urdf.resolve()),robot_urdf_sha256=sha(a.robot_urdf),cache_hashes={oid:{f:sha(a.cache/oid/f) for f in ("cache.npz","meta.json")} for oid in a.ids},cache_config_sha256=sha(a.cache/"run_config.json"))
+        code=git_info()
+        plan=dict(protocol="ral_v24_2_plan",code_commit_sha=code["sha"],code_branch=code["branch"],code_worktree_dirty=code["dirty"],ids=a.ids,envs=a.envs,rounds=a.rounds,top_k=a.top_k,search=a.search,seed=a.seed,device=a.device,drop=a.drop,clearance=a.clearance,settle_timeout_s=a.settle_timeout_s,cache=str(a.cache),manifest=str(manifest),manifest_sha256=sha(manifest),contract=str(a.contract.resolve()),contract_sha256=sha(a.contract),robot_urdf=str(a.robot_urdf.resolve()),robot_urdf_sha256=sha(a.robot_urdf),cache_hashes={oid:{f:sha(a.cache/oid/f) for f in ("cache.npz","meta.json")} for oid in a.ids},cache_config_sha256=sha(a.cache/"run_config.json"))
         write(planfile,plan)
     print("V24_PLAN",json.dumps(plan),flush=True)
     if a.prepare_only:return
@@ -50,7 +64,9 @@ def main():
             if sha(cache/oid/f)!=h:raise RuntimeError("Cache changed: "+oid+"/"+f)
     env=os.environ.copy();bad=(Path.home()/".cache/ral_usd_core").resolve()
     env["PYTHONPATH"]=os.pathsep.join(x for x in env.get("PYTHONPATH","").split(os.pathsep) if x and Path(x).resolve()!=bad)
-    env.update(RAL_V24_CACHE=plan["cache"],RAL_V24_CLEARANCE=str(plan["clearance"]),RAL_V24_SEARCH=str(plan["search"]))
+    env.update(RAL_V24_CACHE=plan["cache"],RAL_V24_CLEARANCE=str(plan["clearance"]),RAL_V24_SEARCH=str(plan["search"]),
+        RAL_V24_CODE_SHA=str(plan.get("code_commit_sha","unknown")),RAL_V24_CODE_BRANCH=str(plan.get("code_branch","unknown")),
+        RAL_V24_CODE_DIRTY=str(plan.get("code_worktree_dirty","unknown")))
     summaries=[];failures=[]
     for j,oid in enumerate(plan["ids"]):
         dst=a.out/oid;report=dst/"v24_summary.json"
@@ -75,7 +91,7 @@ def main():
     for s in summaries:
         totals.update(s["totals"]);statuses.update(s["trial_statuses"])
         for k,v in s["budget"].items():budgets.setdefault(k,Counter()).update(v)
-    result=dict(protocol="ral_v24_2_campaign",completed=not failures and len(summaries)==len(plan["ids"]),failures=failures,totals=dict(totals),trial_statuses=dict(statuses),budget={k:dict(v) for k,v in budgets.items()},objects=summaries,warning="Finite fixed-cache trials with privileged poses. Shared pregrasp/approach/lift table-clearance path preflight; full-arm mesh collision is not proven. No ungraspability, no interaction, no learning.")
+    result=dict(protocol="ral_v24_2_campaign",code_commit_sha=plan.get("code_commit_sha"),code_branch=plan.get("code_branch"),code_worktree_dirty=plan.get("code_worktree_dirty"),completed=not failures and len(summaries)==len(plan["ids"]),failures=failures,totals=dict(totals),trial_statuses=dict(statuses),budget={k:dict(v) for k,v in budgets.items()},objects=summaries,warning="Finite fixed-cache trials with privileged poses. Shared pregrasp/approach/lift table-clearance path preflight; full-arm mesh collision is not proven. No ungraspability, no interaction, no learning.")
     write(a.out/"summary.json",result);print("V24_SUMMARY",json.dumps(result),flush=True)
     if not result["completed"]:sys.exit(2)
 if __name__=="__main__":main()
