@@ -437,6 +437,14 @@ def main():
     surface_points, surface_normals, surface_meta = surface(
         stage, "/World/envs/env_000000/Object", seed=a.seed, count=a.surface_points
     )
+    # USD triangle winding can differ between assets. Use the signed surface
+    # orientation integral to correct a globally inward normal convention.
+    normal_orientation_score = float(np.mean(np.sum(
+        surface_normals * (surface_points - surface_points.mean(axis=0)), axis=1
+    )))
+    normals_flipped_global = normal_orientation_score < 0.0
+    if normals_flipped_global:
+        surface_normals = -surface_normals
     bank = antipodal(
         surface_points, surface_normals, seed=a.seed,
         limit=a.grasp_candidates, pair_budget=a.pair_budget,
@@ -446,6 +454,8 @@ def main():
     self_mask = object_filter(bank, surface_points, "cpu")
     write(a.out / "mesh_grasp_inventory.json", dict(
         surface=surface_meta, sampled_points=int(len(surface_points)),
+        normal_orientation_score=normal_orientation_score,
+        normals_flipped_global=bool(normals_flipped_global),
         antipodal_candidates=int(len(bank["tcp"])),
         self_collision_free=int(self_mask.sum()),
     ))
