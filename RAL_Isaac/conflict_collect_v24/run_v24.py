@@ -74,7 +74,7 @@ def main():
     for s in summaries:
         totals.update(s["totals"]);statuses.update(s["trial_statuses"])
         for k,v in s["budget"].items():budgets.setdefault(k,Counter()).update(v)
-    result=dict(protocol="ral_v24_campaign",completed=not failures and len(summaries)==len(plan["ids"]),failures=failures,totals=dict(totals),trial_statuses=dict(statuses),budget={k:dict(v) for k,v in budgets.items()},objects=summaries,warning="Finite fixed-cache trials with privileged poses. No ungraspability, no interaction, no learning.")
+    result=dict(protocol="ral_v24_1_campaign",completed=not failures and len(summaries)==len(plan["ids"]),failures=failures,totals=dict(totals),trial_statuses=dict(statuses),budget={k:dict(v) for k,v in budgets.items()},objects=summaries,warning="Finite fixed-cache trials with privileged poses. No ungraspability, no interaction, no learning.")
     write(a.out/"summary.json",result);print("V24_SUMMARY",json.dumps(result),flush=True)
     if not result["completed"]:sys.exit(2)
 if __name__=="__main__":main()
