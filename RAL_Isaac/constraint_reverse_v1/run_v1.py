@@ -625,7 +625,7 @@ def main():
         emit("RAL_REVERSE_PHASE", **result)
         return bool(done and not failed)
 
-    ctl.command_jaws(torch.zeros((1, 2), dtype=torch.float32, device=device))
+    ctl.command_jaws(torch.tensor([[joints["ral_left_jaw"]["home"], joints["ral_right_jaw"]["home"]]], dtype=torch.float32, device=device))
     for _ in range(80):
         step()
 
