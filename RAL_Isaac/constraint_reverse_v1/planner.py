@@ -211,67 +211,68 @@ def _select_contact(
     nw[valid] /= nn[valid, None]
     zmin, zmax = float(pw[:, 2].min()), float(pw[:, 2].max())
     height = max(zmax - zmin, 1e-6)
-    best = None
+    height_fraction = (pw[:, 2] - zmin) / height
 
-    for i in np.where(valid)[0]:
-        point = pw[i]
-        normal = nw[i]
-        height_fraction = (float(point[2]) - zmin) / height
-        if point[2] < table_z + max(0.004, 0.12 * height):
-            continue
-        if height_fraction < 0.28 or height_fraction > 0.98:
-            continue
-        # A push-only contact must be on a side surface that faces the robot.
-        if abs(float(normal[2])) > 0.55:
-            continue
-        to_robot = robot - point
-        dist = float(np.linalg.norm(to_robot))
-        if dist < 1e-6:
-            continue
-        facing = float(np.dot(normal, to_robot / dist))
-        if facing < 0.15:
-            continue
-        direction = np.array([-normal[0], -normal[1], 0.0])
-        dn = float(np.linalg.norm(direction))
-        if dn < 0.65:
-            continue
-        direction /= dn
+    to_robot = robot[None, :] - pw
+    distance = np.linalg.norm(to_robot, axis=1).clip(1e-8)
+    facing = np.sum(nw * (to_robot / distance[:, None]), axis=1)
+    direction = np.column_stack((-nw[:, 0], -nw[:, 1], np.zeros(len(nw))))
+    direction_norm = np.linalg.norm(direction, axis=1)
+    direction = direction / np.maximum(direction_norm[:, None], 1e-8)
 
-        torque_arm = float(rotation_sign * np.dot(axis, np.cross(point - pivot, direction)))
-        if torque_arm <= 0.002:
-            continue
-        displacement = delta_R @ (point - pivot) + pivot - point
-        stroke = float(np.dot(displacement, direction))
-        if stroke <= 0.003:
-            continue
+    lever = rotation_sign * np.einsum(
+        "i,ni->n", axis, np.cross(pw - pivot[None, :], direction)
+    )
+    displacement = (pw - pivot[None, :]) @ delta_R.T + pivot[None, :] - pw
+    stroke = np.einsum("ni,ni->n", displacement, direction)
 
-        score = torque_arm * facing * (0.35 + 0.65 * height_fraction)
-        if best is None or score > best["score"]:
-            Rtool = push_tool_rotation(direction)
-            # The gripper side proxy is at local y=+20 mm. Its vertical
-            # contact span is local z in [-138.5, +16.5] mm.
-            tcp_z = max(float(table_z) + 0.025, float(point[2]) - 0.061)
-            z_local = float(np.clip(tcp_z - float(point[2]), -0.1385, 0.0165))
-            side_offset = Rtool @ np.array([0.0, 0.020, z_local])
-            tcp = point - side_offset
-            stroke_cmd = float(np.clip(stroke + 0.012, 0.012, 0.085))
-            best = {
-                "surface_point_world": point.tolist(),
-                "surface_normal_world": normal.tolist(),
-                "push_direction_world": direction.tolist(),
-                "tool_rotation_world": Rtool.tolist(),
-                "push_tcp_world": tcp.tolist(),
-                "precontact_tcp_world": (tcp - direction * 0.070).tolist(),
-                "stroke_end_tcp_world": (tcp + direction * stroke_cmd).tolist(),
-                "retreat_tcp_world": (tcp + direction * stroke_cmd + np.array([0.0, 0.0, 0.10])).tolist(),
-                "stroke_m": stroke_cmd,
-                "predicted_surface_displacement_m": stroke,
-                "torque_arm_m_per_n": torque_arm,
-                "surface_facing_score": facing,
-                "contact_height_fraction": height_fraction,
-                "score": score,
-            }
-    return best
+    min_contact_z = float(table_z) + max(0.004, 0.12 * height)
+    valid &= (
+        (pw[:, 2] >= min_contact_z)
+        & (height_fraction >= 0.28)
+        & (height_fraction <= 0.98)
+        & (np.abs(nw[:, 2]) <= 0.55)
+        & (distance > 1e-6)
+        & (facing >= 0.15)
+        & (direction_norm >= 0.65)
+        & (lever > 0.002)
+        & (stroke > 0.003)
+    )
+    if not bool(valid.any()):
+        return None
+
+    score = lever * facing * (0.35 + 0.65 * height_fraction)
+    score = np.where(valid, score, -np.inf)
+    i = int(np.argmax(score))
+    point = pw[i]
+    normal = nw[i]
+    push_direction = direction[i]
+    Rtool = push_tool_rotation(push_direction)
+
+    # The gripper side proxy is at local y=+20 mm. Its vertical contact
+    # span is local z in [-138.5, +16.5] mm.
+    tcp_z = max(float(table_z) + 0.025, float(point[2]) - 0.061)
+    z_local = float(np.clip(tcp_z - float(point[2]), -0.1385, 0.0165))
+    side_offset = Rtool @ np.array([0.0, 0.020, z_local])
+    tcp = point - side_offset
+    stroke_cmd = float(np.clip(float(stroke[i]) + 0.012, 0.012, 0.085))
+    return {
+        "surface_sample_index": i,
+        "surface_point_world": point.tolist(),
+        "surface_normal_world": normal.tolist(),
+        "push_direction_world": push_direction.tolist(),
+        "tool_rotation_world": Rtool.tolist(),
+        "push_tcp_world": tcp.tolist(),
+        "precontact_tcp_world": (tcp - push_direction * 0.070).tolist(),
+        "stroke_end_tcp_world": (tcp + push_direction * stroke_cmd).tolist(),
+        "retreat_tcp_world": (tcp + push_direction * stroke_cmd + np.array([0.0, 0.0, 0.10])).tolist(),
+        "stroke_m": stroke_cmd,
+        "predicted_surface_displacement_m": float(stroke[i]),
+        "torque_arm_m_per_n": float(lever[i]),
+        "surface_facing_score": float(facing[i]),
+        "contact_height_fraction": float(height_fraction[i]),
+        "score": float(score[i]),
+    }
 
 
 def plan_reverse_motion(
@@ -389,7 +390,7 @@ def plan_reverse_motion(
     }
 
 
-def select_blocked_grasp(
+def blocked_grasp_candidates(
     surface_points_local: np.ndarray,
     surface_normals_local: np.ndarray,
     grasp_bank: dict,
@@ -401,8 +402,9 @@ def select_blocked_grasp(
     required_clearance_m: float = 0.004,
     pregrasp_distance_m: float = 0.10,
     lift_height_m: float = 0.10,
-) -> dict | None:
-    """Choose a high-quality mesh-antipodal grasp that is currently table-blocked."""
+    limit: int = 24,
+) -> list[dict]:
+    """Return a ranked pool; the top-score candidate may not be reversible."""
     p0 = _vec(object_position_world)
     R0 = _vec(object_rotation_world, (3, 3))
     keep = np.asarray(self_collision_mask, dtype=bool)
@@ -422,10 +424,9 @@ def select_blocked_grasp(
         )
         if clearance >= required_clearance_m:
             continue
-        score = float(grasp_bank["score"][i])
         options.append({
             "bank_index": int(i),
-            "score": score,
+            "score": float(grasp_bank["score"][i]),
             "width_m": float(grasp_bank["width"][i]),
             "tcp_local": local_tcp.tolist(),
             "rotation_local": local_R.tolist(),
@@ -434,10 +435,14 @@ def select_blocked_grasp(
             "approach_world": world_R[:, 2].tolist(),
             "initial_clearance_m": float(clearance),
         })
-    if not options:
-        return None
     options.sort(key=lambda x: (x["score"], x["initial_clearance_m"]), reverse=True)
-    return options[0]
+    return options[:max(1, int(limit))]
+
+
+def select_blocked_grasp(*args, **kwargs) -> dict | None:
+    """Compatibility helper returning the top ranked blocked grasp."""
+    options = blocked_grasp_candidates(*args, **kwargs, limit=1)
+    return options[0] if options else None
 
 
 def self_test() -> None:
@@ -464,7 +469,7 @@ def self_test() -> None:
     normals = np.asarray(normals, dtype=np.float64)
     obj_p = np.array([0.50, 0.0, 0.01])
     obj_R = np.eye(3)
-    grasp_tcp = np.array([0.0, 0.0, 0.0])
+    grasp_tcp = np.array([-0.03, 0.0, 0.0])
     grasp_R = np.diag([1.0, -1.0, -1.0])
     initial = gripper_sweep_clearance(obj_p + obj_R @ grasp_tcp, obj_R @ grasp_R)
     assert initial < 0.004, initial
