@@ -22,7 +22,7 @@ sys.path.insert(0, str(SCRIPTS))
 sys.path.insert(0, str(ROOT))
 
 from ral_isaac_manifest import read, write, sha
-from planner import select_blocked_grasp, plan_reverse_motion
+from planner import blocked_grasp_candidates, plan_reverse_motion
 
 from isaaclab.app import AppLauncher
 
@@ -39,6 +39,7 @@ p.add_argument("--drop-mode", choices=["identity", "yaw", "so3"], default="so3")
 p.add_argument("--drop-height", type=float, default=0.08)
 p.add_argument("--surface-points", type=int, default=20000)
 p.add_argument("--grasp-candidates", type=int, default=3000)
+p.add_argument("--max-blocked-candidates", type=int, default=24)
 p.add_argument("--pair-budget", type=int, default=240000)
 p.add_argument("--min-down", type=float, default=0.35)
 p.add_argument("--required-clearance", type=float, default=0.004)
@@ -463,32 +464,60 @@ def main():
         pose_now = world_pose().detach().cpu().numpy()
         p_now = pose_now[:3]
         R_now = matrix_from_quat(torch.tensor(pose_now[3:7], dtype=torch.float32, device=a.device)).cpu().numpy()
-        blocked = select_blocked_grasp(
+        blocked_pool = blocked_grasp_candidates(
             surface_points, surface_normals, bank, self_mask,
             p_now, R_now, table_z=table_z, min_down=a.min_down,
             required_clearance_m=a.required_clearance,
+            limit=a.max_blocked_candidates,
         )
-        if blocked is None:
+        if not blocked_pool:
             attempt_records.append(dict(attempt=attempt, settled=True, reason="NO_BLOCKED_GRASP_CANDIDATE"))
             continue
 
-        candidate_plan = plan_reverse_motion(
-            surface_points, surface_normals,
-            blocked["tcp_local"], blocked["rotation_local"],
-            p_now, R_now, np.asarray(contract["base_position"], dtype=np.float64),
-            table_z=table_z, required_clearance_m=a.required_clearance,
-            min_tilt_deg=a.min_tilt_deg, max_tilt_deg=a.max_tilt_deg,
-            tilt_step_deg=a.tilt_step_deg,
-        )
+        candidate_plans = []
+        plan_status_counts = {}
+        for blocked in blocked_pool:
+            candidate_plan = plan_reverse_motion(
+                surface_points, surface_normals,
+                blocked["tcp_local"], blocked["rotation_local"],
+                p_now, R_now, np.asarray(contract["base_position"], dtype=np.float64),
+                table_z=table_z, required_clearance_m=a.required_clearance,
+                min_tilt_deg=a.min_tilt_deg, max_tilt_deg=a.max_tilt_deg,
+                tilt_step_deg=a.tilt_step_deg,
+            )
+            status = candidate_plan["status"]
+            plan_status_counts[status] = plan_status_counts.get(status, 0) + 1
+            if status == "PLAN_FOUND":
+                contact_score = float(candidate_plan["selected"]["contact"]["score"])
+                candidate_plans.append((
+                    float(candidate_plan["selected"]["tilt_angle_deg"]),
+                    -float(blocked["score"]),
+                    -contact_score,
+                    blocked,
+                    candidate_plan,
+                ))
+
+        if not candidate_plans:
+            attempt_records.append(dict(
+                attempt=attempt, settled=True, reason="NO_GEOMETRIC_REVERSE_PLAN",
+                blocked_candidate_count=len(blocked_pool),
+                plan_status_counts=plan_status_counts,
+            ))
+            continue
+
+        candidate_plans.sort(key=lambda x: (x[0], x[1], x[2]))
+        _, _, _, blocked, candidate_plan = candidate_plans[0]
         attempt_records.append(dict(
             attempt=attempt, settled=True, blocked_grasp=blocked,
+            blocked_candidate_count=len(blocked_pool),
+            feasible_reverse_plans=len(candidate_plans),
+            plan_status_counts=plan_status_counts,
             plan_status=candidate_plan["status"],
             initial_clearance_m=candidate_plan["initial_clearance_m"],
             candidates_tested=candidate_plan["candidates_tested"],
         ))
-        if candidate_plan["status"] == "PLAN_FOUND":
-            chosen, plan, initial_pose = blocked, candidate_plan, pose_now
-            break
+        chosen, plan, initial_pose = blocked, candidate_plan, pose_now
+        break
 
     write(a.out / "pose_attempts.json", dict(attempts=attempt_records))
     if plan is None:
