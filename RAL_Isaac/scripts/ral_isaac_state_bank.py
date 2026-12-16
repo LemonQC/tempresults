@@ -681,12 +681,19 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
                     ref=(pos,R)
                 lw=world-o[i].cpu().numpy()
                 crop=finite&(lw[:,:,0]>.10)&(lw[:,:,0]<1.20)&(np.abs(lw[:,:,1])<.46)&(lw[:,:,2]>-.02)&(lw[:,:,2]<.5)
-                if name=="wrist":scene.append(world[crop][::2])
-                meta=dict(points=len(pc),alignment=alignment,intrinsics=K.tolist(),position_local=(pos-o[i].cpu().numpy()).tolist(),rotation_ros=R.tolist())
+                # Preserve surrounding scene geometry separately from the target.
+                # This is required by candidate-conditioned execution prediction;
+                # the target mask comes from simulator instance segmentation.
+                scene_pc=world[crop&~mask]
+                if len(scene_pc)>4096:
+                    scene_pc=scene_pc[np.linspace(0,len(scene_pc)-1,4096,dtype=np.int64)]
+                if name=="wrist":scene.append(scene_pc[::2])
+                meta=dict(points=len(pc),scene_points=len(scene_pc),alignment=alignment,intrinsics=K.tolist(),position_local=(pos-o[i].cpu().numpy()).tolist(),rotation_ros=R.tolist())
                 obs.append(dict(env=e,camera=name,**meta));viewdata[name]=meta
                 if a.archive_mode in ("full","labeled"):
-                    payload=dict(target_points_local=(pc-o[i].cpu().numpy()).astype(np.float32),target_rgb=rgbpc,
-                                 intrinsics=K,camera_position_world=pos,camera_to_world_R=R)
+                    payload=dict(target_points_local=(pc-o[i].cpu().numpy()).astype(np.float32),
+                                 scene_points_local=(scene_pc-o[i].cpu().numpy()).astype(np.float32),
+                                 target_rgb=rgbpc,intrinsics=K,camera_position_world=pos,camera_to_world_R=R)
                     if a.keep_rgbd:payload.update(rgb=rgb,depth_m=depth,segmentation=seg,target_mask=mask)
                     np.savez_compressed(rgbfolder/f"env_{e:06d}_{name}.npz",**payload)
             if ref is not None and sum(map(len,pts))>=128 and sum(map(len,scene))>=128:
@@ -735,7 +742,7 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
         if a.archive_mode=="key":
             for f in (folder/"clouds").glob("env_*.npz"):f.unlink()
         pred={b["env"]:b for b in prediction["results"]}
-        tcp,homeq,_=ctl.tcp_pose();homeq=homeq.clone()
+        tcp,homeq,_=ctl.tcp_pose();tcp=tcp.clone();homeq=homeq.clone()
         options=[];trials=[[] for _ in range(n)];wins=[None]*n;pose_filter_audit={}
         for i,e in enumerate(envs):
             audit={};pose_filter_audit[str(e)]=audit
@@ -746,6 +753,12 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
             if n!=1:raise RuntimeError("Regression must use exactly one world")
             recorded=regression_candidate if isinstance(regression_candidate,list) else [regression_candidate]
             options=[recorded] if bool(valid[0]) else [[]]
+        # Candidate TCPs are archived in the same environment-local frame as the
+        # object pose and point clouds, avoiding dependence on vector-world offsets.
+        for i in range(n):
+            for candidate in options[i]:
+                if "tcp_local" not in candidate and "tcp" in candidate:
+                    candidate["tcp_local"]=(np.asarray(candidate["tcp"],dtype=np.float32)-o[i].cpu().numpy()).tolist()
         write(folder/"eligible_candidates.json",dict(options={str(e):v for e,v in zip(envs,options)},top_k=a.top_k,regression_only=regression_candidate is not None,pose_filter_audit=pose_filter_audit))
         for k in range(max((len(x) for x in options),default=0)):
             want=torch.tensor([bool(valid[i]) and wins[i] is None and k<len(options[i]) for i in range(n)],device=device)
@@ -839,7 +852,9 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
                 for name in ("external","wrist"):(folder/"rgbd"/f"env_{e:06d}_{name}.npz").unlink(missing_ok=True)
             states.append(dict(state_id=sid,object_id=rows[i]["object_id"],asset_sha256=rows[i]["source_sha256"],
                 source=kind,parent_state_id=parent_ids[i],env=e,label=label,pose_local=cpu(lp),joint_pos=cpu(snap["joints"][i]),
-                object_velocity=cpu(snap["vel"][i]),joint_velocity=cpu(snap["jvel"][i]),
+                joint_velocity=cpu(snap["jvel"][i]),object_velocity=cpu(snap["vel"][i]),
+                current_tcp_local=cpu(tcp[i]-o[i]),current_tcp_quaternion=cpu(homeq[i]),
+                grasp_controller_revision=config["grasp_controller_revision"],
                 settling=dict(continuous_steps=settle_report["continuous_steps"][i],continuous_seconds=settle_report["continuous_steps"][i]*dt,
                     peak_linear_mps=settle_report["peak_linear_mps"][i],peak_angular_radps=settle_report["peak_angular_radps"][i],
                     peak_position_drift_m=settle_report["peak_position_drift_m"][i],peak_rotation_drift_rad=settle_report["peak_rotation_drift_rad"][i]),
