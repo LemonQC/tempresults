@@ -6,6 +6,30 @@ from collections import Counter
 from cache_tools import read,write,sha,resolve_manifest
 HERE=Path(__file__).resolve().parent;ROOT=HERE.parent
 IDS=["gomp_seen_001","gomp_seen_002","gomp_seen_005"]
+def cache_ready(path,ids):
+    path=Path(path)
+    if not (path/"run_config.json").is_file():return False
+    return all((path/oid/"cache.npz").is_file() and (path/oid/"meta.json").is_file() for oid in ids)
+def resolve_cache_path(requested,ids):
+    requested=Path(requested).expanduser().resolve()
+    if cache_ready(requested,ids):return requested
+    # The working checkout is often tempresults/RAL_Isaac, while the frozen
+    # V21 cache remains in the sibling canonical RAL_Isaac checkout.
+    canonical=ROOT.parent.parent/"RAL_Isaac"/"outputs"/"conflict_protocol_v21"
+    if requested==(ROOT/"outputs"/"conflict_protocol_v21").resolve() and cache_ready(canonical,ids):
+        print("V24_CACHE_AUTO_RESOLVED",str(canonical.resolve()),flush=True)
+        return canonical.resolve()
+    missing=[]
+    if not (requested/"run_config.json").is_file():missing.append(str(requested/"run_config.json"))
+    for oid in ids:
+        for name in ("cache.npz","meta.json"):
+            if not (requested/oid/name).is_file():missing.append(str(requested/oid/name))
+    raise FileNotFoundError(
+        "Frozen V21 cache is missing or incomplete. Expected files:\\n  "+
+        "\\n  ".join(missing[:12])+
+        "\\nFind the existing cache with: find ~/cipan/lemon -path '*/conflict_protocol_v21/run_config.json' -print"+
+        "\\nThen pass --cache /absolute/path/to/conflict_protocol_v21. Do not create an empty cache or regenerate it for this replay."
+    )
 def git_info():
     try:
         sha=subprocess.check_output(["git","rev-parse","HEAD"],cwd=ROOT,text=True,stderr=subprocess.DEVNULL).strip()
@@ -57,6 +81,7 @@ def main():
             raise RuntimeError("Code branch changed after prepare; prepare a new output directory")
     else:
         if planfile.exists():raise RuntimeError("Existing plan: use --run-prepared or new --out")
+        a.cache=resolve_cache_path(a.cache,a.ids)
         manifest,assets=resolve_manifest(a,a.cache,a.ids,a.out)
         if set(assets)!=set(a.ids):raise ValueError("Missing selected manifest objects")
         for oid in a.ids:
