@@ -249,15 +249,22 @@ def _select_contact(
     push_direction = direction[i]
     Rtool = push_tool_rotation(push_direction)
 
-    # The gripper side proxy is at local y=+20 mm. Its vertical contact
-    # span is local z in [-138.5, +16.5] mm.
+    # Match the actual proxy component at the selected vertical contact level:
+    # use the continuous palm side below -38.5 mm, otherwise one finger side.
     tcp_z = max(float(table_z) + 0.025, float(point[2]) - 0.061)
     z_local = float(np.clip(tcp_z - float(point[2]), -0.1385, 0.0165))
-    side_offset = Rtool @ np.array([0.0, 0.020, z_local])
+    if z_local < -0.0385:
+        local_contact = np.array([0.0, 0.020, z_local])
+        pusher_component = "palm_side"
+    else:
+        local_contact = np.array([0.046, 0.012, z_local])
+        pusher_component = "right_finger_side"
+    side_offset = Rtool @ local_contact
     tcp = point - side_offset
     stroke_cmd = float(np.clip(float(stroke[i]) + 0.012, 0.012, 0.085))
     return {
         "surface_sample_index": i,
+        "pusher_component": pusher_component,
         "surface_point_world": point.tolist(),
         "surface_normal_world": normal.tolist(),
         "push_direction_world": push_direction.tolist(),
