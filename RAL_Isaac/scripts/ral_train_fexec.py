@@ -180,6 +180,7 @@ def load_candidate_records(roots, points, seed):
     skipped = Counter()
     state_counts = Counter()
     cloud_cache = {}
+    controller_revisions = set()
 
     for root in roots:
         for bank_name, expected_label in (
@@ -204,6 +205,11 @@ def load_candidate_records(roots, points, seed):
                         skipped["unverified_hard_state"] += 1
                         continue
 
+                revision = state.get("grasp_controller_revision")
+                if not revision:
+                    skipped["missing_controller_revision"] += 1
+                    continue
+                controller_revisions.add(str(revision))
                 sid = str(state.get("state_id", ""))
                 if not sid:
                     skipped["missing_state_id"] += 1
@@ -247,7 +253,7 @@ def load_candidate_records(roots, points, seed):
                     ))
                     state_counts[(state["object_id"], expected_label)] += 1
 
-    return samples, skipped, state_counts
+    return samples, skipped, state_counts, sorted(controller_revisions)
 
 
 class PointEncoder(nn.Module):
@@ -377,7 +383,7 @@ def main():
         for root in discover_roots(source):
             if root not in roots:
                 roots.append(root)
-    samples, skipped, state_counts = load_candidate_records(roots, args.points, args.seed)
+    samples, skipped, state_counts, controller_revisions = load_candidate_records(roots, args.points, args.seed)
 
     train = []
     validation = []
@@ -396,6 +402,7 @@ def main():
     report = dict(
         status="DATA_GATE",
         schema=SCHEMA,
+        controller_revision=controller_revisions[0] if controller_revisions else None,
         formal_ready=False,
         input="target point cloud + surrounding scene point cloud + SR5 state + candidate grasp",
         target="candidate physical lift-and-hold success probability",
@@ -405,6 +412,7 @@ def main():
         split="fixed hash of object_id + approximate 2cm XYZ/quaternion pose bin; no candidate from one pose bin crosses splits",
         evaluation_scope="same-object pose holdout; not unseen-object generalization",
         sources=[str(p) for p in roots],
+        controller_revisions=controller_revisions,
         candidate_samples=len(samples),
         train_counts={str(k): train_counts[k] for k in (0, 1)},
         validation_counts={str(k): val_counts[k] for k in (0, 1)},
@@ -415,6 +423,13 @@ def main():
         device=args.device,
     )
     write_json(args.out / "data_audit.json", report)
+
+    if len(controller_revisions) != 1:
+        report["status"] = "MIXED_OR_MISSING_CONTROLLER_REVISION"
+        report["note"] = "Train only on one fixed grasp-controller revision; do not mix replay labels from different controllers."
+        write_json(args.out / "training_summary.json", report)
+        print("RAL_FEXEC_DATA_GATE", json.dumps(report, ensure_ascii=False), flush=True)
+        return 0
 
     val_min = max(2, args.min_per_class // 4)
     if min(train_counts[0], train_counts[1]) < args.min_per_class or min(val_counts[0], val_counts[1]) < val_min:
@@ -482,6 +497,7 @@ def main():
             best_loss = val_metrics["loss"]
             checkpoint = dict(
                 schema=SCHEMA,
+                controller_revision=controller_revisions[0],
                 meta_dim=META_DIM,
                 points=args.points,
                 model=model.state_dict(),
