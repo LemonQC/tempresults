@@ -22,8 +22,30 @@ if [[ -e "$CKPT/best.pt" || -e "$CKPT/training_summary.json" || -e "$CKPT/train.
   echo "Choose a fresh CKPT path to avoid overwriting it."
   exit 2
 fi
-test -f ../RAL_MuJoCo/RobotSR5/source/assembled_portable.urdf || { echo "Missing SR5 URDF"; exit 2; }
-test -f assets/gomp_manifest.json || { echo "Missing official GOMP manifest"; exit 2; }
+# Resolve the SR5 source repo from either a sibling checkout or a repo-local copy.
+# Override ROBOT_URDF or RAL_MUJOCO_ROOT when the workstation uses another layout.
+RAL_MUJOCO_ROOT="${RAL_MUJOCO_ROOT:-}"
+ROBOT_URDF="${ROBOT_URDF:-}"
+if [[ -z "$ROBOT_URDF" ]]; then
+  if [[ -n "$RAL_MUJOCO_ROOT" ]]; then
+    ROBOT_URDF="$RAL_MUJOCO_ROOT/RobotSR5/source/assembled_portable.urdf"
+  else
+    for root in ../RAL_MuJoCo ../../RAL_MuJoCo; do
+      candidate="$root/RobotSR5/source/assembled_portable.urdf"
+      if [[ -f "$candidate" ]]; then
+        ROBOT_URDF="$candidate"
+        break
+      fi
+    done
+  fi
+fi
+if [[ -z "$ROBOT_URDF" || ! -f "$ROBOT_URDF" ]]; then
+  echo "Cannot find SR5 URDF. Checked ../RAL_MuJoCo and ../../RAL_MuJoCo."
+  echo "Set ROBOT_URDF=/absolute/path/to/assembled_portable.urdf and retry."
+  exit 2
+fi
+ROBOT_URDF="$(readlink -f "$ROBOT_URDF")"
+test -f assets/gomp_manifest.json || { echo "Missing official GOMP manifest: $PWD/assets/gomp_manifest.json"; exit 2; }
 mkdir -p "$OUT" "$CKPT"
 
 bash -n "$0"
@@ -35,11 +57,23 @@ bash -n "$0"
   scripts/ral_fexec_smoke_test.py
 "$PY" scripts/ral_fexec_smoke_test.py
 
+# Avoid starting Isaac Sim while another job occupies most of the 4090.
+MIN_FREE_GPU_MB="${MIN_FREE_GPU_MB:-10000}"
+if command -v nvidia-smi >/dev/null 2>&1; then
+  FREE_GPU_MB="$(nvidia-smi --id=0 --query-gpu=memory.free --format=csv,noheader,nounits | head -n1 | tr -d ' ')"
+  if [[ "$FREE_GPU_MB" =~ ^[0-9]+$ ]] && (( FREE_GPU_MB < MIN_FREE_GPU_MB )); then
+    echo "GPU 0 has only ${FREE_GPU_MB} MiB free; this pilot requires at least ${MIN_FREE_GPU_MB} MiB."
+    echo "Check nvidia-smi and wait for the existing GPU job to finish; do not kill it blindly."
+    exit 3
+  fi
+fi
+
+echo "SR5 URDF: $ROBOT_URDF"
 echo "=== F_exec v1 collection ==="
 echo "Objects: six official GOMP Seen assets (can, box, bottle)"
 echo "Worlds: 6 | rounds: $ROUNDS | controller: joint_cartesian_path_v1"
 "$PY" -u scripts/ral_isaac_state_collect.py \
-  --robot-urdf ../RAL_MuJoCo/RobotSR5/source/assembled_portable.urdf \
+  --robot-urdf "$ROBOT_URDF" \
   --objects gomp_seen_000 gomp_seen_001 gomp_seen_002 gomp_seen_003 gomp_seen_004 gomp_seen_005 \
   --num-envs 6 --rounds "$ROUNDS" --seed 12173 \
   --drop-mode support --reverse-per-positive 0 --min-hard-attempts 2 \
