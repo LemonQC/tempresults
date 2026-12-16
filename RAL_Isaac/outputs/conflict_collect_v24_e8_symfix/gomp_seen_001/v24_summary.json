@@ -1,0 +1,67 @@
+{
+  "protocol": "ral_v24_1_fixed_cache_fresh",
+  "status": "COMPLETE",
+  "object_id": "gomp_seen_001",
+  "worlds": 8,
+  "rounds_completed": 2,
+  "rounds_requested": 2,
+  "totals": {
+    "requested": 16,
+    "stable": 16,
+    "candidate_attempts": 7,
+    "NO_FIXED_PROXY_CLEAR_CANDIDATE": 12,
+    "PHYSICAL_SUCCESS": 4
+  },
+  "trial_statuses": {
+    "PHYSICAL_GRASP_SUCCESS": 4,
+    "TRACKING_FAILED_PREGRASP": 2,
+    "TRACKING_FAILED_APPROACH": 1
+  },
+  "budget": {
+    "1": {
+      "requested": 16,
+      "stable": 16,
+      "short_pool_no_success": 12,
+      "success": 3,
+      "reached_budget": 4,
+      "selected_at_least_budget": 4
+    },
+    "3": {
+      "requested": 16,
+      "stable": 16,
+      "short_pool_no_success": 12,
+      "success": 3,
+      "selected_at_least_budget": 4,
+      "reached_budget": 1
+    },
+    "10": {
+      "requested": 16,
+      "stable": 16,
+      "short_pool_no_success": 12,
+      "success": 4,
+      "selected_at_least_budget": 4
+    }
+  },
+  "rounds": [
+    {
+      "round": 0,
+      "seconds": 13.917131779977353,
+      "requested": 8,
+      "stable": 8,
+      "candidate_attempts": 6,
+      "NO_FIXED_PROXY_CLEAR_CANDIDATE": 5,
+      "PHYSICAL_SUCCESS": 3
+    },
+    {
+      "round": 1,
+      "seconds": 4.211191352020251,
+      "requested": 8,
+      "stable": 8,
+      "candidate_attempts": 1,
+      "PHYSICAL_SUCCESS": 1,
+      "NO_FIXED_PROXY_CLEAR_CANDIDATE": 7
+    }
+  ],
+  "wall_seconds": 18.153144301992143,
+  "formal_ready": false
+}
