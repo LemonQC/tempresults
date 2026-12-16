@@ -33,7 +33,7 @@ def run(a,sim,robot,obj,ctl,joint_ik,o,order,envs,rows,dt,physics,drop,snapshot,
     if not len(T) or V.ndim!=3 or V.shape[0]!=len(T) or valid.shape!=(len(T),) or W.shape!=(len(T),) or not np.isfinite(T).all() or not np.isfinite(V).all() or not np.isfinite(W).all():raise ValueError("Invalid fixed cache")
     vertices=t(V);mask=torch.as_tensor(valid,device=dev);exe=TensorExecutor(robot,ctl,joint_ik,o,physics,dt)
     total=collections.Counter();hist=collections.Counter();budget={str(k):collections.Counter() for k in BUDGETS if k<=a.top_k};rounds=[]
-    write(a.out/"v24_provenance.json",dict(object_id=oid,asset_sha256=row["source_sha256"],cache_sha256=sha(cache/oid/"cache.npz"),cache_meta_sha256=sha(cache/oid/"meta.json"),clearance_m=eps,search_budget=search,physical_budget=a.top_k,worlds=n,seed=a.seed,privileged_pose=True,gpu_geometry=True,graspnet_calls=0,training=False))
+    write(a.out/"v24_provenance.json",dict(protocol="ral_v24_1_fixed_cache_fresh",candidate_orientation_revision="ik_selected_symmetry_propagated",object_id=oid,asset_sha256=row["source_sha256"],cache_sha256=sha(cache/oid/"cache.npz"),cache_meta_sha256=sha(cache/oid/"meta.json"),clearance_m=eps,search_budget=search,physical_budget=a.top_k,worlds=n,seed=a.seed,privileged_pose=True,gpu_geometry=True,graspnet_calls=0,training=False))
     start=time.monotonic()
     def publish(status):
         write(a.out/"v24_summary.json",dict(protocol="ral_v24_1_fixed_cache_fresh",status=status,object_id=oid,worlds=n,rounds_completed=len(rounds),rounds_requested=a.rounds,totals=dict(total),trial_statuses=dict(hist),budget={k:dict(v) for k,v in budget.items()},rounds=rounds,wall_seconds=time.monotonic()-start,formal_ready=False))
@@ -62,17 +62,19 @@ def run(a,sim,robot,obj,ctl,joint_ik,o,order,envs,rows,dt,physics,drop,snapshot,
                 if valid_margins.size:
                     best_j=int(np.argmax(valid_margins));best_margin=float(valid_margins[best_j])
                     clearance_ge_0=int(np.count_nonzero(valid_margins>=0.0))
-                    clearance_ge_3mm=int(np.count_nonzero(valid_margins>=eps))
+                    clearance_ge_threshold=int(np.count_nonzero(valid_margins>=eps))
+                    clearance_ge_3mm=int(np.count_nonzero(valid_margins>=0.003))
                     clearance_ge_10mm=int(np.count_nonzero(valid_margins>=0.010))
                     margin_quantiles=np.quantile(valid_margins,[0.1,0.5,0.9]).tolist()
                     best_candidate_id=int(np.flatnonzero(valid)[best_j])
                 else:
-                    best_margin=None;clearance_ge_0=0;clearance_ge_3mm=0;clearance_ge_10mm=0;margin_quantiles=[];best_candidate_id=None
+                    best_margin=None;clearance_ge_0=0;clearance_ge_threshold=0;clearance_ge_3mm=0;clearance_ge_10mm=0;margin_quantiles=[];best_candidate_id=None
             else:
-                valid_margins=np.asarray([],dtype=float);best_margin=None;clearance_ge_0=None;clearance_ge_3mm=None;clearance_ge_10mm=None;margin_quantiles=[];best_candidate_id=None
+                valid_margins=np.asarray([],dtype=float);best_margin=None;clearance_ge_0=None;clearance_ge_threshold=None;clearance_ge_3mm=None;clearance_ge_10mm=None;margin_quantiles=[];best_candidate_id=None
             pools.append(pool);audits.append(dict(env=envs[i],stable=bool(stable[i]),
-                valid_cache_candidates=int(valid.sum()),geometry_count=clearance_ge_3mm,
-                clearance_ge_0mm=clearance_ge_0,clearance_ge_3mm=clearance_ge_3mm,
+                valid_cache_candidates=int(valid.sum()),geometry_count=clearance_ge_threshold,
+                clearance_threshold_m=eps,clearance_ge_0mm=clearance_ge_0,
+                clearance_ge_threshold=clearance_ge_threshold,clearance_ge_3mm=clearance_ge_3mm,
                 clearance_ge_10mm=clearance_ge_10mm,max_proxy_clearance_m=best_margin,
                 best_candidate_id=best_candidate_id,proxy_clearance_quantiles_m=margin_quantiles,
                 proposal_count=len(pool),endpoint_checks=[],selected_ids=[]))
