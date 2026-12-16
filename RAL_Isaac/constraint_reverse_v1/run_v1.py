@@ -354,11 +354,23 @@ def main():
     ctl = SR5BatchController(robot, contract)
     ctl.reset()
 
+    contact_force_peaks = {"left": 0.0, "right": 0.0}
+    track_contacts = False
+
     def step():
         robot.write_data_to_sim()
         sim.step(render=not a.headless)
         robot.update(DT)
         obj.update(DT)
+        if track_contacts:
+            for side in ("left", "right"):
+                sensor = contacts[0, side]
+                sensor.update(DT, force_recompute=True)
+                fm = sensor.data.force_matrix_w
+                if fm is not None and fm.numel() > 0:
+                    contact_force_peaks[side] = max(
+                        contact_force_peaks[side], float(fm.norm(dim=-1).max())
+                    )
 
     def world_pose():
         return obj.data.root_pose_w.clone()[0]
@@ -625,6 +637,7 @@ def main():
         emit("RAL_REVERSE_PHASE", **result)
         return bool(done and not failed)
 
+    track_contacts = True
     ctl.command_jaws(torch.tensor([[joints["ral_left_jaw"]["home"], joints["ral_right_jaw"]["home"]]], dtype=torch.float32, device=device))
     for _ in range(80):
         step()
@@ -643,7 +656,8 @@ def main():
         phase("push_retreat", retreat_tcp, tool_q, 100)
     phase("return_home", home_p, home_q, 120)
 
-    contact_forces = {}
+    track_contacts = False
+    contact_forces = {"peak_contact_forces_n": contact_force_peaks}
     for side in ("left", "right"):
         sensor = contacts[0, side]
         sensor.update(DT, force_recompute=True)
