@@ -31,7 +31,9 @@ bash -n "$0"
   scripts/ral_isaac_state_collect.py \
   scripts/ral_isaac_state_bank.py \
   scripts/ral_isaac_joint_ik.py \
-  scripts/ral_train_fexec.py
+  scripts/ral_train_fexec.py \
+  scripts/ral_fexec_smoke_test.py
+"$PY" scripts/ral_fexec_smoke_test.py
 
 echo "=== F_exec v1 collection ==="
 echo "Objects: six official GOMP Seen assets (can, box, bottle)"
