@@ -6,6 +6,9 @@ from collections import Counter
 from cache_tools import read,write,sha,resolve_manifest
 HERE=Path(__file__).resolve().parent;ROOT=HERE.parent
 IDS=["gomp_seen_001","gomp_seen_002","gomp_seen_005"]
+def shared_repo(name):
+    candidates=(ROOT.parent/name,ROOT.parent.parent/name)
+    return next((p for p in candidates if p.is_dir()),candidates[0])
 def cache_ready(path,ids):
     path=Path(path)
     if not (path/"run_config.json").is_file():return False
@@ -40,6 +43,7 @@ def git_info():
         return dict(sha="unknown",branch="unknown",dirty=None)
 def main():
     p=argparse.ArgumentParser(description=__doc__)
+    ral_mujoco=shared_repo("RAL_MuJoCo")
     p.add_argument("--ids",nargs="+",default=IDS);p.add_argument("--envs",type=int,default=8)
     p.add_argument("--rounds",type=int,default=2);p.add_argument("--top-k",type=int,default=10);p.add_argument("--search",type=int,default=64)
     p.add_argument("--seed",type=int,default=73024);p.add_argument("--device",default="cuda:0");p.add_argument("--drop",choices=["so3","support"],default="so3")
@@ -47,9 +51,9 @@ def main():
     p.add_argument("--cache",type=Path,default=ROOT/"outputs/conflict_protocol_v21")
     p.add_argument("--manifest",type=Path,default=ROOT/"assets/gomp_manifest.json")
     p.add_argument("--local-manifest",type=Path,default=ROOT/"assets/gomp_manifest_local_ycb.json")
-    p.add_argument("--asset-root",type=Path,default=ROOT.parent/"RAL_MuJoCo/data/GOMP_USD")
+    p.add_argument("--asset-root",type=Path,default=ral_mujoco/"data/GOMP_USD")
     p.add_argument("--contract",type=Path,default=ROOT/"assets/sr5_contract.json")
-    p.add_argument("--robot-urdf",type=Path,default=ROOT.parent/"RAL_MuJoCo/RobotSR5/source/assembled_portable.urdf")
+    p.add_argument("--robot-urdf",type=Path,default=ral_mujoco/"RobotSR5/source/assembled_portable.urdf")
     p.add_argument("--clearance",type=float,default=.003);p.add_argument("--settle-timeout-s",type=float,default=24.0);p.add_argument("--prepare-only",action="store_true");p.add_argument("--run-prepared",action="store_true");p.add_argument("--selftest",action="store_true")
     a=p.parse_args()
     if a.selftest:
