@@ -25,10 +25,10 @@ def resolve_cache_path(requested,ids):
         for name in ("cache.npz","meta.json"):
             if not (requested/oid/name).is_file():missing.append(str(requested/oid/name))
     raise FileNotFoundError(
-        "Frozen V21 cache is missing or incomplete. Expected files:\\n  "+
-        "\\n  ".join(missing[:12])+
-        "\\nFind the existing cache with: find ~/cipan/lemon -path '*/conflict_protocol_v21/run_config.json' -print"+
-        "\\nThen pass --cache /absolute/path/to/conflict_protocol_v21. Do not create an empty cache or regenerate it for this replay."
+        "Frozen V21 cache is missing or incomplete. Expected files:\n  "+
+        "\n  ".join(missing[:12])+
+        "\nFind the existing cache with: find ~/cipan/lemon -path '*/conflict_protocol_v21/run_config.json' -print"+
+        "\nThen pass --cache /absolute/path/to/conflict_protocol_v21. Do not create an empty cache or regenerate it for this replay."
     )
 def git_info():
     try:
