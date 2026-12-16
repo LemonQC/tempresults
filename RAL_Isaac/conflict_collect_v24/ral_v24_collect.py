@@ -36,7 +36,7 @@ def run(a,sim,robot,obj,ctl,joint_ik,o,order,envs,rows,dt,physics,drop,snapshot,
     write(a.out/"v24_provenance.json",dict(object_id=oid,asset_sha256=row["source_sha256"],cache_sha256=sha(cache/oid/"cache.npz"),cache_meta_sha256=sha(cache/oid/"meta.json"),clearance_m=eps,search_budget=search,physical_budget=a.top_k,worlds=n,seed=a.seed,privileged_pose=True,gpu_geometry=True,graspnet_calls=0,training=False))
     start=time.monotonic()
     def publish(status):
-        write(a.out/"v24_summary.json",dict(protocol="ral_v24_fixed_cache_fresh",status=status,object_id=oid,worlds=n,rounds_completed=len(rounds),rounds_requested=a.rounds,totals=dict(total),trial_statuses=dict(hist),budget={k:dict(v) for k,v in budget.items()},rounds=rounds,wall_seconds=time.monotonic()-start,formal_ready=False))
+        write(a.out/"v24_summary.json",dict(protocol="ral_v24_1_fixed_cache_fresh",status=status,object_id=oid,worlds=n,rounds_completed=len(rounds),rounds_requested=a.rounds,totals=dict(total),trial_statuses=dict(hist),budget={k:dict(v) for k,v in budget.items()},rounds=rounds,wall_seconds=time.monotonic()-start,formal_ready=False))
     publish("RUNNING")
     for r in range(a.rounds):
         tick=time.monotonic();context.update(round=r,batch=f"r{r:07d}_v24")
@@ -57,7 +57,25 @@ def run(a,sim,robot,obj,ctl,joint_ik,o,order,envs,rows,dt,physics,drop,snapshot,
             for rank,k in enumerate(ix,1):
                 R=rr[i]@T[k,:3,:3];p=rr[i]@T[k,:3,3]+pp[i]
                 pool.append(dict(rank=rank,proposal_rank=rank,score=float(margins[i,k]),score_kind="proxy_clearance_m_not_probability",width_m=float(W[k]),tcp=p.tolist(),rotation=R.tolist(),approach=R[:,2].tolist(),finger_clearance_m=float(margins[i,k]),candidate_id=int(k),proposal_source="v21_fixed_open_cache",conflict_local_tcp=T[k,:3,3].tolist(),conflict_local_rotation=T[k,:3,:3].tolist(),conflict_sweep_vertices=V[k].tolist(),conflict_clearance_m=eps))
-            pools.append(pool);audits.append(dict(env=envs[i],stable=bool(stable[i]),geometry_count=int(np.sum(margins[i]>=eps)) if bool(stable[i]) else None,proposal_count=len(pool),endpoint_checks=[],selected_ids=[]))
+            if bool(stable[i]):
+                valid_margins=margins[i,valid]
+                if valid_margins.size:
+                    best_j=int(np.argmax(valid_margins));best_margin=float(valid_margins[best_j])
+                    clearance_ge_0=int(np.count_nonzero(valid_margins>=0.0))
+                    clearance_ge_3mm=int(np.count_nonzero(valid_margins>=eps))
+                    clearance_ge_10mm=int(np.count_nonzero(valid_margins>=0.010))
+                    margin_quantiles=np.quantile(valid_margins,[0.1,0.5,0.9]).tolist()
+                    best_candidate_id=int(np.flatnonzero(valid)[best_j])
+                else:
+                    best_margin=None;clearance_ge_0=0;clearance_ge_3mm=0;clearance_ge_10mm=0;margin_quantiles=[];best_candidate_id=None
+            else:
+                valid_margins=np.asarray([],dtype=float);best_margin=None;clearance_ge_0=None;clearance_ge_3mm=None;clearance_ge_10mm=None;margin_quantiles=[];best_candidate_id=None
+            pools.append(pool);audits.append(dict(env=envs[i],stable=bool(stable[i]),
+                valid_cache_candidates=int(valid.sum()),geometry_count=clearance_ge_3mm,
+                clearance_ge_0mm=clearance_ge_0,clearance_ge_3mm=clearance_ge_3mm,
+                clearance_ge_10mm=clearance_ge_10mm,max_proxy_clearance_m=best_margin,
+                best_candidate_id=best_candidate_id,proxy_clearance_quantiles_m=margin_quantiles,
+                proposal_count=len(pool),endpoint_checks=[],selected_ids=[]))
         selected=[[] for _ in envs]
         for k in range(max(map(len,pools),default=0)):
             active=torch.tensor([bool(stable[i]) and k<len(pools[i]) and len(selected[i])<a.top_k for i in range(n)],dtype=torch.bool,device=dev)
