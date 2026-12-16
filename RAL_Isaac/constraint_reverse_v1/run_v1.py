@@ -18,6 +18,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 SCRIPTS = ROOT / "scripts"
+RAL_MUJOCO = ROOT.parent.parent / "RAL_MuJoCo"
 sys.path.insert(0, str(SCRIPTS))
 sys.path.insert(0, str(ROOT))
 
@@ -30,7 +31,7 @@ p = argparse.ArgumentParser(description=__doc__)
 p.add_argument("--contract", type=Path, default=ROOT / "assets/sr5_contract.json")
 p.add_argument("--manifest", type=Path, default=ROOT / "assets/gomp_manifest.json")
 p.add_argument("--object-id", required=True, help="One official GOMP Seen object ID")
-p.add_argument("--robot-urdf", type=Path, default=Path("../RAL_MuJoCo/RobotSR5/source/assembled_portable.urdf"))
+p.add_argument("--robot-urdf", type=Path, default=RAL_MUJOCO / "RobotSR5/source/assembled_portable.urdf")
 p.add_argument("--robot-usd", type=Path)
 p.add_argument("--out", type=Path, required=True)
 p.add_argument("--seed", type=int, default=73025)
@@ -51,8 +52,8 @@ p.add_argument("--width", type=int, default=640)
 p.add_argument("--height", type=int, default=480)
 p.add_argument("--reference-camera", choices=["wrist", "external"], default="wrist")
 p.add_argument("--graspnet-python", type=Path, default=Path.home() / "miniconda3/envs/ral/bin/python")
-p.add_argument("--graspnet-root", type=Path, default=Path("../RAL_MuJoCo/third_party/graspnet-baseline"))
-p.add_argument("--graspnet-checkpoint", type=Path, default=Path("../RAL_MuJoCo/third_party/graspnet-baseline/checkpoint-rs.tar"))
+p.add_argument("--graspnet-root", type=Path, default=RAL_MUJOCO / "third_party/graspnet-baseline")
+p.add_argument("--graspnet-checkpoint", type=Path, default=RAL_MUJOCO / "third_party/graspnet-baseline/checkpoint-rs.tar")
 p.add_argument("--grasp-budget", type=int, default=30)
 p.add_argument("--candidate-policy", choices=["vertical", "score"], default="vertical")
 p.add_argument("--rank-offset", type=int, default=0)
@@ -89,8 +90,8 @@ def source_robot():
     if a.robot_urdf:
         return a.robot_urdf.resolve()
     candidates = [
-        ROOT.parent / "RAL_MuJoCo/RobotSR5/source/assembled_portable.urdf",
-        ROOT.parent / "RAL_MuJoCo/assets/assembled_portable.urdf",
+        RAL_MUJOCO / "RobotSR5/source/assembled_portable.urdf",
+        RAL_MUJOCO / "assets/assembled_portable.urdf",
     ]
     existing = [x.resolve() for x in candidates if x.is_file()]
     if len(existing) != 1:
