@@ -1,5 +1,7 @@
 # V24.2 execution-path-aware fixed-cache collection
 
+> **Research-direction clarification:** V24.2 is an engineering validation pilot, not the primary research idea. The primary research direction is the tabletop–gripper swept-volume conflict field and learning physical pushes that reduce this conflict without prescribing one target pose. See [Conflict-volume main framework](CONFLICT_VOLUME_MAIN_FRAMEWORK.md). The execution-aware checks below support physical feasibility validation; they do not replace the conflict-field objective.
+
 V24.2 is an engineering-validation branch built on the corrected V24.1 symmetry propagation. It retains the exact V21 fixed-cache assets and physical grasp/lift/hold gates.
 
 ## What changed in V24.2
@@ -50,13 +52,14 @@ Do not overwrite V24.1 output. First inspect the 8-world pilot and compare:
 
 Only expand to 32 camera worlds after the 8-world pilot passes.
 
-## 中文框架图
+## 中文研究框架
 
-见 [V24.2 中文总体框架图与 GOMP 区别](V24_2_CHINESE_FRAMEWORK.md)，包含总体流程、与 GOMP 的直观对比、配对数据采集流程及拟议创新点。
+- **主研究框架：** [冲突空间驱动的推抓协同（冲突体积、冲突比例与学习目标）](CONFLICT_VOLUME_MAIN_FRAMEWORK.md)。
+- [V24.2 中文执行感知补充框架](V24_2_CHINESE_FRAMEWORK.md)：只描述机器人执行可行性支撑模块，不作为主创新方向。
 
 ## Research direction
 
-See [V24.2 research and implementation design](V24_2_RESEARCH_DESIGN.md). The intended research contribution is not simply adding a push before grasping. The proposed distinction from GOMP (Zhong & Lee, ECCV 2026) is an **execution-aware, robot- and environment-conditioned graspability representation**, with physically paired direct-grasp versus push-then-grasp transitions. This remains a research hypothesis until the field, policy, data, and ablations are implemented and validated.
+See [V24.2 research and implementation design](V24_2_RESEARCH_DESIGN.md). The intended research contribution is not simply adding a push before grasping. The primary proposed distinction from GOMP is the **tabletop–gripper swept-volume conflict field**: quantify the overlap between the gripper's required grasp sweep and the tabletop half-space, then learn physical reconfiguration actions that reduce this conflict and lead to verified grasps. Robot-state, IK, trajectory, and lift/hold checks are supporting execution-validation modules. This remains a research hypothesis until conflict-volume metrics, paired physical push transitions, policy learning, and ablations are implemented and validated.
 
 ## Provenance requirements
 
