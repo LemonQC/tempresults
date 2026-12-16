@@ -12,12 +12,12 @@ EPOCHS="${FEXEC_EPOCHS:-60}"
 POINTS="${FEXEC_POINTS:-512}"
 MIN_PER_CLASS="${FEXEC_MIN_PER_CLASS:-8}"
 
-if [[ -e "$OUT/collection_config.json" ]]; then
+if [[ -e "$OUT/collection_config.json" || -e "$OUT/launch.json" || -e "$OUT/run.log" ]]; then
   echo "Output already exists: $OUT"
   echo "Choose a fresh OUT path to preserve previous evidence."
   exit 2
 fi
-if [[ -e "$CKPT/best.pt" || -e "$CKPT/training_summary.json" ]]; then
+if [[ -e "$CKPT/best.pt" || -e "$CKPT/training_summary.json" || -e "$CKPT/train.log" || -e "$CKPT/data_audit.json" ]]; then
   echo "Checkpoint output already contains prior evidence: $CKPT"
   echo "Choose a fresh CKPT path to avoid overwriting it."
   exit 2
