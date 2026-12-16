@@ -105,8 +105,12 @@ def run(a,sim,robot,obj,ctl,joint_ik,o,order,envs,rows,dt,physics,drop,snapshot,
                         max_joint_step_rad=step_value if math.isfinite(step_value) else None,
                         max_path_error_m=error_value if math.isfinite(error_value) else None,
                         segments=int(phase["segments"][i]))
+                path_clear=float(path_diag["min_clearance_m"][i])
+                path_cost=float(path_diag["total_joint_travel_rad"][i])
                 check=dict(candidate_id=b["candidate_id"],proposal_rank=b["proposal_rank"],
                     passed=bool(ok[i]),path_preflight_passed=bool(ok[i]),path_preflight=path_info,
+                    path_min_clearance_m=path_clear if math.isfinite(path_clear) else None,
+                    path_joint_travel_rad=path_cost if math.isfinite(path_cost) and path_cost<1e5 else None,
                     symmetry_flipped=bool(flip[i]),selected=False)
                 if bool(ok[i]):
                     # IMPORTANT: the IK preflight may choose the 180-degree
