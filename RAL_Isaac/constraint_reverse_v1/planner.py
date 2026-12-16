@@ -441,7 +441,8 @@ def blocked_grasp_candidates(
 
 def select_blocked_grasp(*args, **kwargs) -> dict | None:
     """Compatibility helper returning the top ranked blocked grasp."""
-    options = blocked_grasp_candidates(*args, **kwargs, limit=1)
+    kwargs["limit"] = 1
+    options = blocked_grasp_candidates(*args, **kwargs)
     return options[0] if options else None
 
 
