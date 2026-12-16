@@ -19,3 +19,5 @@ Re-run the same small pilot into a new directory after fetching the latest branc
 python -u conflict_collect_v24/run_v24.py --envs 8 --rounds 2 --top-k 10 --search 64 --drop so3 --out outputs/conflict_collect_v24_e8_symfix 2>&1 | tee outputs/conflict_collect_v24_e8_symfix.log
 ```
 Do not start the 32-world run until the corrected 8-world pilot completes and its endpoint-check orientation, restored proxy clearance, and actual executed rotation are consistent.
+
+The V24.1 geometry audit additionally reports the number of fixed-valid cache entries and clearance counts at 0 mm, the configured threshold, and 10 mm, plus the maximum and 10/50/90-percentile proxy clearances. This distinguishes a severe table intersection from a near-threshold cache miss; neither is an ungraspability label.
