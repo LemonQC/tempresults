@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run V24 homogeneous GPU batches, exact frozen cache assets only."""
+"""Run V24.2 homogeneous GPU batches with execution-path preflight."""
 import argparse,json,os,subprocess,sys
 from pathlib import Path
 from collections import Counter
@@ -11,14 +11,14 @@ def main():
     p.add_argument("--ids",nargs="+",default=IDS);p.add_argument("--envs",type=int,default=8)
     p.add_argument("--rounds",type=int,default=2);p.add_argument("--top-k",type=int,default=10);p.add_argument("--search",type=int,default=64)
     p.add_argument("--seed",type=int,default=73024);p.add_argument("--device",default="cuda:0");p.add_argument("--drop",choices=["so3","support"],default="so3")
-    p.add_argument("--out",type=Path,default=ROOT/"outputs/conflict_collect_v24")
+    p.add_argument("--out",type=Path,default=ROOT/"outputs/conflict_collect_v24_2")
     p.add_argument("--cache",type=Path,default=ROOT/"outputs/conflict_protocol_v21")
     p.add_argument("--manifest",type=Path,default=ROOT/"assets/gomp_manifest.json")
     p.add_argument("--local-manifest",type=Path,default=ROOT/"assets/gomp_manifest_local_ycb.json")
     p.add_argument("--asset-root",type=Path,default=ROOT.parent/"RAL_MuJoCo/data/GOMP_USD")
     p.add_argument("--contract",type=Path,default=ROOT/"assets/sr5_contract.json")
     p.add_argument("--robot-urdf",type=Path,default=ROOT.parent/"RAL_MuJoCo/RobotSR5/source/assembled_portable.urdf")
-    p.add_argument("--clearance",type=float,default=.003);p.add_argument("--prepare-only",action="store_true");p.add_argument("--run-prepared",action="store_true");p.add_argument("--selftest",action="store_true")
+    p.add_argument("--clearance",type=float,default=.003);p.add_argument("--settle-timeout-s",type=float,default=24.0);p.add_argument("--prepare-only",action="store_true");p.add_argument("--run-prepared",action="store_true");p.add_argument("--selftest",action="store_true")
     a=p.parse_args()
     if a.selftest:
         from cache_tools import selftest
@@ -26,7 +26,7 @@ def main():
         import py_compile
         for f in ("ral_isaac_state_collect.py","ral_isaac_state_bank.py","ral_v24_collect.py"):py_compile.compile(str(HERE/f),doraise=True)
         print("V24 OFFLINE SELFTEST PASS");return
-    if not 1<=a.envs<=32 or a.top_k not in (1,3,10,30) or not a.top_k<=a.search<=256 or a.rounds<1 or a.clearance<0 or len(set(a.ids))!=len(a.ids):raise ValueError("Invalid V24 budget")
+    if not 1<=a.envs<=32 or a.top_k not in (1,3,10,30) or not a.top_k<=a.search<=256 or a.rounds<1 or a.clearance<0 or a.settle_timeout_s<=0 or len(set(a.ids))!=len(a.ids):raise ValueError("Invalid V24 budget")
     a.out=a.out.resolve();a.cache=a.cache.resolve();a.out.mkdir(parents=True,exist_ok=True)
     planfile=a.out/"plan.json"
     if a.run_prepared:
@@ -37,7 +37,7 @@ def main():
         if set(assets)!=set(a.ids):raise ValueError("Missing selected manifest objects")
         for oid in a.ids:
             if not (a.cache/oid/"cache.npz").is_file():raise FileNotFoundError(a.cache/oid/"cache.npz")
-        plan=dict(protocol="ral_v24_plan",ids=a.ids,envs=a.envs,rounds=a.rounds,top_k=a.top_k,search=a.search,seed=a.seed,device=a.device,drop=a.drop,clearance=a.clearance,cache=str(a.cache),manifest=str(manifest),manifest_sha256=sha(manifest),contract=str(a.contract.resolve()),contract_sha256=sha(a.contract),robot_urdf=str(a.robot_urdf.resolve()),robot_urdf_sha256=sha(a.robot_urdf),cache_hashes={oid:{f:sha(a.cache/oid/f) for f in ("cache.npz","meta.json")} for oid in a.ids},cache_config_sha256=sha(a.cache/"run_config.json"))
+        plan=dict(protocol="ral_v24_2_plan",ids=a.ids,envs=a.envs,rounds=a.rounds,top_k=a.top_k,search=a.search,seed=a.seed,device=a.device,drop=a.drop,clearance=a.clearance,settle_timeout_s=a.settle_timeout_s,cache=str(a.cache),manifest=str(manifest),manifest_sha256=sha(manifest),contract=str(a.contract.resolve()),contract_sha256=sha(a.contract),robot_urdf=str(a.robot_urdf.resolve()),robot_urdf_sha256=sha(a.robot_urdf),cache_hashes={oid:{f:sha(a.cache/oid/f) for f in ("cache.npz","meta.json")} for oid in a.ids},cache_config_sha256=sha(a.cache/"run_config.json"))
         write(planfile,plan)
     print("V24_PLAN",json.dumps(plan),flush=True)
     if a.prepare_only:return
@@ -60,7 +60,7 @@ def main():
             while dst.with_name(dst.name+"_partial_"+str(k)).exists():k+=1
             dst.rename(dst.with_name(dst.name+"_partial_"+str(k)))
         dst.mkdir()
-        cmd=[sys.executable,"-u",str(HERE/"ral_isaac_state_collect.py"),"--manifest",plan["manifest"],"--contract",plan["contract"],"--robot-urdf",plan["robot_urdf"],"--object-id",oid,"--num-envs",str(plan["envs"]),"--rounds",str(plan["rounds"]),"--seed",str(plan["seed"]+j*100003),"--drop-mode",plan["drop"],"--spatial-state-collect","--spatial-preflight",str(max(12,plan["top_k"])),"--top-k",str(plan["top_k"]),"--min-hard-attempts","1","--reverse-per-positive","0","--tensor-executor","--cartesian-plan","--grasp-controller","joint","--robot-dynamics","gomp","--archive-mode","key","--width","320","--height","240","--headless","--enable_cameras","--exit-on-complete","--out",str(dst)]
+        cmd=[sys.executable,"-u",str(HERE/"ral_isaac_state_collect.py"),"--manifest",plan["manifest"],"--contract",plan["contract"],"--robot-urdf",plan["robot_urdf"],"--object-id",oid,"--num-envs",str(plan["envs"]),"--rounds",str(plan["rounds"]),"--seed",str(plan["seed"]+j*100003),"--drop-mode",plan["drop"],"--spatial-state-collect","--spatial-preflight",str(max(12,plan["top_k"])),"--top-k",str(plan["top_k"]),"--min-hard-attempts","1","--reverse-per-positive","0","--tensor-executor","--cartesian-plan","--grasp-controller","joint","--robot-dynamics","gomp","--settle-timeout-s",str(plan["settle_timeout_s"]),"--archive-mode","key","--width","320","--height","240","--headless","--enable_cameras","--exit-on-complete","--out",str(dst)]
         write(dst/"command.json",cmd)
         with (dst/"console.log").open("w") as f:
             proc=subprocess.Popen(cmd,cwd=ROOT,env=env,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,errors="replace",bufsize=1)
@@ -74,7 +74,7 @@ def main():
     for s in summaries:
         totals.update(s["totals"]);statuses.update(s["trial_statuses"])
         for k,v in s["budget"].items():budgets.setdefault(k,Counter()).update(v)
-    result=dict(protocol="ral_v24_1_campaign",completed=not failures and len(summaries)==len(plan["ids"]),failures=failures,totals=dict(totals),trial_statuses=dict(statuses),budget={k:dict(v) for k,v in budgets.items()},objects=summaries,warning="Finite fixed-cache trials with privileged poses. No ungraspability, no interaction, no learning.")
+    result=dict(protocol="ral_v24_2_campaign",completed=not failures and len(summaries)==len(plan["ids"]),failures=failures,totals=dict(totals),trial_statuses=dict(statuses),budget={k:dict(v) for k,v in budgets.items()},objects=summaries,warning="Finite fixed-cache trials with privileged poses. Shared pregrasp/approach/lift table-clearance path preflight; full-arm mesh collision is not proven. No ungraspability, no interaction, no learning.")
     write(a.out/"summary.json",result);print("V24_SUMMARY",json.dumps(result),flush=True)
     if not result["completed"]:sys.exit(2)
 if __name__=="__main__":main()
