@@ -47,7 +47,7 @@ class TensorExecutor:
             costs.append(torch.where(ok,(goal-current).norm(dim=1)+.3*(end-goal).norm(dim=1),torch.full_like(clear,1e6)))
         other=valid[1]&(~valid[0]|(costs[1]<costs[0]))
         return torch.where(other[:,None],alternatives[1],gq),valid[0]|valid[1],other
-    def plan_move(self,name,p0,q0,current,gp,gq,active,linear=True):
+    def plan_move(self,name,p0,q0,current,gp,gq,active,linear=True,record_details=True):
         """Build the exact joint-space/table-clearance path used by move(), without stepping physics."""
         n=self.n;dev=self.device
         prev=current.clone();planned=active.clone()
@@ -78,9 +78,10 @@ class TensorExecutor:
             max_joint_step=torch.maximum(max_joint_step,torch.where(attempted,branch,torch.zeros_like(branch)))
             good=attempted&ok&(clear>=.002)
             if linear:good&=(branch<.45)&(err<.012)
-            records.append(dict(segment=j,ik_solved=self.cpu(ok),accepted=self.cpu(good),joint_step_rad=self.cpu(branch),
-                planned_min_finger_z_m=self.cpu(clear),planned_line_error_m=self.cpu(err),
-                ik_position_error_m=self.cpu(pe),ik_rotation_error_rad=self.cpu(ae)))
+            if record_details:
+                records.append(dict(segment=j,ik_solved=self.cpu(ok),accepted=self.cpu(good),joint_step_rad=self.cpu(branch),
+                    planned_min_finger_z_m=self.cpu(clear),planned_line_error_m=self.cpu(err),
+                    ik_position_error_m=self.cpu(pe),ik_rotation_error_rad=self.cpu(ae)))
             planned=good;goals.append((goal,p,q));prev=torch.where(good[:,None],goal,prev);previous_p=p
             if not bool(planned.any()):break
         return dict(goals=goals,records=records,planned=planned,final_joints=prev,segments=segments,
@@ -94,9 +95,9 @@ class TensorExecutor:
         alternatives=(gq,quat_mul(gq,flip));plans=[];valid=[];costs=[]
         pre=gp-.10*approach;up=gp.clone();up[:,2]+=.10
         for q in alternatives:
-            pplan=self.plan_move("pregrasp",p0,q0,current,pre,q,active,linear=False)
-            aplan=self.plan_move("approach",pre,q,pplan["final_joints"],gp,q,pplan["planned"],linear=True)
-            lplan=self.plan_move("lift",gp,q,aplan["final_joints"],up,q,aplan["planned"],linear=True)
+            pplan=self.plan_move("pregrasp",p0,q0,current,pre,q,active,linear=False,record_details=False)
+            aplan=self.plan_move("approach",pre,q,pplan["final_joints"],gp,q,pplan["planned"],linear=True,record_details=False)
+            lplan=self.plan_move("lift",gp,q,aplan["final_joints"],up,q,aplan["planned"],linear=True,record_details=False)
             ok=lplan["planned"]
             cost=(pplan["final_joints"]-current).norm(dim=1)
             cost+=(aplan["final_joints"]-pplan["final_joints"]).norm(dim=1)
