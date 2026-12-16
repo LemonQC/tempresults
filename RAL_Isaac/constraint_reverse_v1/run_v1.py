@@ -83,8 +83,7 @@ def random_quaternion(rng, mode):
     return np.array([w, x, y, z], dtype=np.float64)
 
 def source_robot():
-    if a.robot_urdf and a.robot_usd:
-        raise ValueError("Choose one robot source")
+    # Explicit USD wins if supplied; otherwise use the calibrated URDF default.
     if a.robot_usd:
         return a.robot_usd.resolve()
     if a.robot_urdf:
