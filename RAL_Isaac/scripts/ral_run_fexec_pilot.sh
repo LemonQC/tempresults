@@ -17,8 +17,16 @@ if [[ -e "$OUT/collection_config.json" ]]; then
   echo "Choose a fresh OUT path to preserve previous evidence."
   exit 2
 fi
+if [[ -e "$CKPT/best.pt" || -e "$CKPT/training_summary.json" ]]; then
+  echo "Checkpoint output already contains prior evidence: $CKPT"
+  echo "Choose a fresh CKPT path to avoid overwriting it."
+  exit 2
+fi
+test -f ../RAL_MuJoCo/RobotSR5/source/assembled_portable.urdf || { echo "Missing SR5 URDF"; exit 2; }
+test -f assets/gomp_manifest.json || { echo "Missing official GOMP manifest"; exit 2; }
 mkdir -p "$OUT" "$CKPT"
 
+bash -n "$0"
 "$PY" -m py_compile \
   scripts/ral_isaac_state_collect.py \
   scripts/ral_isaac_state_bank.py \
