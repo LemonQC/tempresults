@@ -52,7 +52,7 @@ Only expand to 32 camera worlds after the 8-world pilot passes.
 
 ## 中文框架图
 
-见 [V24.2 中文总体框架图与 GOMP 区别](V24_2_中文框架图.md)，包含总体流程、与 GOMP 的直观对比、配对数据采集流程及拟议创新点。
+见 [V24.2 中文总体框架图与 GOMP 区别](V24_2_CHINESE_FRAMEWORK.md)，包含总体流程、与 GOMP 的直观对比、配对数据采集流程及拟议创新点。
 
 ## Research direction
 
