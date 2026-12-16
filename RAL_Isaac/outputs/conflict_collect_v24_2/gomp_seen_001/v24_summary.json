@@ -1,0 +1,71 @@
+{
+  "protocol": "ral_v24_2_fixed_cache_execution_path",
+  "status": "COMPLETE",
+  "code_commit_sha": "65488323c3666af7c43566cf58d90940c7d09815",
+  "code_branch": "v24.2-execution-aware",
+  "object_id": "gomp_seen_001",
+  "worlds": 8,
+  "rounds_completed": 2,
+  "rounds_requested": 2,
+  "settle_window_s": 2.0,
+  "settle_timeout_s": 24.0,
+  "totals": {
+    "requested": 16,
+    "stable": 16,
+    "candidate_attempts": 7,
+    "NO_FIXED_PROXY_CLEAR_CANDIDATE": 12,
+    "PHYSICAL_SUCCESS": 4
+  },
+  "trial_statuses": {
+    "PHYSICAL_GRASP_SUCCESS": 4,
+    "TRACKING_FAILED_PREGRASP": 2,
+    "TRACKING_FAILED_APPROACH": 1
+  },
+  "budget": {
+    "1": {
+      "requested": 16,
+      "stable": 16,
+      "short_pool_no_success": 12,
+      "success": 3,
+      "reached_budget": 4,
+      "selected_at_least_budget": 4
+    },
+    "3": {
+      "requested": 16,
+      "stable": 16,
+      "short_pool_no_success": 12,
+      "success": 3,
+      "selected_at_least_budget": 4,
+      "reached_budget": 1
+    },
+    "10": {
+      "requested": 16,
+      "stable": 16,
+      "short_pool_no_success": 12,
+      "success": 4,
+      "selected_at_least_budget": 4
+    }
+  },
+  "rounds": [
+    {
+      "round": 0,
+      "seconds": 16.30681292898953,
+      "requested": 8,
+      "stable": 8,
+      "candidate_attempts": 6,
+      "NO_FIXED_PROXY_CLEAR_CANDIDATE": 5,
+      "PHYSICAL_SUCCESS": 3
+    },
+    {
+      "round": 1,
+      "seconds": 6.026676679000957,
+      "requested": 8,
+      "stable": 8,
+      "candidate_attempts": 1,
+      "PHYSICAL_SUCCESS": 1,
+      "NO_FIXED_PROXY_CLEAR_CANDIDATE": 7
+    }
+  ],
+  "wall_seconds": 22.3776727069926,
+  "formal_ready": false
+}

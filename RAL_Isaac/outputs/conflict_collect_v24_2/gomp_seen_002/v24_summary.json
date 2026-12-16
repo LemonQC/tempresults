@@ -1,0 +1,73 @@
+{
+  "protocol": "ral_v24_2_fixed_cache_execution_path",
+  "status": "COMPLETE",
+  "code_commit_sha": "65488323c3666af7c43566cf58d90940c7d09815",
+  "code_branch": "v24.2-execution-aware",
+  "object_id": "gomp_seen_002",
+  "worlds": 8,
+  "rounds_completed": 2,
+  "rounds_requested": 2,
+  "settle_window_s": 2.0,
+  "settle_timeout_s": 24.0,
+  "totals": {
+    "requested": 16,
+    "stable": 13,
+    "candidate_attempts": 5,
+    "NO_FIXED_PROXY_CLEAR_CANDIDATE": 10,
+    "SETTLING_UNRESOLVED": 3,
+    "PHYSICAL_SUCCESS": 3
+  },
+  "trial_statuses": {
+    "PHYSICAL_GRASP_SUCCESS": 3,
+    "LIFT_OR_HOLD_FAILED": 1,
+    "TRACKING_FAILED_PREGRASP": 1
+  },
+  "budget": {
+    "1": {
+      "requested": 16,
+      "stable": 13,
+      "short_pool_no_success": 10,
+      "success": 2,
+      "reached_budget": 3,
+      "selected_at_least_budget": 3
+    },
+    "3": {
+      "requested": 16,
+      "stable": 13,
+      "short_pool_no_success": 10,
+      "success": 3,
+      "selected_at_least_budget": 3,
+      "reached_budget": 1
+    },
+    "10": {
+      "requested": 16,
+      "stable": 13,
+      "short_pool_no_success": 10,
+      "success": 3,
+      "selected_at_least_budget": 3
+    }
+  },
+  "rounds": [
+    {
+      "round": 0,
+      "seconds": 5.943011764000403,
+      "requested": 8,
+      "stable": 7,
+      "candidate_attempts": 0,
+      "NO_FIXED_PROXY_CLEAR_CANDIDATE": 7,
+      "SETTLING_UNRESOLVED": 1
+    },
+    {
+      "round": 1,
+      "seconds": 17.76402844497352,
+      "requested": 8,
+      "stable": 6,
+      "candidate_attempts": 5,
+      "NO_FIXED_PROXY_CLEAR_CANDIDATE": 3,
+      "PHYSICAL_SUCCESS": 3,
+      "SETTLING_UNRESOLVED": 2
+    }
+  ],
+  "wall_seconds": 23.73835889197653,
+  "formal_ready": false
+}

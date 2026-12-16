@@ -1,0 +1,42 @@
+{
+  "protocol": "ral_v24_2_plan",
+  "code_commit_sha": "65488323c3666af7c43566cf58d90940c7d09815",
+  "code_branch": "v24.2-execution-aware",
+  "code_worktree_dirty": true,
+  "ids": [
+    "gomp_seen_001",
+    "gomp_seen_002",
+    "gomp_seen_005"
+  ],
+  "envs": 8,
+  "rounds": 2,
+  "top_k": 10,
+  "search": 64,
+  "seed": 73024,
+  "device": "cuda:0",
+  "drop": "so3",
+  "clearance": 0.003,
+  "settle_timeout_s": 24.0,
+  "cache": "/home/soft/cipan/lemon/RAL_Isaac/outputs/conflict_protocol_v21",
+  "manifest": "/home/soft/cipan/lemon/tempresults/RAL_Isaac/outputs/conflict_collect_v24_2/replay_manifest.json",
+  "manifest_sha256": "b11f0bd481f49e72a648bf09da111563e718c791af2c9f65f4bbac9ecf7ca90d",
+  "contract": "/home/soft/cipan/lemon/tempresults/RAL_Isaac/assets/sr5_contract.json",
+  "contract_sha256": "22b45ae2c25d0a64c34cb4a3d344e4324cede6e4745e1b41962b3c9fc2bf7a16",
+  "robot_urdf": "/home/soft/cipan/lemon/RAL_MuJoCo/RobotSR5/source/assembled_portable.urdf",
+  "robot_urdf_sha256": "3844cc26d5a37536ea462279889a59fc79e9f5b921917c512a93ceed19fe75f8",
+  "cache_hashes": {
+    "gomp_seen_001": {
+      "cache.npz": "5951364680aab74f09084338097ae50eeedb3bad3c7583b5aaf1c7fc1e9f7a7f",
+      "meta.json": "aefc9f0bf152cf01953155358bd231cee5253455527acfc0ad8466255e8aa060"
+    },
+    "gomp_seen_002": {
+      "cache.npz": "7d2d5ff4da40432e0c3a149ae58f4db2746fb36329a7f047fddde3378f809aa2",
+      "meta.json": "2d8ccfc5f9878748a2b422b57a036861dfdbf46d85806b46c85d5dc8d76b939e"
+    },
+    "gomp_seen_005": {
+      "cache.npz": "c722e1bae6bf783b3e96687d791a85f203e356bc11415c5d430e86e61216f432",
+      "meta.json": "0c41475391fde97509646150b99ba53f40220b84e550e8984a503f623f70bac0"
+    }
+  },
+  "cache_config_sha256": "a657e0ed405e75edba53cd51a0e8c056653fba5cbf62879c9420d419e1f51aaa"
+}

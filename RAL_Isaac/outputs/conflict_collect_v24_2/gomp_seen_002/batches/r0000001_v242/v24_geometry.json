@@ -1,0 +1,2707 @@
+{
+  "records": [
+    {
+      "env": 0,
+      "stable": true,
+      "valid_cache_candidates": 509,
+      "geometry_count": 0,
+      "clearance_threshold_m": 0.003,
+      "clearance_ge_0mm": 0,
+      "clearance_ge_threshold": 0,
+      "clearance_ge_3mm": 0,
+      "clearance_ge_10mm": 0,
+      "max_proxy_clearance_m": -0.03106229193508625,
+      "best_candidate_id": 183,
+      "proxy_clearance_quantiles_m": [
+        -0.05147960335016251,
+        -0.041861988604068756,
+        -0.03643076717853546
+      ],
+      "proposal_count": 0,
+      "endpoint_checks": [],
+      "trajectory_checks": [],
+      "selected_ids": []
+    },
+    {
+      "env": 1,
+      "stable": true,
+      "valid_cache_candidates": 509,
+      "geometry_count": 235,
+      "clearance_threshold_m": 0.003,
+      "clearance_ge_0mm": 242,
+      "clearance_ge_threshold": 235,
+      "clearance_ge_3mm": 235,
+      "clearance_ge_10mm": 219,
+      "max_proxy_clearance_m": 0.15362387895584106,
+      "best_candidate_id": 504,
+      "proxy_clearance_quantiles_m": [
+        -0.16357021629810334,
+        -0.00890786200761795,
+        0.13080215454101562
+      ],
+      "proposal_count": 64,
+      "endpoint_checks": [
+        {
+          "candidate_id": 504,
+          "proposal_rank": 1,
+          "passed": true,
+          "path_preflight_passed": true,
+          "path_preflight": {
+            "pregrasp": {
+              "passed": true,
+              "min_clearance_m": 0.2534445524215698,
+              "max_joint_step_rad": 0.32995176315307617,
+              "max_path_error_m": 0.0007860607584007084,
+              "segments": 1
+            },
+            "approach": {
+              "passed": true,
+              "min_clearance_m": 0.15369871258735657,
+              "max_joint_step_rad": 0.044305503368377686,
+              "max_path_error_m": 0.0004041508655063808,
+              "segments": 5
+            },
+            "lift": {
+              "passed": true,
+              "min_clearance_m": 0.15867742896080017,
+              "max_joint_step_rad": 0.056434690952301025,
+              "max_path_error_m": 0.0006530885584652424,
+              "segments": 4
+            }
+          },
+          "path_min_clearance_m": 0.15369871258735657,
+          "path_joint_travel_rad": 0.7342878580093384,
+          "symmetry_flipped": false,
+          "selected": true,
+          "chosen_proxy_clearance_m": 0.15362387895584106,
+          "proxy_clearance_passed": true
+        },
+        {
+          "candidate_id": 242,
+          "proposal_rank": 2,
+          "passed": false,
+          "path_preflight_passed": false,
+          "path_preflight": {
+            "pregrasp": {
+              "passed": false,
+              "min_clearance_m": 0.06656384468078613,
+              "max_joint_step_rad": 1.6920241117477417,
+              "max_path_error_m": 0.10232025384902954,
+              "segments": 1
+            },
+            "approach": {
+              "passed": false,
+              "min_clearance_m": null,
+              "max_joint_step_rad": 0.0,
+              "max_path_error_m": 0.0,
+              "segments": 4
+            },
+            "lift": {
+              "passed": false,
+              "min_clearance_m": null,
+              "max_joint_step_rad": 0.0,
+              "max_path_error_m": 0.0,
+              "segments": 4
+            }
+          },
+          "path_min_clearance_m": 0.06656384468078613,
+          "path_joint_travel_rad": null,
+          "symmetry_flipped": false,
+          "selected": false
+        },
+        {
+          "candidate_id": 99,
+          "proposal_rank": 3,
+          "passed": true,
+          "path_preflight_passed": true,
+          "path_preflight": {
+            "pregrasp": {
+              "passed": true,
+              "min_clearance_m": 0.0559832900762558,
+              "max_joint_step_rad": 2.0490541458129883,
+              "max_path_error_m": 0.17923502624034882,
+              "segments": 1
+            },
+            "approach": {
+              "passed": true,
+              "min_clearance_m": 0.05602230876684189,
+              "max_joint_step_rad": 0.053038835525512695,
+              "max_path_error_m": 0.0007540978258475661,
+              "segments": 5
+            },
+            "lift": {
+              "passed": true,
+              "min_clearance_m": 0.061709918081760406,
+              "max_joint_step_rad": 0.07926595211029053,
+              "max_path_error_m": 0.0009929221123456955,
+              "segments": 4
+            }
+          },
+          "path_min_clearance_m": 0.0559832900762558,
+          "path_joint_travel_rad": 3.0925774574279785,
+          "symmetry_flipped": true,
+          "selected": true,
+          "chosen_proxy_clearance_m": 0.042642734944820404,
+          "proxy_clearance_passed": true
+        },
+        {
+          "candidate_id": 14,
+          "proposal_rank": 4,
+          "passed": true,
+          "path_preflight_passed": true,
+          "path_preflight": {
+            "pregrasp": {
+              "passed": true,
+              "min_clearance_m": 0.09672210365533829,
+              "max_joint_step_rad": 1.9909307956695557,
+              "max_path_error_m": 0.17819316685199738,
+              "segments": 1
+            },
+            "approach": {
+              "passed": true,
+              "min_clearance_m": 0.09780821949243546,
+              "max_joint_step_rad": 0.04773688316345215,
+              "max_path_error_m": 0.0006085608038119972,
+              "segments": 5
+            },
+            "lift": {
+              "passed": true,
+              "min_clearance_m": 0.12884417176246643,
+              "max_joint_step_rad": 0.07485240697860718,
+              "max_path_error_m": 0.0009112324914894998,
+              "segments": 4
+            }
+          },
+          "path_min_clearance_m": 0.09672210365533829,
+          "path_joint_travel_rad": 2.999662160873413,
+          "symmetry_flipped": false,
+          "selected": true,
+          "chosen_proxy_clearance_m": 0.07401251047849655,
+          "proxy_clearance_passed": true
+        },
+        {
+          "candidate_id": 51,
+          "proposal_rank": 5,
+          "passed": false,
+          "path_preflight_passed": false,
+          "path_preflight": {
+            "pregrasp": {
+              "passed": false,
+              "min_clearance_m": 0.17125160992145538,
+              "max_joint_step_rad": 1.4400004148483276,
+              "max_path_error_m": 0.05191787704825401,
+              "segments": 1
+            },
+            "approach": {
+              "passed": false,
+              "min_clearance_m": null,
+              "max_joint_step_rad": 0.0,
+              "max_path_error_m": 0.0,
+              "segments": 5
+            },
+            "lift": {
+              "passed": false,
+              "min_clearance_m": null,
+              "max_joint_step_rad": 0.0,
+              "max_path_error_m": 0.0,
+              "segments": 5
+            }
+          },
+          "path_min_clearance_m": 0.17125160992145538,
+          "path_joint_travel_rad": null,
+          "symmetry_flipped": false,
+          "selected": false
+        },
+        {
+          "candidate_id": 341,
+          "proposal_rank": 6,
+          "passed": false,
+          "path_preflight_passed": false,
+          "path_preflight": {
+            "pregrasp": {
+              "passed": false,
+              "min_clearance_m": 0.05444334074854851,
+              "max_joint_step_rad": 1.0800002813339233,
+              "max_path_error_m": 0.08764903247356415,
+              "segments": 1
+            },
+            "approach": {
+              "passed": false,
+              "min_clearance_m": null,
+              "max_joint_step_rad": 0.0,
+              "max_path_error_m": 0.0,
+              "segments": 4
+            },
+            "lift": {
+              "passed": false,
+              "min_clearance_m": null,
+              "max_joint_step_rad": 0.0,
+              "max_path_error_m": 0.0,
+              "segments": 5
+            }
+          },
+          "path_min_clearance_m": 0.05444334074854851,
+          "path_joint_travel_rad": null,
+          "symmetry_flipped": false,
+          "selected": false
+        },
+        {
+          "candidate_id": 82,
+          "proposal_rank": 7,
+          "passed": true,
+          "path_preflight_passed": true,
+          "path_preflight": {
+            "pregrasp": {
+              "passed": true,
+              "min_clearance_m": 0.05607180297374725,
+              "max_joint_step_rad": 2.075221538543701,
+              "max_path_error_m": 0.13131727278232574,
+              "segments": 1
+            },
+            "approach": {
+              "passed": true,
+              "min_clearance_m": 0.006605863571166992,
+              "max_joint_step_rad": 0.04268956184387207,
+              "max_path_error_m": 0.0008412196184508502,
+              "segments": 5
+            },
+            "lift": {
+              "passed": true,
+              "min_clearance_m": 0.011571027338504791,
+              "max_joint_step_rad": 0.07940137386322021,
+              "max_path_error_m": 0.0009052978712134063,
+              "segments": 4
+            }
+          },
+          "path_min_clearance_m": 0.006605863571166992,
+          "path_joint_travel_rad": 2.8697879314422607,
+          "symmetry_flipped": false,
+          "selected": true,
+          "chosen_proxy_clearance_m": 0.00655866414308548,
+          "proxy_clearance_passed": true
+        },
+        {
+          "candidate_id": 115,
+          "proposal_rank": 8,
+          "passed": true,
+          "path_preflight_passed": true,
+          "path_preflight": {
+            "pregrasp": {
+              "passed": true,
+              "min_clearance_m": 0.2139400690793991,
+              "max_joint_step_rad": 1.3513377904891968,
+              "max_path_error_m": 0.03229883313179016,
+              "segments": 1
+            },
+            "approach": {
+              "passed": true,
+              "min_clearance_m": 0.14633984863758087,
+              "max_joint_step_rad": 0.05054780840873718,
+              "max_path_error_m": 0.001081683672964573,
+              "segments": 5
+            },
+            "lift": {
+              "passed": true,
+              "min_clearance_m": 0.1504233479499817,
+              "max_joint_step_rad": 0.10179769992828369,
+              "max_path_error_m": 0.0003799583937507123,
+              "segments": 5
+            }
+          },
+          "path_min_clearance_m": 0.14633984863758087,
+          "path_joint_travel_rad": 2.5689797401428223,
+          "symmetry_flipped": false,
+          "selected": true,
+          "chosen_proxy_clearance_m": 0.14662016928195953,
+          "proxy_clearance_passed": true
+        },
+        {
+          "candidate_id": 107,
+          "proposal_rank": 9,
+          "passed": false,
+          "path_preflight_passed": false,
+          "path_preflight": {
+            "pregrasp": {
+              "passed": false,
+              "min_clearance_m": 0.12108977884054184,
+              "max_joint_step_rad": 2.444127082824707,
+              "max_path_error_m": 0.16791212558746338,
+              "segments": 1
+            },
+            "approach": {
+              "passed": false,
+              "min_clearance_m": null,
+              "max_joint_step_rad": 0.0,
+              "max_path_error_m": 0.0,
+              "segments": 5
+            },
+            "lift": {
+              "passed": false,
+              "min_clearance_m": null,
+              "max_joint_step_rad": 0.0,
+              "max_path_error_m": 0.0,
+              "segments": 4
+            }
+          },
+          "path_min_clearance_m": 0.12108977884054184,
+          "path_joint_travel_rad": null,
+          "symmetry_flipped": false,
+          "selected": false
+        },
+        {
+          "candidate_id": 502,
+          "proposal_rank": 10,
+          "passed": true,
+          "path_preflight_passed": true,
+          "path_preflight": {
+            "pregrasp": {
+              "passed": true,
+              "min_clearance_m": 0.09289209544658661,
+              "max_joint_step_rad": 2.0865724086761475,
+              "max_path_error_m": 0.18204014003276825,
+              "segments": 1
+            },
+            "approach": {
+              "passed": true,
+              "min_clearance_m": 0.09332109987735748,
+              "max_joint_step_rad": 0.05695915222167969,
+              "max_path_error_m": 0.00027833154308609664,
+              "segments": 4
+            },
+            "lift": {
+              "passed": true,
+              "min_clearance_m": 0.0988742783665657,
+              "max_joint_step_rad": 0.07836592197418213,
+              "max_path_error_m": 0.000952557718846947,
+              "segments": 4
+            }
+          },
+          "path_min_clearance_m": 0.09289209544658661,
+          "path_joint_travel_rad": 3.015803813934326,
+          "symmetry_flipped": true,
+          "selected": true,
+          "chosen_proxy_clearance_m": 0.07975434511899948,
+          "proxy_clearance_passed": true
+        },
+        {
+          "candidate_id": 167,
+          "proposal_rank": 11,
+          "passed": false,
+          "path_preflight_passed": false,
+          "path_preflight": {
+            "pregrasp": {
+              "passed": false,
+              "min_clearance_m": 0.10297852754592896,
+              "max_joint_step_rad": 3.128915309906006,
+              "max_path_error_m": 1.0935052633285522,
+              "segments": 1
+            },
+            "approach": {
+              "passed": false,
+              "min_clearance_m": null,
+              "max_joint_step_rad": 0.0,
+              "max_path_error_m": 0.0,
+              "segments": 4
+            },
+            "lift": {
+              "passed": false,
+              "min_clearance_m": null,
+              "max_joint_step_rad": 0.0,
+              "max_path_error_m": 0.0,
+              "segments": 4
+            }
+          },
+          "path_min_clearance_m": 0.10297852754592896,
+          "path_joint_travel_rad": null,
+          "symmetry_flipped": false,
+          "selected": false
+        },
+        {
+          "candidate_id": 111,
+          "proposal_rank": 12,
+          "passed": true,
+          "path_preflight_passed": true,
+          "path_preflight": {
+            "pregrasp": {
+              "passed": true,
+              "min_clearance_m": 0.2177785485982895,
+              "max_joint_step_rad": 0.6481336355209351,
+              "max_path_error_m": 0.007130698766559362,
+              "segments": 1
+            },
+            "approach": {
+              "passed": true,
+              "min_clearance_m": 0.1312257945537567,
+              "max_joint_step_rad": 0.060712218284606934,
+              "max_path_error_m": 0.0011310182744637132,
+              "segments": 5
+            },
+            "lift": {
+              "passed": true,
+              "min_clearance_m": 0.136167511343956,
+              "max_joint_step_rad": 0.045529961585998535,
+              "max_path_error_m": 0.0005206145578995347,
+              "segments": 4
+            }
+          },
+          "path_min_clearance_m": 0.1312257945537567,
+          "path_joint_travel_rad": 1.544905185699463,
+          "symmetry_flipped": true,
+          "selected": true,
+          "chosen_proxy_clearance_m": 0.13095468282699585,
+          "proxy_clearance_passed": true
+        },
+        {
+          "candidate_id": 3,
+          "proposal_rank": 13,
+          "passed": true,
+          "path_preflight_passed": true,
+          "path_preflight": {
+            "pregrasp": {
+              "passed": true,
+              "min_clearance_m": 0.2191101461648941,
+              "max_joint_step_rad": 0.5420154333114624,
+              "max_path_error_m": 0.0028543337248265743,
+              "segments": 1
+            },
+            "approach": {
+              "passed": true,
+              "min_clearance_m": 0.13302823901176453,
+              "max_joint_step_rad": 0.06489527225494385,
+              "max_path_error_m": 0.0011623819591477513,
+              "segments": 4
+            },
+            "lift": {
+              "passed": true,
+              "min_clearance_m": 0.1379358321428299,
+              "max_joint_step_rad": 0.04742121696472168,
+              "max_path_error_m": 0.0005666624056175351,
+              "segments": 4
+            }
+          },
+          "path_min_clearance_m": 0.13302823901176453,
+          "path_joint_travel_rad": 1.2687890529632568,
+          "symmetry_flipped": false,
+          "selected": true,
+          "chosen_proxy_clearance_m": 0.13258656859397888,
+          "proxy_clearance_passed": true
+        },
+        {
+          "candidate_id": 130,
+          "proposal_rank": 14,
+          "passed": true,
+          "path_preflight_passed": true,
+          "path_preflight": {
+            "pregrasp": {
+              "passed": true,
+              "min_clearance_m": 0.21276512742042542,
+              "max_joint_step_rad": 0.9225971698760986,
+              "max_path_error_m": 0.013440373353660107,
+              "segments": 1
+            },
+            "approach": {
+              "passed": true,
+              "min_clearance_m": 0.12573324143886566,
+              "max_joint_step_rad": 0.06878770887851715,
+              "max_path_error_m": 0.0007525335531681776,
+              "segments": 4
+            },
+            "lift": {
+              "passed": true,
+              "min_clearance_m": 0.12980449199676514,
+              "max_joint_step_rad": 0.09650492668151855,
+              "max_path_error_m": 0.0005418274085968733,
+              "segments": 5
+            }
+          },
+          "path_min_clearance_m": 0.12573324143886566,
+          "path_joint_travel_rad": 1.9793791770935059,
+          "symmetry_flipped": false,
+          "selected": true,
+          "chosen_proxy_clearance_m": 0.1261010468006134,
+          "proxy_clearance_passed": true
+        },
+        {
+          "candidate_id": 58,
+          "proposal_rank": 15,
+          "passed": true,
+          "path_preflight_passed": true,
+          "path_preflight": {
+            "pregrasp": {
+              "passed": true,
+              "min_clearance_m": 0.03183327987790108,
+              "max_joint_step_rad": 2.0577499866485596,
+              "max_path_error_m": 0.16868256032466888,
+              "segments": 1
+            },
+            "approach": {
+              "passed": true,
+              "min_clearance_m": 0.03188386932015419,
+              "max_joint_step_rad": 0.04578113555908203,
+              "max_path_error_m": 0.0006729874294251204,
+              "segments": 5
+            },
+            "lift": {
+              "passed": true,
+              "min_clearance_m": 0.03788640350103378,
+              "max_joint_step_rad": 0.07292729616165161,
+              "max_path_error_m": 0.0009226765832863748,
+              "segments": 4
+            }
+          },
+          "path_min_clearance_m": 0.03183327987790108,
+          "path_joint_travel_rad": 3.0155253410339355,
+          "symmetry_flipped": false,
+          "selected": true,
+          "chosen_proxy_clearance_m": 0.018390238285064697,
+          "proxy_clearance_passed": true
+        }
+      ],
+      "trajectory_checks": [
+        {
+          "candidate_id": 504,
+          "proposal_rank": 1,
+          "passed": true,
+          "path_preflight_passed": true,
+          "path_preflight": {
+            "pregrasp": {
+              "passed": true,
+              "min_clearance_m": 0.2534445524215698,
+              "max_joint_step_rad": 0.32995176315307617,
+              "max_path_error_m": 0.0007860607584007084,
+              "segments": 1
+            },
+            "approach": {
+              "passed": true,
+              "min_clearance_m": 0.15369871258735657,
+              "max_joint_step_rad": 0.044305503368377686,
+              "max_path_error_m": 0.0004041508655063808,
+              "segments": 5
+            },
+            "lift": {
+              "passed": true,
+              "min_clearance_m": 0.15867742896080017,
+              "max_joint_step_rad": 0.056434690952301025,
+              "max_path_error_m": 0.0006530885584652424,
+              "segments": 4
+            }
+          },
+          "path_min_clearance_m": 0.15369871258735657,
+          "path_joint_travel_rad": 0.7342878580093384,
+          "symmetry_flipped": false,
+          "selected": true,
+          "chosen_proxy_clearance_m": 0.15362387895584106,
+          "proxy_clearance_passed": true
+        },
+        {
+          "candidate_id": 242,
+          "proposal_rank": 2,
+          "passed": false,
+          "path_preflight_passed": false,
+          "path_preflight": {
+            "pregrasp": {
+              "passed": false,
+              "min_clearance_m": 0.06656384468078613,
+              "max_joint_step_rad": 1.6920241117477417,
+              "max_path_error_m": 0.10232025384902954,
+              "segments": 1
+            },
+            "approach": {
+              "passed": false,
+              "min_clearance_m": null,
+              "max_joint_step_rad": 0.0,
+              "max_path_error_m": 0.0,
+              "segments": 4
+            },
+            "lift": {
+              "passed": false,
+              "min_clearance_m": null,
+              "max_joint_step_rad": 0.0,
+              "max_path_error_m": 0.0,
+              "segments": 4
+            }
+          },
+          "path_min_clearance_m": 0.06656384468078613,
+          "path_joint_travel_rad": null,
+          "symmetry_flipped": false,
+          "selected": false
+        },
+        {
+          "candidate_id": 99,
+          "proposal_rank": 3,
+          "passed": true,
+          "path_preflight_passed": true,
+          "path_preflight": {
+            "pregrasp": {
+              "passed": true,
+              "min_clearance_m": 0.0559832900762558,
+              "max_joint_step_rad": 2.0490541458129883,
+              "max_path_error_m": 0.17923502624034882,
+              "segments": 1
+            },
+            "approach": {
+              "passed": true,
+              "min_clearance_m": 0.05602230876684189,
+              "max_joint_step_rad": 0.053038835525512695,
+              "max_path_error_m": 0.0007540978258475661,
+              "segments": 5
+            },
+            "lift": {
+              "passed": true,
+              "min_clearance_m": 0.061709918081760406,
+              "max_joint_step_rad": 0.07926595211029053,
+              "max_path_error_m": 0.0009929221123456955,
+              "segments": 4
+            }
+          },
+          "path_min_clearance_m": 0.0559832900762558,
+          "path_joint_travel_rad": 3.0925774574279785,
+          "symmetry_flipped": true,
+          "selected": true,
+          "chosen_proxy_clearance_m": 0.042642734944820404,
+          "proxy_clearance_passed": true
+        },
+        {
+          "candidate_id": 14,
+          "proposal_rank": 4,
+          "passed": true,
+          "path_preflight_passed": true,
+          "path_preflight": {
+            "pregrasp": {
+              "passed": true,
+              "min_clearance_m": 0.09672210365533829,
+              "max_joint_step_rad": 1.9909307956695557,
+              "max_path_error_m": 0.17819316685199738,
+              "segments": 1
+            },
+            "approach": {
+              "passed": true,
+              "min_clearance_m": 0.09780821949243546,
+              "max_joint_step_rad": 0.04773688316345215,
+              "max_path_error_m": 0.0006085608038119972,
+              "segments": 5
+            },
+            "lift": {
+              "passed": true,
+              "min_clearance_m": 0.12884417176246643,
+              "max_joint_step_rad": 0.07485240697860718,
+              "max_path_error_m": 0.0009112324914894998,
+              "segments": 4
+            }
+          },
+          "path_min_clearance_m": 0.09672210365533829,
+          "path_joint_travel_rad": 2.999662160873413,
+          "symmetry_flipped": false,
+          "selected": true,
+          "chosen_proxy_clearance_m": 0.07401251047849655,
+          "proxy_clearance_passed": true
+        },
+        {
+          "candidate_id": 51,
+          "proposal_rank": 5,
+          "passed": false,
+          "path_preflight_passed": false,
+          "path_preflight": {
+            "pregrasp": {
+              "passed": false,
+              "min_clearance_m": 0.17125160992145538,
+              "max_joint_step_rad": 1.4400004148483276,
+              "max_path_error_m": 0.05191787704825401,
+              "segments": 1
+            },
+            "approach": {
+              "passed": false,
+              "min_clearance_m": null,
+              "max_joint_step_rad": 0.0,
+              "max_path_error_m": 0.0,
+              "segments": 5
+            },
+            "lift": {
+              "passed": false,
+              "min_clearance_m": null,
+              "max_joint_step_rad": 0.0,
+              "max_path_error_m": 0.0,
+              "segments": 5
+            }
+          },
+          "path_min_clearance_m": 0.17125160992145538,
+          "path_joint_travel_rad": null,
+          "symmetry_flipped": false,
+          "selected": false
+        },
+        {
+          "candidate_id": 341,
+          "proposal_rank": 6,
+          "passed": false,
+          "path_preflight_passed": false,
+          "path_preflight": {
+            "pregrasp": {
+              "passed": false,
+              "min_clearance_m": 0.05444334074854851,
+              "max_joint_step_rad": 1.0800002813339233,
+              "max_path_error_m": 0.08764903247356415,
+              "segments": 1
+            },
+            "approach": {
+              "passed": false,
+              "min_clearance_m": null,
+              "max_joint_step_rad": 0.0,
+              "max_path_error_m": 0.0,
+              "segments": 4
+            },
+            "lift": {
+              "passed": false,
+              "min_clearance_m": null,
+              "max_joint_step_rad": 0.0,
+              "max_path_error_m": 0.0,
+              "segments": 5
+            }
+          },
+          "path_min_clearance_m": 0.05444334074854851,
+          "path_joint_travel_rad": null,
+          "symmetry_flipped": false,
+          "selected": false
+        },
+        {
+          "candidate_id": 82,
+          "proposal_rank": 7,
+          "passed": true,
+          "path_preflight_passed": true,
+          "path_preflight": {
+            "pregrasp": {
+              "passed": true,
+              "min_clearance_m": 0.05607180297374725,
+              "max_joint_step_rad": 2.075221538543701,
+              "max_path_error_m": 0.13131727278232574,
+              "segments": 1
+            },
+            "approach": {
+              "passed": true,
+              "min_clearance_m": 0.006605863571166992,
+              "max_joint_step_rad": 0.04268956184387207,
+              "max_path_error_m": 0.0008412196184508502,
+              "segments": 5
+            },
+            "lift": {
+              "passed": true,
+              "min_clearance_m": 0.011571027338504791,
+              "max_joint_step_rad": 0.07940137386322021,
+              "max_path_error_m": 0.0009052978712134063,
+              "segments": 4
+            }
+          },
+          "path_min_clearance_m": 0.006605863571166992,
+          "path_joint_travel_rad": 2.8697879314422607,
+          "symmetry_flipped": false,
+          "selected": true,
+          "chosen_proxy_clearance_m": 0.00655866414308548,
+          "proxy_clearance_passed": true
+        },
+        {
+          "candidate_id": 115,
+          "proposal_rank": 8,
+          "passed": true,
+          "path_preflight_passed": true,
+          "path_preflight": {
+            "pregrasp": {
+              "passed": true,
+              "min_clearance_m": 0.2139400690793991,
+              "max_joint_step_rad": 1.3513377904891968,
+              "max_path_error_m": 0.03229883313179016,
+              "segments": 1
+            },
+            "approach": {
+              "passed": true,
+              "min_clearance_m": 0.14633984863758087,
+              "max_joint_step_rad": 0.05054780840873718,
+              "max_path_error_m": 0.001081683672964573,
+              "segments": 5
+            },
+            "lift": {
+              "passed": true,
+              "min_clearance_m": 0.1504233479499817,
+              "max_joint_step_rad": 0.10179769992828369,
+              "max_path_error_m": 0.0003799583937507123,
+              "segments": 5
+            }
+          },
+          "path_min_clearance_m": 0.14633984863758087,
+          "path_joint_travel_rad": 2.5689797401428223,
+          "symmetry_flipped": false,
+          "selected": true,
+          "chosen_proxy_clearance_m": 0.14662016928195953,
+          "proxy_clearance_passed": true
+        },
+        {
+          "candidate_id": 107,
+          "proposal_rank": 9,
+          "passed": false,
+          "path_preflight_passed": false,
+          "path_preflight": {
+            "pregrasp": {
+              "passed": false,
+              "min_clearance_m": 0.12108977884054184,
+              "max_joint_step_rad": 2.444127082824707,
+              "max_path_error_m": 0.16791212558746338,
+              "segments": 1
+            },
+            "approach": {
+              "passed": false,
+              "min_clearance_m": null,
+              "max_joint_step_rad": 0.0,
+              "max_path_error_m": 0.0,
+              "segments": 5
+            },
+            "lift": {
+              "passed": false,
+              "min_clearance_m": null,
+              "max_joint_step_rad": 0.0,
+              "max_path_error_m": 0.0,
+              "segments": 4
+            }
+          },
+          "path_min_clearance_m": 0.12108977884054184,
+          "path_joint_travel_rad": null,
+          "symmetry_flipped": false,
+          "selected": false
+        },
+        {
+          "candidate_id": 502,
+          "proposal_rank": 10,
+          "passed": true,
+          "path_preflight_passed": true,
+          "path_preflight": {
+            "pregrasp": {
+              "passed": true,
+              "min_clearance_m": 0.09289209544658661,
+              "max_joint_step_rad": 2.0865724086761475,
+              "max_path_error_m": 0.18204014003276825,
+              "segments": 1
+            },
+            "approach": {
+              "passed": true,
+              "min_clearance_m": 0.09332109987735748,
+              "max_joint_step_rad": 0.05695915222167969,
+              "max_path_error_m": 0.00027833154308609664,
+              "segments": 4
+            },
+            "lift": {
+              "passed": true,
+              "min_clearance_m": 0.0988742783665657,
+              "max_joint_step_rad": 0.07836592197418213,
+              "max_path_error_m": 0.000952557718846947,
+              "segments": 4
+            }
+          },
+          "path_min_clearance_m": 0.09289209544658661,
+          "path_joint_travel_rad": 3.015803813934326,
+          "symmetry_flipped": true,
+          "selected": true,
+          "chosen_proxy_clearance_m": 0.07975434511899948,
+          "proxy_clearance_passed": true
+        },
+        {
+          "candidate_id": 167,
+          "proposal_rank": 11,
+          "passed": false,
+          "path_preflight_passed": false,
+          "path_preflight": {
+            "pregrasp": {
+              "passed": false,
+              "min_clearance_m": 0.10297852754592896,
+              "max_joint_step_rad": 3.128915309906006,
+              "max_path_error_m": 1.0935052633285522,
+              "segments": 1
+            },
+            "approach": {
+              "passed": false,
+              "min_clearance_m": null,
+              "max_joint_step_rad": 0.0,
+              "max_path_error_m": 0.0,
+              "segments": 4
+            },
+            "lift": {
+              "passed": false,
+              "min_clearance_m": null,
+              "max_joint_step_rad": 0.0,
+              "max_path_error_m": 0.0,
+              "segments": 4
+            }
+          },
+          "path_min_clearance_m": 0.10297852754592896,
+          "path_joint_travel_rad": null,
+          "symmetry_flipped": false,
+          "selected": false
+        },
+        {
+          "candidate_id": 111,
+          "proposal_rank": 12,
+          "passed": true,
+          "path_preflight_passed": true,
+          "path_preflight": {
+            "pregrasp": {
+              "passed": true,
+              "min_clearance_m": 0.2177785485982895,
+              "max_joint_step_rad": 0.6481336355209351,
+              "max_path_error_m": 0.007130698766559362,
+              "segments": 1
+            },
+            "approach": {
+              "passed": true,
+              "min_clearance_m": 0.1312257945537567,
+              "max_joint_step_rad": 0.060712218284606934,
+              "max_path_error_m": 0.0011310182744637132,
+              "segments": 5
+            },
+            "lift": {
+              "passed": true,
+              "min_clearance_m": 0.136167511343956,
+              "max_joint_step_rad": 0.045529961585998535,
+              "max_path_error_m": 0.0005206145578995347,
+              "segments": 4
+            }
+          },
+          "path_min_clearance_m": 0.1312257945537567,
+          "path_joint_travel_rad": 1.544905185699463,
+          "symmetry_flipped": true,
+          "selected": true,
+          "chosen_proxy_clearance_m": 0.13095468282699585,
+          "proxy_clearance_passed": true
+        },
+        {
+          "candidate_id": 3,
+          "proposal_rank": 13,
+          "passed": true,
+          "path_preflight_passed": true,
+          "path_preflight": {
+            "pregrasp": {
+              "passed": true,
+              "min_clearance_m": 0.2191101461648941,
+              "max_joint_step_rad": 0.5420154333114624,
+              "max_path_error_m": 0.0028543337248265743,
+              "segments": 1
+            },
+            "approach": {
+              "passed": true,
+              "min_clearance_m": 0.13302823901176453,
+              "max_joint_step_rad": 0.06489527225494385,
+              "max_path_error_m": 0.0011623819591477513,
+              "segments": 4
+            },
+            "lift": {
+              "passed": true,
+              "min_clearance_m": 0.1379358321428299,
+              "max_joint_step_rad": 0.04742121696472168,
+              "max_path_error_m": 0.0005666624056175351,
+              "segments": 4
+            }
+          },
+          "path_min_clearance_m": 0.13302823901176453,
+          "path_joint_travel_rad": 1.2687890529632568,
+          "symmetry_flipped": false,
+          "selected": true,
+          "chosen_proxy_clearance_m": 0.13258656859397888,
+          "proxy_clearance_passed": true
+        },
+        {
+          "candidate_id": 130,
+          "proposal_rank": 14,
+          "passed": true,
+          "path_preflight_passed": true,
+          "path_preflight": {
+            "pregrasp": {
+              "passed": true,
+              "min_clearance_m": 0.21276512742042542,
+              "max_joint_step_rad": 0.9225971698760986,
+              "max_path_error_m": 0.013440373353660107,
+              "segments": 1
+            },
+            "approach": {
+              "passed": true,
+              "min_clearance_m": 0.12573324143886566,
+              "max_joint_step_rad": 0.06878770887851715,
+              "max_path_error_m": 0.0007525335531681776,
+              "segments": 4
+            },
+            "lift": {
+              "passed": true,
+              "min_clearance_m": 0.12980449199676514,
+              "max_joint_step_rad": 0.09650492668151855,
+              "max_path_error_m": 0.0005418274085968733,
+              "segments": 5
+            }
+          },
+          "path_min_clearance_m": 0.12573324143886566,
+          "path_joint_travel_rad": 1.9793791770935059,
+          "symmetry_flipped": false,
+          "selected": true,
+          "chosen_proxy_clearance_m": 0.1261010468006134,
+          "proxy_clearance_passed": true
+        },
+        {
+          "candidate_id": 58,
+          "proposal_rank": 15,
+          "passed": true,
+          "path_preflight_passed": true,
+          "path_preflight": {
+            "pregrasp": {
+              "passed": true,
+              "min_clearance_m": 0.03183327987790108,
+              "max_joint_step_rad": 2.0577499866485596,
+              "max_path_error_m": 0.16868256032466888,
+              "segments": 1
+            },
+            "approach": {
+              "passed": true,
+              "min_clearance_m": 0.03188386932015419,
+              "max_joint_step_rad": 0.04578113555908203,
+              "max_path_error_m": 0.0006729874294251204,
+              "segments": 5
+            },
+            "lift": {
+              "passed": true,
+              "min_clearance_m": 0.03788640350103378,
+              "max_joint_step_rad": 0.07292729616165161,
+              "max_path_error_m": 0.0009226765832863748,
+              "segments": 4
+            }
+          },
+          "path_min_clearance_m": 0.03183327987790108,
+          "path_joint_travel_rad": 3.0155253410339355,
+          "symmetry_flipped": false,
+          "selected": true,
+          "chosen_proxy_clearance_m": 0.018390238285064697,
+          "proxy_clearance_passed": true
+        }
+      ],
+      "selected_ids": [
+        504,
+        99,
+        14,
+        82,
+        115,
+        502,
+        111,
+        3,
+        130,
+        58
+      ]
+    },
+    {
+      "env": 2,
+      "stable": true,
+      "valid_cache_candidates": 509,
+      "geometry_count": 215,
+      "clearance_threshold_m": 0.003,
+      "clearance_ge_0mm": 221,
+      "clearance_ge_threshold": 215,
+      "clearance_ge_3mm": 215,
+      "clearance_ge_10mm": 207,
+      "max_proxy_clearance_m": 0.07691455632448196,
+      "best_candidate_id": 258,
+      "proxy_clearance_quantiles_m": [
+        -0.16074129939079285,
+        -0.024815183132886887,
+        0.055103066563606265
+      ],
+      "proposal_count": 64,
+      "endpoint_checks": [
+        {
+          "candidate_id": 258,
+          "proposal_rank": 1,
+          "passed": true,
+          "path_preflight_passed": true,
+          "path_preflight": {
+            "pregrasp": {
+              "passed": true,
+              "min_clearance_m": 0.17359256744384766,
+              "max_joint_step_rad": 1.1662015914916992,
+              "max_path_error_m": 0.007437963970005512,
+              "segments": 1
+            },
+            "approach": {
+              "passed": true,
+              "min_clearance_m": 0.07682555168867111,
+              "max_joint_step_rad": 0.05049118399620056,
+              "max_path_error_m": 0.0005079452530480921,
+              "segments": 5
+            },
+            "lift": {
+              "passed": true,
+              "min_clearance_m": 0.08181928098201752,
+              "max_joint_step_rad": 0.06047773361206055,
+              "max_path_error_m": 0.0008122227736748755,
+              "segments": 4
+            }
+          },
+          "path_min_clearance_m": 0.07682555168867111,
+          "path_joint_travel_rad": 1.843077301979065,
+          "symmetry_flipped": false,
+          "selected": true,
+          "chosen_proxy_clearance_m": 0.07691455632448196,
+          "proxy_clearance_passed": true
+        },
+        {
+          "candidate_id": 41,
+          "proposal_rank": 2,
+          "passed": false,
+          "path_preflight_passed": false,
+          "path_preflight": {
+            "pregrasp": {
+              "passed": false,
+              "min_clearance_m": 0.07622239738702774,
+              "max_joint_step_rad": 1.4165517091751099,
+              "max_path_error_m": 0.07360602170228958,
+              "segments": 1
+            },
+            "approach": {
+              "passed": false,
+              "min_clearance_m": null,
+              "max_joint_step_rad": 0.0,
+              "max_path_error_m": 0.0,
+              "segments": 4
+            },
+            "lift": {
+              "passed": false,
+              "min_clearance_m": null,
+              "max_joint_step_rad": 0.0,
+              "max_path_error_m": 0.0,
+              "segments": 4
+            }
+          },
+          "path_min_clearance_m": 0.07622239738702774,
+          "path_joint_travel_rad": null,
+          "symmetry_flipped": false,
+          "selected": false
+        },
+        {
+          "candidate_id": 95,
+          "proposal_rank": 3,
+          "passed": true,
+          "path_preflight_passed": true,
+          "path_preflight": {
+            "pregrasp": {
+              "passed": true,
+              "min_clearance_m": 0.017432555556297302,
+              "max_joint_step_rad": 1.6645225286483765,
+              "max_path_error_m": 0.12876072525978088,
+              "segments": 1
+            },
+            "approach": {
+              "passed": true,
+              "min_clearance_m": 0.01742030493915081,
+              "max_joint_step_rad": 0.04466438293457031,
+              "max_path_error_m": 0.0004868166579399258,
+              "segments": 5
+            },
+            "lift": {
+              "passed": true,
+              "min_clearance_m": 0.022401394322514534,
+              "max_joint_step_rad": 0.07218009233474731,
+              "max_path_error_m": 0.0009343340643681586,
+              "segments": 4
+            }
+          },
+          "path_min_clearance_m": 0.01742030493915081,
+          "path_joint_travel_rad": 2.6596505641937256,
+          "symmetry_flipped": false,
+          "selected": true,
+          "chosen_proxy_clearance_m": 0.004259325563907623,
+          "proxy_clearance_passed": true
+        },
+        {
+          "candidate_id": 267,
+          "proposal_rank": 4,
+          "passed": true,
+          "path_preflight_passed": true,
+          "path_preflight": {
+            "pregrasp": {
+              "passed": true,
+              "min_clearance_m": 0.13324666023254395,
+              "max_joint_step_rad": 0.7284718155860901,
+              "max_path_error_m": 0.012355873361229897,
+              "segments": 1
+            },
+            "approach": {
+              "passed": true,
+              "min_clearance_m": 0.03696269914507866,
+              "max_joint_step_rad": 0.05155661702156067,
+              "max_path_error_m": 0.0004949371214024723,
+              "segments": 5
+            },
+            "lift": {
+              "passed": true,
+              "min_clearance_m": 0.041997604072093964,
+              "max_joint_step_rad": 0.05762702226638794,
+              "max_path_error_m": 0.0007156322826631367,
+              "segments": 4
+            }
+          },
+          "path_min_clearance_m": 0.03696269914507866,
+          "path_joint_travel_rad": 1.469327449798584,
+          "symmetry_flipped": false,
+          "selected": true,
+          "chosen_proxy_clearance_m": 0.03720024973154068,
+          "proxy_clearance_passed": true
+        },
+        {
+          "candidate_id": 197,
+          "proposal_rank": 5,
+          "passed": true,
+          "path_preflight_passed": true,
+          "path_preflight": {
+            "pregrasp": {
+              "passed": true,
+              "min_clearance_m": 0.13353750109672546,
+              "max_joint_step_rad": 0.5363502502441406,
+              "max_path_error_m": 0.004770211409777403,
+              "segments": 1
+            },
+            "approach": {
+              "passed": true,
+              "min_clearance_m": 0.04761198163032532,
+              "max_joint_step_rad": 0.04683089256286621,
+              "max_path_error_m": 0.0005001983372494578,
+              "segments": 5
+            },
+            "lift": {
+              "passed": true,
+              "min_clearance_m": 0.051555708050727844,
+              "max_joint_step_rad": 0.03696250915527344,
+              "max_path_error_m": 0.00035023593227379024,
+              "segments": 5
+            }
+          },
+          "path_min_clearance_m": 0.04761198163032532,
+          "path_joint_travel_rad": 1.1172306537628174,
+          "symmetry_flipped": true,
+          "selected": true,
+          "chosen_proxy_clearance_m": 0.047363441437482834,
+          "proxy_clearance_passed": true
+        },
+        {
+          "candidate_id": 183,
+          "proposal_rank": 6,
+          "passed": true,
+          "path_preflight_passed": true,
+          "path_preflight": {
+            "pregrasp": {
+              "passed": true,
+              "min_clearance_m": 0.15875691175460815,
+              "max_joint_step_rad": 0.3269273042678833,
+              "max_path_error_m": 0.00501153664663434,
+              "segments": 1
+            },
+            "approach": {
+              "passed": true,
+              "min_clearance_m": 0.059495702385902405,
+              "max_joint_step_rad": 0.050791800022125244,
+              "max_path_error_m": 0.0006196543690748513,
+              "segments": 4
+            },
+            "lift": {
+              "passed": true,
+              "min_clearance_m": 0.06349062919616699,
+              "max_joint_step_rad": 0.0416182279586792,
+              "max_path_error_m": 0.0005161717417649925,
+              "segments": 5
+            }
+          },
+          "path_min_clearance_m": 0.059495702385902405,
+          "path_joint_travel_rad": 0.9170140027999878,
+          "symmetry_flipped": false,
+          "selected": true,
+          "chosen_proxy_clearance_m": 0.059521738439798355,
+          "proxy_clearance_passed": true
+        },
+        {
+          "candidate_id": 284,
+          "proposal_rank": 7,
+          "passed": true,
+          "path_preflight_passed": true,
+          "path_preflight": {
+            "pregrasp": {
+              "passed": true,
+              "min_clearance_m": 0.09655067324638367,
+              "max_joint_step_rad": 1.4227590560913086,
+              "max_path_error_m": 0.08223823457956314,
+              "segments": 1
+            },
+            "approach": {
+              "passed": true,
+              "min_clearance_m": 0.046753890812397,
+              "max_joint_step_rad": 0.043051838874816895,
+              "max_path_error_m": 0.0010970685398206115,
+              "segments": 5
+            },
+            "lift": {
+              "passed": true,
+              "min_clearance_m": 0.05175384506583214,
+              "max_joint_step_rad": 0.07301467657089233,
+              "max_path_error_m": 0.0008496749214828014,
+              "segments": 4
+            }
+          },
+          "path_min_clearance_m": 0.046753890812397,
+          "path_joint_travel_rad": 2.239588737487793,
+          "symmetry_flipped": true,
+          "selected": true,
+          "chosen_proxy_clearance_m": 0.04687946289777756,
+          "proxy_clearance_passed": true
+        },
+        {
+          "candidate_id": 474,
+          "proposal_rank": 8,
+          "passed": true,
+          "path_preflight_passed": true,
+          "path_preflight": {
+            "pregrasp": {
+              "passed": true,
+              "min_clearance_m": 0.07123368978500366,
+              "max_joint_step_rad": 1.6579985618591309,
+              "max_path_error_m": 0.13444194197654724,
+              "segments": 1
+            },
+            "approach": {
+              "passed": true,
+              "min_clearance_m": 0.07117707282304764,
+              "max_joint_step_rad": 0.04484963417053223,
+              "max_path_error_m": 0.0004834253923036158,
+              "segments": 5
+            },
+            "lift": {
+              "passed": true,
+              "min_clearance_m": 0.07515960931777954,
+              "max_joint_step_rad": 0.05987560749053955,
+              "max_path_error_m": 0.0005972193321213126,
+              "segments": 5
+            }
+          },
+          "path_min_clearance_m": 0.07117707282304764,
+          "path_joint_travel_rad": 2.5974934101104736,
+          "symmetry_flipped": false,
+          "selected": true,
+          "chosen_proxy_clearance_m": 0.05800824984908104,
+          "proxy_clearance_passed": true
+        },
+        {
+          "candidate_id": 77,
+          "proposal_rank": 9,
+          "passed": true,
+          "path_preflight_passed": true,
+          "path_preflight": {
+            "pregrasp": {
+              "passed": true,
+              "min_clearance_m": 0.13518045842647552,
+              "max_joint_step_rad": 0.6768465042114258,
+              "max_path_error_m": 0.009386532939970493,
+              "segments": 1
+            },
+            "approach": {
+              "passed": true,
+              "min_clearance_m": 0.03515190631151199,
+              "max_joint_step_rad": 0.04821509122848511,
+              "max_path_error_m": 0.00045882159611210227,
+              "segments": 5
+            },
+            "lift": {
+              "passed": true,
+              "min_clearance_m": 0.04013468697667122,
+              "max_joint_step_rad": 0.05859947204589844,
+              "max_path_error_m": 0.0007033583824522793,
+              "segments": 4
+            }
+          },
+          "path_min_clearance_m": 0.03515190631151199,
+          "path_joint_travel_rad": 1.2735424041748047,
+          "symmetry_flipped": true,
+          "selected": true,
+          "chosen_proxy_clearance_m": 0.03512849658727646,
+          "proxy_clearance_passed": true
+        },
+        {
+          "candidate_id": 39,
+          "proposal_rank": 10,
+          "passed": true,
+          "path_preflight_passed": true,
+          "path_preflight": {
+            "pregrasp": {
+              "passed": true,
+              "min_clearance_m": 0.16503474116325378,
+              "max_joint_step_rad": 1.0764679908752441,
+              "max_path_error_m": 0.006692322436720133,
+              "segments": 1
+            },
+            "approach": {
+              "passed": true,
+              "min_clearance_m": 0.06835532933473587,
+              "max_joint_step_rad": 0.05836290121078491,
+              "max_path_error_m": 0.0007152555626817048,
+              "segments": 4
+            },
+            "lift": {
+              "passed": true,
+              "min_clearance_m": 0.0733683779835701,
+              "max_joint_step_rad": 0.0555744469165802,
+              "max_path_error_m": 0.0007287380285561085,
+              "segments": 4
+            }
+          },
+          "path_min_clearance_m": 0.06835532933473587,
+          "path_joint_travel_rad": 1.6686718463897705,
+          "symmetry_flipped": true,
+          "selected": true,
+          "chosen_proxy_clearance_m": 0.06851053982973099,
+          "proxy_clearance_passed": true
+        },
+        {
+          "candidate_id": 316,
+          "proposal_rank": 11,
+          "passed": true,
+          "path_preflight_passed": true,
+          "path_preflight": {
+            "pregrasp": {
+              "passed": true,
+              "min_clearance_m": 0.07904158532619476,
+              "max_joint_step_rad": 1.4527653455734253,
+              "max_path_error_m": 0.05702975019812584,
+              "segments": 1
+            },
+            "approach": {
+              "passed": true,
+              "min_clearance_m": 0.007753174751996994,
+              "max_joint_step_rad": 0.05935603380203247,
+              "max_path_error_m": 0.0007495935424230993,
+              "segments": 4
+            },
+            "lift": {
+              "passed": true,
+              "min_clearance_m": 0.012794185429811478,
+              "max_joint_step_rad": 0.10523152351379395,
+              "max_path_error_m": 0.0007257102988660336,
+              "segments": 4
+            }
+          },
+          "path_min_clearance_m": 0.007753174751996994,
+          "path_joint_travel_rad": 2.324871063232422,
+          "symmetry_flipped": true,
+          "selected": true,
+          "chosen_proxy_clearance_m": 0.008102543652057648,
+          "proxy_clearance_passed": true
+        }
+      ],
+      "trajectory_checks": [
+        {
+          "candidate_id": 258,
+          "proposal_rank": 1,
+          "passed": true,
+          "path_preflight_passed": true,
+          "path_preflight": {
+            "pregrasp": {
+              "passed": true,
+              "min_clearance_m": 0.17359256744384766,
+              "max_joint_step_rad": 1.1662015914916992,
+              "max_path_error_m": 0.007437963970005512,
+              "segments": 1
+            },
+            "approach": {
+              "passed": true,
+              "min_clearance_m": 0.07682555168867111,
+              "max_joint_step_rad": 0.05049118399620056,
+              "max_path_error_m": 0.0005079452530480921,
+              "segments": 5
+            },
+            "lift": {
+              "passed": true,
+              "min_clearance_m": 0.08181928098201752,
+              "max_joint_step_rad": 0.06047773361206055,
+              "max_path_error_m": 0.0008122227736748755,
+              "segments": 4
+            }
+          },
+          "path_min_clearance_m": 0.07682555168867111,
+          "path_joint_travel_rad": 1.843077301979065,
+          "symmetry_flipped": false,
+          "selected": true,
+          "chosen_proxy_clearance_m": 0.07691455632448196,
+          "proxy_clearance_passed": true
+        },
+        {
+          "candidate_id": 41,
+          "proposal_rank": 2,
+          "passed": false,
+          "path_preflight_passed": false,
+          "path_preflight": {
+            "pregrasp": {
+              "passed": false,
+              "min_clearance_m": 0.07622239738702774,
+              "max_joint_step_rad": 1.4165517091751099,
+              "max_path_error_m": 0.07360602170228958,
+              "segments": 1
+            },
+            "approach": {
+              "passed": false,
+              "min_clearance_m": null,
+              "max_joint_step_rad": 0.0,
+              "max_path_error_m": 0.0,
+              "segments": 4
+            },
+            "lift": {
+              "passed": false,
+              "min_clearance_m": null,
+              "max_joint_step_rad": 0.0,
+              "max_path_error_m": 0.0,
+              "segments": 4
+            }
+          },
+          "path_min_clearance_m": 0.07622239738702774,
+          "path_joint_travel_rad": null,
+          "symmetry_flipped": false,
+          "selected": false
+        },
+        {
+          "candidate_id": 95,
+          "proposal_rank": 3,
+          "passed": true,
+          "path_preflight_passed": true,
+          "path_preflight": {
+            "pregrasp": {
+              "passed": true,
+              "min_clearance_m": 0.017432555556297302,
+              "max_joint_step_rad": 1.6645225286483765,
+              "max_path_error_m": 0.12876072525978088,
+              "segments": 1
+            },
+            "approach": {
+              "passed": true,
+              "min_clearance_m": 0.01742030493915081,
+              "max_joint_step_rad": 0.04466438293457031,
+              "max_path_error_m": 0.0004868166579399258,
+              "segments": 5
+            },
+            "lift": {
+              "passed": true,
+              "min_clearance_m": 0.022401394322514534,
+              "max_joint_step_rad": 0.07218009233474731,
+              "max_path_error_m": 0.0009343340643681586,
+              "segments": 4
+            }
+          },
+          "path_min_clearance_m": 0.01742030493915081,
+          "path_joint_travel_rad": 2.6596505641937256,
+          "symmetry_flipped": false,
+          "selected": true,
+          "chosen_proxy_clearance_m": 0.004259325563907623,
+          "proxy_clearance_passed": true
+        },
+        {
+          "candidate_id": 267,
+          "proposal_rank": 4,
+          "passed": true,
+          "path_preflight_passed": true,
+          "path_preflight": {
+            "pregrasp": {
+              "passed": true,
+              "min_clearance_m": 0.13324666023254395,
+              "max_joint_step_rad": 0.7284718155860901,
+              "max_path_error_m": 0.012355873361229897,
+              "segments": 1
+            },
+            "approach": {
+              "passed": true,
+              "min_clearance_m": 0.03696269914507866,
+              "max_joint_step_rad": 0.05155661702156067,
+              "max_path_error_m": 0.0004949371214024723,
+              "segments": 5
+            },
+            "lift": {
+              "passed": true,
+              "min_clearance_m": 0.041997604072093964,
+              "max_joint_step_rad": 0.05762702226638794,
+              "max_path_error_m": 0.0007156322826631367,
+              "segments": 4
+            }
+          },
+          "path_min_clearance_m": 0.03696269914507866,
+          "path_joint_travel_rad": 1.469327449798584,
+          "symmetry_flipped": false,
+          "selected": true,
+          "chosen_proxy_clearance_m": 0.03720024973154068,
+          "proxy_clearance_passed": true
+        },
+        {
+          "candidate_id": 197,
+          "proposal_rank": 5,
+          "passed": true,
+          "path_preflight_passed": true,
+          "path_preflight": {
+            "pregrasp": {
+              "passed": true,
+              "min_clearance_m": 0.13353750109672546,
+              "max_joint_step_rad": 0.5363502502441406,
+              "max_path_error_m": 0.004770211409777403,
+              "segments": 1
+            },
+            "approach": {
+              "passed": true,
+              "min_clearance_m": 0.04761198163032532,
+              "max_joint_step_rad": 0.04683089256286621,
+              "max_path_error_m": 0.0005001983372494578,
+              "segments": 5
+            },
+            "lift": {
+              "passed": true,
+              "min_clearance_m": 0.051555708050727844,
+              "max_joint_step_rad": 0.03696250915527344,
+              "max_path_error_m": 0.00035023593227379024,
+              "segments": 5
+            }
+          },
+          "path_min_clearance_m": 0.04761198163032532,
+          "path_joint_travel_rad": 1.1172306537628174,
+          "symmetry_flipped": true,
+          "selected": true,
+          "chosen_proxy_clearance_m": 0.047363441437482834,
+          "proxy_clearance_passed": true
+        },
+        {
+          "candidate_id": 183,
+          "proposal_rank": 6,
+          "passed": true,
+          "path_preflight_passed": true,
+          "path_preflight": {
+            "pregrasp": {
+              "passed": true,
+              "min_clearance_m": 0.15875691175460815,
+              "max_joint_step_rad": 0.3269273042678833,
+              "max_path_error_m": 0.00501153664663434,
+              "segments": 1
+            },
+            "approach": {
+              "passed": true,
+              "min_clearance_m": 0.059495702385902405,
+              "max_joint_step_rad": 0.050791800022125244,
+              "max_path_error_m": 0.0006196543690748513,
+              "segments": 4
+            },
+            "lift": {
+              "passed": true,
+              "min_clearance_m": 0.06349062919616699,
+              "max_joint_step_rad": 0.0416182279586792,
+              "max_path_error_m": 0.0005161717417649925,
+              "segments": 5
+            }
+          },
+          "path_min_clearance_m": 0.059495702385902405,
+          "path_joint_travel_rad": 0.9170140027999878,
+          "symmetry_flipped": false,
+          "selected": true,
+          "chosen_proxy_clearance_m": 0.059521738439798355,
+          "proxy_clearance_passed": true
+        },
+        {
+          "candidate_id": 284,
+          "proposal_rank": 7,
+          "passed": true,
+          "path_preflight_passed": true,
+          "path_preflight": {
+            "pregrasp": {
+              "passed": true,
+              "min_clearance_m": 0.09655067324638367,
+              "max_joint_step_rad": 1.4227590560913086,
+              "max_path_error_m": 0.08223823457956314,
+              "segments": 1
+            },
+            "approach": {
+              "passed": true,
+              "min_clearance_m": 0.046753890812397,
+              "max_joint_step_rad": 0.043051838874816895,
+              "max_path_error_m": 0.0010970685398206115,
+              "segments": 5
+            },
+            "lift": {
+              "passed": true,
+              "min_clearance_m": 0.05175384506583214,
+              "max_joint_step_rad": 0.07301467657089233,
+              "max_path_error_m": 0.0008496749214828014,
+              "segments": 4
+            }
+          },
+          "path_min_clearance_m": 0.046753890812397,
+          "path_joint_travel_rad": 2.239588737487793,
+          "symmetry_flipped": true,
+          "selected": true,
+          "chosen_proxy_clearance_m": 0.04687946289777756,
+          "proxy_clearance_passed": true
+        },
+        {
+          "candidate_id": 474,
+          "proposal_rank": 8,
+          "passed": true,
+          "path_preflight_passed": true,
+          "path_preflight": {
+            "pregrasp": {
+              "passed": true,
+              "min_clearance_m": 0.07123368978500366,
+              "max_joint_step_rad": 1.6579985618591309,
+              "max_path_error_m": 0.13444194197654724,
+              "segments": 1
+            },
+            "approach": {
+              "passed": true,
+              "min_clearance_m": 0.07117707282304764,
+              "max_joint_step_rad": 0.04484963417053223,
+              "max_path_error_m": 0.0004834253923036158,
+              "segments": 5
+            },
+            "lift": {
+              "passed": true,
+              "min_clearance_m": 0.07515960931777954,
+              "max_joint_step_rad": 0.05987560749053955,
+              "max_path_error_m": 0.0005972193321213126,
+              "segments": 5
+            }
+          },
+          "path_min_clearance_m": 0.07117707282304764,
+          "path_joint_travel_rad": 2.5974934101104736,
+          "symmetry_flipped": false,
+          "selected": true,
+          "chosen_proxy_clearance_m": 0.05800824984908104,
+          "proxy_clearance_passed": true
+        },
+        {
+          "candidate_id": 77,
+          "proposal_rank": 9,
+          "passed": true,
+          "path_preflight_passed": true,
+          "path_preflight": {
+            "pregrasp": {
+              "passed": true,
+              "min_clearance_m": 0.13518045842647552,
+              "max_joint_step_rad": 0.6768465042114258,
+              "max_path_error_m": 0.009386532939970493,
+              "segments": 1
+            },
+            "approach": {
+              "passed": true,
+              "min_clearance_m": 0.03515190631151199,
+              "max_joint_step_rad": 0.04821509122848511,
+              "max_path_error_m": 0.00045882159611210227,
+              "segments": 5
+            },
+            "lift": {
+              "passed": true,
+              "min_clearance_m": 0.04013468697667122,
+              "max_joint_step_rad": 0.05859947204589844,
+              "max_path_error_m": 0.0007033583824522793,
+              "segments": 4
+            }
+          },
+          "path_min_clearance_m": 0.03515190631151199,
+          "path_joint_travel_rad": 1.2735424041748047,
+          "symmetry_flipped": true,
+          "selected": true,
+          "chosen_proxy_clearance_m": 0.03512849658727646,
+          "proxy_clearance_passed": true
+        },
+        {
+          "candidate_id": 39,
+          "proposal_rank": 10,
+          "passed": true,
+          "path_preflight_passed": true,
+          "path_preflight": {
+            "pregrasp": {
+              "passed": true,
+              "min_clearance_m": 0.16503474116325378,
+              "max_joint_step_rad": 1.0764679908752441,
+              "max_path_error_m": 0.006692322436720133,
+              "segments": 1
+            },
+            "approach": {
+              "passed": true,
+              "min_clearance_m": 0.06835532933473587,
+              "max_joint_step_rad": 0.05836290121078491,
+              "max_path_error_m": 0.0007152555626817048,
+              "segments": 4
+            },
+            "lift": {
+              "passed": true,
+              "min_clearance_m": 0.0733683779835701,
+              "max_joint_step_rad": 0.0555744469165802,
+              "max_path_error_m": 0.0007287380285561085,
+              "segments": 4
+            }
+          },
+          "path_min_clearance_m": 0.06835532933473587,
+          "path_joint_travel_rad": 1.6686718463897705,
+          "symmetry_flipped": true,
+          "selected": true,
+          "chosen_proxy_clearance_m": 0.06851053982973099,
+          "proxy_clearance_passed": true
+        },
+        {
+          "candidate_id": 316,
+          "proposal_rank": 11,
+          "passed": true,
+          "path_preflight_passed": true,
+          "path_preflight": {
+            "pregrasp": {
+              "passed": true,
+              "min_clearance_m": 0.07904158532619476,
+              "max_joint_step_rad": 1.4527653455734253,
+              "max_path_error_m": 0.05702975019812584,
+              "segments": 1
+            },
+            "approach": {
+              "passed": true,
+              "min_clearance_m": 0.007753174751996994,
+              "max_joint_step_rad": 0.05935603380203247,
+              "max_path_error_m": 0.0007495935424230993,
+              "segments": 4
+            },
+            "lift": {
+              "passed": true,
+              "min_clearance_m": 0.012794185429811478,
+              "max_joint_step_rad": 0.10523152351379395,
+              "max_path_error_m": 0.0007257102988660336,
+              "segments": 4
+            }
+          },
+          "path_min_clearance_m": 0.007753174751996994,
+          "path_joint_travel_rad": 2.324871063232422,
+          "symmetry_flipped": true,
+          "selected": true,
+          "chosen_proxy_clearance_m": 0.008102543652057648,
+          "proxy_clearance_passed": true
+        }
+      ],
+      "selected_ids": [
+        258,
+        95,
+        267,
+        197,
+        183,
+        284,
+        474,
+        77,
+        39,
+        316
+      ]
+    },
+    {
+      "env": 3,
+      "stable": true,
+      "valid_cache_candidates": 509,
+      "geometry_count": 220,
+      "clearance_threshold_m": 0.003,
+      "clearance_ge_0mm": 224,
+      "clearance_ge_threshold": 220,
+      "clearance_ge_3mm": 220,
+      "clearance_ge_10mm": 204,
+      "max_proxy_clearance_m": 0.15438847243785858,
+      "best_candidate_id": 115,
+      "proxy_clearance_quantiles_m": [
+        -0.16707439720630646,
+        -0.012754343450069427,
+        0.12425260841846465
+      ],
+      "proposal_count": 64,
+      "endpoint_checks": [
+        {
+          "candidate_id": 115,
+          "proposal_rank": 1,
+          "passed": true,
+          "path_preflight_passed": true,
+          "path_preflight": {
+            "pregrasp": {
+              "passed": true,
+              "min_clearance_m": 0.21620845794677734,
+              "max_joint_step_rad": 0.8605302572250366,
+              "max_path_error_m": 0.02801261469721794,
+              "segments": 1
+            },
+            "approach": {
+              "passed": true,
+              "min_clearance_m": 0.1543789952993393,
+              "max_joint_step_rad": 0.03309512138366699,
+              "max_path_error_m": 0.0003850747598335147,
+              "segments": 5
+            },
+            "lift": {
+              "passed": true,
+              "min_clearance_m": 0.15936894714832306,
+              "max_joint_step_rad": 0.045127272605895996,
+              "max_path_error_m": 0.0005968088516965508,
+              "segments": 4
+            }
+          },
+          "path_min_clearance_m": 0.1543789952993393,
+          "path_joint_travel_rad": 1.6897838115692139,
+          "symmetry_flipped": false,
+          "selected": true,
+          "chosen_proxy_clearance_m": 0.1543884575366974,
+          "proxy_clearance_passed": true
+        },
+        {
+          "candidate_id": 450,
+          "proposal_rank": 2,
+          "passed": true,
+          "path_preflight_passed": true,
+          "path_preflight": {
+            "pregrasp": {
+              "passed": true,
+              "min_clearance_m": 0.052721548825502396,
+              "max_joint_step_rad": 1.2951312065124512,
+              "max_path_error_m": 0.05113716796040535,
+              "segments": 1
+            },
+            "approach": {
+              "passed": true,
+              "min_clearance_m": 0.053626079112291336,
+              "max_joint_step_rad": 0.17425870895385742,
+              "max_path_error_m": 0.0005883444682694972,
+              "segments": 4
+            },
+            "lift": {
+              "passed": true,
+              "min_clearance_m": 0.07980645447969437,
+              "max_joint_step_rad": 0.056948304176330566,
+              "max_path_error_m": 0.0005954797961749136,
+              "segments": 4
+            }
+          },
+          "path_min_clearance_m": 0.052721548825502396,
+          "path_joint_travel_rad": 3.0665392875671387,
+          "symmetry_flipped": true,
+          "selected": true,
+          "chosen_proxy_clearance_m": 0.030308149755001068,
+          "proxy_clearance_passed": true
+        },
+        {
+          "candidate_id": 108,
+          "proposal_rank": 3,
+          "passed": true,
+          "path_preflight_passed": true,
+          "path_preflight": {
+            "pregrasp": {
+              "passed": true,
+              "min_clearance_m": 0.05925166979432106,
+              "max_joint_step_rad": 1.376058578491211,
+              "max_path_error_m": 0.06314438581466675,
+              "segments": 1
+            },
+            "approach": {
+              "passed": true,
+              "min_clearance_m": 0.05931684374809265,
+              "max_joint_step_rad": 0.029410988092422485,
+              "max_path_error_m": 0.0003412103687878698,
+              "segments": 5
+            },
+            "lift": {
+              "passed": true,
+              "min_clearance_m": 0.06605800986289978,
+              "max_joint_step_rad": 0.055795907974243164,
+              "max_path_error_m": 0.00062556256307289,
+              "segments": 4
+            }
+          },
+          "path_min_clearance_m": 0.05925166979432106,
+          "path_joint_travel_rad": 2.362931251525879,
+          "symmetry_flipped": true,
+          "selected": true,
+          "chosen_proxy_clearance_m": 0.04448692500591278,
+          "proxy_clearance_passed": true
+        },
+        {
+          "candidate_id": 66,
+          "proposal_rank": 4,
+          "passed": true,
+          "path_preflight_passed": true,
+          "path_preflight": {
+            "pregrasp": {
+              "passed": true,
+              "min_clearance_m": 0.22042270004749298,
+              "max_joint_step_rad": 0.6901407241821289,
+              "max_path_error_m": 0.012271024286746979,
+              "segments": 1
+            },
+            "approach": {
+              "passed": true,
+              "min_clearance_m": 0.14908260107040405,
+              "max_joint_step_rad": 0.04159224033355713,
+              "max_path_error_m": 0.000478588102851063,
+              "segments": 5
+            },
+            "lift": {
+              "passed": true,
+              "min_clearance_m": 0.1540597379207611,
+              "max_joint_step_rad": 0.03968930244445801,
+              "max_path_error_m": 0.000592717551626265,
+              "segments": 4
+            }
+          },
+          "path_min_clearance_m": 0.14908260107040405,
+          "path_joint_travel_rad": 1.4494513273239136,
+          "symmetry_flipped": true,
+          "selected": true,
+          "chosen_proxy_clearance_m": 0.14901427924633026,
+          "proxy_clearance_passed": true
+        },
+        {
+          "candidate_id": 114,
+          "proposal_rank": 5,
+          "passed": true,
+          "path_preflight_passed": true,
+          "path_preflight": {
+            "pregrasp": {
+              "passed": true,
+              "min_clearance_m": 0.07702440023422241,
+              "max_joint_step_rad": 0.7108536958694458,
+              "max_path_error_m": 0.014243114739656448,
+              "segments": 1
+            },
+            "approach": {
+              "passed": true,
+              "min_clearance_m": 0.007201764732599258,
+              "max_joint_step_rad": 0.036912620067596436,
+              "max_path_error_m": 0.0005492573254741728,
+              "segments": 5
+            },
+            "lift": {
+              "passed": true,
+              "min_clearance_m": 0.011200949549674988,
+              "max_joint_step_rad": 0.03753405809402466,
+              "max_path_error_m": 0.0004512249433901161,
+              "segments": 5
+            }
+          },
+          "path_min_clearance_m": 0.007201764732599258,
+          "path_joint_travel_rad": 1.4193311929702759,
+          "symmetry_flipped": false,
+          "selected": true,
+          "chosen_proxy_clearance_m": 0.007247038185596466,
+          "proxy_clearance_passed": true
+        },
+        {
+          "candidate_id": 181,
+          "proposal_rank": 6,
+          "passed": true,
+          "path_preflight_passed": true,
+          "path_preflight": {
+            "pregrasp": {
+              "passed": true,
+              "min_clearance_m": 0.21354016661643982,
+              "max_joint_step_rad": 1.2312498092651367,
+              "max_path_error_m": 0.0026180993299931288,
+              "segments": 1
+            },
+            "approach": {
+              "passed": true,
+              "min_clearance_m": 0.11472706496715546,
+              "max_joint_step_rad": 0.05150097608566284,
+              "max_path_error_m": 0.0006267665303312242,
+              "segments": 4
+            },
+            "lift": {
+              "passed": true,
+              "min_clearance_m": 0.11873871833086014,
+              "max_joint_step_rad": 0.045663535594940186,
+              "max_path_error_m": 0.0005214798729866743,
+              "segments": 5
+            }
+          },
+          "path_min_clearance_m": 0.11472706496715546,
+          "path_joint_travel_rad": 1.6794891357421875,
+          "symmetry_flipped": true,
+          "selected": true,
+          "chosen_proxy_clearance_m": 0.1148279532790184,
+          "proxy_clearance_passed": true
+        },
+        {
+          "candidate_id": 500,
+          "proposal_rank": 7,
+          "passed": true,
+          "path_preflight_passed": true,
+          "path_preflight": {
+            "pregrasp": {
+              "passed": true,
+              "min_clearance_m": 0.08444005995988846,
+              "max_joint_step_rad": 1.511425256729126,
+              "max_path_error_m": 0.08036427944898605,
+              "segments": 1
+            },
+            "approach": {
+              "passed": true,
+              "min_clearance_m": 0.08550016582012177,
+              "max_joint_step_rad": 0.032697319984436035,
+              "max_path_error_m": 0.0005624916520901024,
+              "segments": 5
+            },
+            "lift": {
+              "passed": true,
+              "min_clearance_m": 0.11687672138214111,
+              "max_joint_step_rad": 0.05592548847198486,
+              "max_path_error_m": 0.0006306803552433848,
+              "segments": 4
+            }
+          },
+          "path_min_clearance_m": 0.08444005995988846,
+          "path_joint_travel_rad": 2.6078364849090576,
+          "symmetry_flipped": true,
+          "selected": true,
+          "chosen_proxy_clearance_m": 0.06051289290189743,
+          "proxy_clearance_passed": true
+        },
+        {
+          "candidate_id": 184,
+          "proposal_rank": 8,
+          "passed": true,
+          "path_preflight_passed": true,
+          "path_preflight": {
+            "pregrasp": {
+              "passed": true,
+              "min_clearance_m": 0.0641145408153534,
+              "max_joint_step_rad": 1.1104477643966675,
+              "max_path_error_m": 0.03692222759127617,
+              "segments": 1
+            },
+            "approach": {
+              "passed": true,
+              "min_clearance_m": 0.01578935980796814,
+              "max_joint_step_rad": 0.026137202978134155,
+              "max_path_error_m": 0.00035004326491616666,
+              "segments": 5
+            },
+            "lift": {
+              "passed": true,
+              "min_clearance_m": 0.019780036062002182,
+              "max_joint_step_rad": 0.04253184795379639,
+              "max_path_error_m": 0.0003832500660791993,
+              "segments": 5
+            }
+          },
+          "path_min_clearance_m": 0.01578935980796814,
+          "path_joint_travel_rad": 1.849985957145691,
+          "symmetry_flipped": false,
+          "selected": true,
+          "chosen_proxy_clearance_m": 0.0157945454120636,
+          "proxy_clearance_passed": true
+        },
+        {
+          "candidate_id": 410,
+          "proposal_rank": 9,
+          "passed": true,
+          "path_preflight_passed": true,
+          "path_preflight": {
+            "pregrasp": {
+              "passed": true,
+              "min_clearance_m": 0.1397015005350113,
+              "max_joint_step_rad": 0.7663270831108093,
+              "max_path_error_m": 0.026199569925665855,
+              "segments": 1
+            },
+            "approach": {
+              "passed": true,
+              "min_clearance_m": 0.11338303983211517,
+              "max_joint_step_rad": 0.04909968376159668,
+              "max_path_error_m": 0.0005532613140530884,
+              "segments": 5
+            },
+            "lift": {
+              "passed": true,
+              "min_clearance_m": 0.11838055402040482,
+              "max_joint_step_rad": 0.04694068431854248,
+              "max_path_error_m": 0.000539733562618494,
+              "segments": 4
+            }
+          },
+          "path_min_clearance_m": 0.11338303983211517,
+          "path_joint_travel_rad": 1.7633659839630127,
+          "symmetry_flipped": true,
+          "selected": true,
+          "chosen_proxy_clearance_m": 0.1134192943572998,
+          "proxy_clearance_passed": true
+        },
+        {
+          "candidate_id": 319,
+          "proposal_rank": 10,
+          "passed": true,
+          "path_preflight_passed": true,
+          "path_preflight": {
+            "pregrasp": {
+              "passed": true,
+              "min_clearance_m": 0.043835461139678955,
+              "max_joint_step_rad": 1.0440959930419922,
+              "max_path_error_m": 0.0277321245521307,
+              "segments": 1
+            },
+            "approach": {
+              "passed": true,
+              "min_clearance_m": 0.0423649437725544,
+              "max_joint_step_rad": 0.0837545394897461,
+              "max_path_error_m": 0.000856729515362531,
+              "segments": 4
+            },
+            "lift": {
+              "passed": true,
+              "min_clearance_m": 0.04736543446779251,
+              "max_joint_step_rad": 0.05354022979736328,
+              "max_path_error_m": 0.0006570472614839673,
+              "segments": 4
+            }
+          },
+          "path_min_clearance_m": 0.0423649437725544,
+          "path_joint_travel_rad": 2.23241925239563,
+          "symmetry_flipped": true,
+          "selected": true,
+          "chosen_proxy_clearance_m": 0.028508305549621582,
+          "proxy_clearance_passed": true
+        }
+      ],
+      "trajectory_checks": [
+        {
+          "candidate_id": 115,
+          "proposal_rank": 1,
+          "passed": true,
+          "path_preflight_passed": true,
+          "path_preflight": {
+            "pregrasp": {
+              "passed": true,
+              "min_clearance_m": 0.21620845794677734,
+              "max_joint_step_rad": 0.8605302572250366,
+              "max_path_error_m": 0.02801261469721794,
+              "segments": 1
+            },
+            "approach": {
+              "passed": true,
+              "min_clearance_m": 0.1543789952993393,
+              "max_joint_step_rad": 0.03309512138366699,
+              "max_path_error_m": 0.0003850747598335147,
+              "segments": 5
+            },
+            "lift": {
+              "passed": true,
+              "min_clearance_m": 0.15936894714832306,
+              "max_joint_step_rad": 0.045127272605895996,
+              "max_path_error_m": 0.0005968088516965508,
+              "segments": 4
+            }
+          },
+          "path_min_clearance_m": 0.1543789952993393,
+          "path_joint_travel_rad": 1.6897838115692139,
+          "symmetry_flipped": false,
+          "selected": true,
+          "chosen_proxy_clearance_m": 0.1543884575366974,
+          "proxy_clearance_passed": true
+        },
+        {
+          "candidate_id": 450,
+          "proposal_rank": 2,
+          "passed": true,
+          "path_preflight_passed": true,
+          "path_preflight": {
+            "pregrasp": {
+              "passed": true,
+              "min_clearance_m": 0.052721548825502396,
+              "max_joint_step_rad": 1.2951312065124512,
+              "max_path_error_m": 0.05113716796040535,
+              "segments": 1
+            },
+            "approach": {
+              "passed": true,
+              "min_clearance_m": 0.053626079112291336,
+              "max_joint_step_rad": 0.17425870895385742,
+              "max_path_error_m": 0.0005883444682694972,
+              "segments": 4
+            },
+            "lift": {
+              "passed": true,
+              "min_clearance_m": 0.07980645447969437,
+              "max_joint_step_rad": 0.056948304176330566,
+              "max_path_error_m": 0.0005954797961749136,
+              "segments": 4
+            }
+          },
+          "path_min_clearance_m": 0.052721548825502396,
+          "path_joint_travel_rad": 3.0665392875671387,
+          "symmetry_flipped": true,
+          "selected": true,
+          "chosen_proxy_clearance_m": 0.030308149755001068,
+          "proxy_clearance_passed": true
+        },
+        {
+          "candidate_id": 108,
+          "proposal_rank": 3,
+          "passed": true,
+          "path_preflight_passed": true,
+          "path_preflight": {
+            "pregrasp": {
+              "passed": true,
+              "min_clearance_m": 0.05925166979432106,
+              "max_joint_step_rad": 1.376058578491211,
+              "max_path_error_m": 0.06314438581466675,
+              "segments": 1
+            },
+            "approach": {
+              "passed": true,
+              "min_clearance_m": 0.05931684374809265,
+              "max_joint_step_rad": 0.029410988092422485,
+              "max_path_error_m": 0.0003412103687878698,
+              "segments": 5
+            },
+            "lift": {
+              "passed": true,
+              "min_clearance_m": 0.06605800986289978,
+              "max_joint_step_rad": 0.055795907974243164,
+              "max_path_error_m": 0.00062556256307289,
+              "segments": 4
+            }
+          },
+          "path_min_clearance_m": 0.05925166979432106,
+          "path_joint_travel_rad": 2.362931251525879,
+          "symmetry_flipped": true,
+          "selected": true,
+          "chosen_proxy_clearance_m": 0.04448692500591278,
+          "proxy_clearance_passed": true
+        },
+        {
+          "candidate_id": 66,
+          "proposal_rank": 4,
+          "passed": true,
+          "path_preflight_passed": true,
+          "path_preflight": {
+            "pregrasp": {
+              "passed": true,
+              "min_clearance_m": 0.22042270004749298,
+              "max_joint_step_rad": 0.6901407241821289,
+              "max_path_error_m": 0.012271024286746979,
+              "segments": 1
+            },
+            "approach": {
+              "passed": true,
+              "min_clearance_m": 0.14908260107040405,
+              "max_joint_step_rad": 0.04159224033355713,
+              "max_path_error_m": 0.000478588102851063,
+              "segments": 5
+            },
+            "lift": {
+              "passed": true,
+              "min_clearance_m": 0.1540597379207611,
+              "max_joint_step_rad": 0.03968930244445801,
+              "max_path_error_m": 0.000592717551626265,
+              "segments": 4
+            }
+          },
+          "path_min_clearance_m": 0.14908260107040405,
+          "path_joint_travel_rad": 1.4494513273239136,
+          "symmetry_flipped": true,
+          "selected": true,
+          "chosen_proxy_clearance_m": 0.14901427924633026,
+          "proxy_clearance_passed": true
+        },
+        {
+          "candidate_id": 114,
+          "proposal_rank": 5,
+          "passed": true,
+          "path_preflight_passed": true,
+          "path_preflight": {
+            "pregrasp": {
+              "passed": true,
+              "min_clearance_m": 0.07702440023422241,
+              "max_joint_step_rad": 0.7108536958694458,
+              "max_path_error_m": 0.014243114739656448,
+              "segments": 1
+            },
+            "approach": {
+              "passed": true,
+              "min_clearance_m": 0.007201764732599258,
+              "max_joint_step_rad": 0.036912620067596436,
+              "max_path_error_m": 0.0005492573254741728,
+              "segments": 5
+            },
+            "lift": {
+              "passed": true,
+              "min_clearance_m": 0.011200949549674988,
+              "max_joint_step_rad": 0.03753405809402466,
+              "max_path_error_m": 0.0004512249433901161,
+              "segments": 5
+            }
+          },
+          "path_min_clearance_m": 0.007201764732599258,
+          "path_joint_travel_rad": 1.4193311929702759,
+          "symmetry_flipped": false,
+          "selected": true,
+          "chosen_proxy_clearance_m": 0.007247038185596466,
+          "proxy_clearance_passed": true
+        },
+        {
+          "candidate_id": 181,
+          "proposal_rank": 6,
+          "passed": true,
+          "path_preflight_passed": true,
+          "path_preflight": {
+            "pregrasp": {
+              "passed": true,
+              "min_clearance_m": 0.21354016661643982,
+              "max_joint_step_rad": 1.2312498092651367,
+              "max_path_error_m": 0.0026180993299931288,
+              "segments": 1
+            },
+            "approach": {
+              "passed": true,
+              "min_clearance_m": 0.11472706496715546,
+              "max_joint_step_rad": 0.05150097608566284,
+              "max_path_error_m": 0.0006267665303312242,
+              "segments": 4
+            },
+            "lift": {
+              "passed": true,
+              "min_clearance_m": 0.11873871833086014,
+              "max_joint_step_rad": 0.045663535594940186,
+              "max_path_error_m": 0.0005214798729866743,
+              "segments": 5
+            }
+          },
+          "path_min_clearance_m": 0.11472706496715546,
+          "path_joint_travel_rad": 1.6794891357421875,
+          "symmetry_flipped": true,
+          "selected": true,
+          "chosen_proxy_clearance_m": 0.1148279532790184,
+          "proxy_clearance_passed": true
+        },
+        {
+          "candidate_id": 500,
+          "proposal_rank": 7,
+          "passed": true,
+          "path_preflight_passed": true,
+          "path_preflight": {
+            "pregrasp": {
+              "passed": true,
+              "min_clearance_m": 0.08444005995988846,
+              "max_joint_step_rad": 1.511425256729126,
+              "max_path_error_m": 0.08036427944898605,
+              "segments": 1
+            },
+            "approach": {
+              "passed": true,
+              "min_clearance_m": 0.08550016582012177,
+              "max_joint_step_rad": 0.032697319984436035,
+              "max_path_error_m": 0.0005624916520901024,
+              "segments": 5
+            },
+            "lift": {
+              "passed": true,
+              "min_clearance_m": 0.11687672138214111,
+              "max_joint_step_rad": 0.05592548847198486,
+              "max_path_error_m": 0.0006306803552433848,
+              "segments": 4
+            }
+          },
+          "path_min_clearance_m": 0.08444005995988846,
+          "path_joint_travel_rad": 2.6078364849090576,
+          "symmetry_flipped": true,
+          "selected": true,
+          "chosen_proxy_clearance_m": 0.06051289290189743,
+          "proxy_clearance_passed": true
+        },
+        {
+          "candidate_id": 184,
+          "proposal_rank": 8,
+          "passed": true,
+          "path_preflight_passed": true,
+          "path_preflight": {
+            "pregrasp": {
+              "passed": true,
+              "min_clearance_m": 0.0641145408153534,
+              "max_joint_step_rad": 1.1104477643966675,
+              "max_path_error_m": 0.03692222759127617,
+              "segments": 1
+            },
+            "approach": {
+              "passed": true,
+              "min_clearance_m": 0.01578935980796814,
+              "max_joint_step_rad": 0.026137202978134155,
+              "max_path_error_m": 0.00035004326491616666,
+              "segments": 5
+            },
+            "lift": {
+              "passed": true,
+              "min_clearance_m": 0.019780036062002182,
+              "max_joint_step_rad": 0.04253184795379639,
+              "max_path_error_m": 0.0003832500660791993,
+              "segments": 5
+            }
+          },
+          "path_min_clearance_m": 0.01578935980796814,
+          "path_joint_travel_rad": 1.849985957145691,
+          "symmetry_flipped": false,
+          "selected": true,
+          "chosen_proxy_clearance_m": 0.0157945454120636,
+          "proxy_clearance_passed": true
+        },
+        {
+          "candidate_id": 410,
+          "proposal_rank": 9,
+          "passed": true,
+          "path_preflight_passed": true,
+          "path_preflight": {
+            "pregrasp": {
+              "passed": true,
+              "min_clearance_m": 0.1397015005350113,
+              "max_joint_step_rad": 0.7663270831108093,
+              "max_path_error_m": 0.026199569925665855,
+              "segments": 1
+            },
+            "approach": {
+              "passed": true,
+              "min_clearance_m": 0.11338303983211517,
+              "max_joint_step_rad": 0.04909968376159668,
+              "max_path_error_m": 0.0005532613140530884,
+              "segments": 5
+            },
+            "lift": {
+              "passed": true,
+              "min_clearance_m": 0.11838055402040482,
+              "max_joint_step_rad": 0.04694068431854248,
+              "max_path_error_m": 0.000539733562618494,
+              "segments": 4
+            }
+          },
+          "path_min_clearance_m": 0.11338303983211517,
+          "path_joint_travel_rad": 1.7633659839630127,
+          "symmetry_flipped": true,
+          "selected": true,
+          "chosen_proxy_clearance_m": 0.1134192943572998,
+          "proxy_clearance_passed": true
+        },
+        {
+          "candidate_id": 319,
+          "proposal_rank": 10,
+          "passed": true,
+          "path_preflight_passed": true,
+          "path_preflight": {
+            "pregrasp": {
+              "passed": true,
+              "min_clearance_m": 0.043835461139678955,
+              "max_joint_step_rad": 1.0440959930419922,
+              "max_path_error_m": 0.0277321245521307,
+              "segments": 1
+            },
+            "approach": {
+              "passed": true,
+              "min_clearance_m": 0.0423649437725544,
+              "max_joint_step_rad": 0.0837545394897461,
+              "max_path_error_m": 0.000856729515362531,
+              "segments": 4
+            },
+            "lift": {
+              "passed": true,
+              "min_clearance_m": 0.04736543446779251,
+              "max_joint_step_rad": 0.05354022979736328,
+              "max_path_error_m": 0.0006570472614839673,
+              "segments": 4
+            }
+          },
+          "path_min_clearance_m": 0.0423649437725544,
+          "path_joint_travel_rad": 2.23241925239563,
+          "symmetry_flipped": true,
+          "selected": true,
+          "chosen_proxy_clearance_m": 0.028508305549621582,
+          "proxy_clearance_passed": true
+        }
+      ],
+      "selected_ids": [
+        115,
+        450,
+        108,
+        66,
+        114,
+        181,
+        500,
+        184,
+        410,
+        319
+      ]
+    },
+    {
+      "env": 4,
+      "stable": true,
+      "valid_cache_candidates": 509,
+      "geometry_count": 0,
+      "clearance_threshold_m": 0.003,
+      "clearance_ge_0mm": 0,
+      "clearance_ge_threshold": 0,
+      "clearance_ge_3mm": 0,
+      "clearance_ge_10mm": 0,
+      "max_proxy_clearance_m": -0.031024320051074028,
+      "best_candidate_id": 6,
+      "proxy_clearance_quantiles_m": [
+        -0.0492917463183403,
+        -0.040858253836631775,
+        -0.03551615327596665
+      ],
+      "proposal_count": 0,
+      "endpoint_checks": [],
+      "trajectory_checks": [],
+      "selected_ids": []
+    },
+    {
+      "env": 5,
+      "stable": true,
+      "valid_cache_candidates": 509,
+      "geometry_count": 0,
+      "clearance_threshold_m": 0.003,
+      "clearance_ge_0mm": 0,
+      "clearance_ge_threshold": 0,
+      "clearance_ge_3mm": 0,
+      "clearance_ge_10mm": 0,
+      "max_proxy_clearance_m": -0.031018052250146866,
+      "best_candidate_id": 6,
+      "proxy_clearance_quantiles_m": [
+        -0.04929000586271286,
+        -0.040859732776880264,
+        -0.03551843911409378
+      ],
+      "proposal_count": 0,
+      "endpoint_checks": [],
+      "trajectory_checks": [],
+      "selected_ids": []
+    },
+    {
+      "env": 6,
+      "stable": false,
+      "valid_cache_candidates": 509,
+      "geometry_count": null,
+      "clearance_threshold_m": 0.003,
+      "clearance_ge_0mm": null,
+      "clearance_ge_threshold": null,
+      "clearance_ge_3mm": null,
+      "clearance_ge_10mm": null,
+      "max_proxy_clearance_m": null,
+      "best_candidate_id": null,
+      "proxy_clearance_quantiles_m": [],
+      "proposal_count": 0,
+      "endpoint_checks": [],
+      "trajectory_checks": [],
+      "selected_ids": []
+    },
+    {
+      "env": 7,
+      "stable": false,
+      "valid_cache_candidates": 509,
+      "geometry_count": null,
+      "clearance_threshold_m": 0.003,
+      "clearance_ge_0mm": null,
+      "clearance_ge_threshold": null,
+      "clearance_ge_3mm": null,
+      "clearance_ge_10mm": null,
+      "max_proxy_clearance_m": null,
+      "best_candidate_id": null,
+      "proxy_clearance_quantiles_m": [],
+      "proposal_count": 0,
+      "endpoint_checks": [],
+      "trajectory_checks": [],
+      "selected_ids": []
+    }
+  ]
+}
