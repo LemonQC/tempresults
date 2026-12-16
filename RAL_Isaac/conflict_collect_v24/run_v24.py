@@ -25,7 +25,8 @@ def main():
         selftest()
         import py_compile
         for f in ("ral_isaac_state_collect.py","ral_isaac_state_bank.py","ral_v24_collect.py"):py_compile.compile(str(HERE/f),doraise=True)
-        print("V24 OFFLINE SELFTEST PASS");return
+        py_compile.compile(str(ROOT/"scripts"/"ral_isaac_tensor_executor.py"),doraise=True)
+        print("V24.2 OFFLINE SELFTEST PASS");return
     if not 1<=a.envs<=32 or a.top_k not in (1,3,10,30) or not a.top_k<=a.search<=256 or a.rounds<1 or a.clearance<0 or a.settle_timeout_s<=0 or len(set(a.ids))!=len(a.ids):raise ValueError("Invalid V24 budget")
     a.out=a.out.resolve();a.cache=a.cache.resolve();a.out.mkdir(parents=True,exist_ok=True)
     planfile=a.out/"plan.json"
