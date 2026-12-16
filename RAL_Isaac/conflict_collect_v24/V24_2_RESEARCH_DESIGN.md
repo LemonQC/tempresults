@@ -1,18 +1,20 @@
 # V24.2 research direction and implementation design
 
-> Status: research proposal grounded in the V24.1 pilot; not a validated novelty claim.
+> Status: supporting execution-validation design; not the authoritative primary research direction.
+> **研究主线更正（2026-12-16）：** 本文最初将 execution-aware graspability 写成主创新，这与更早 V1–V2.1 的“桌面—夹爪扫掠空间冲突”主线不一致。当前权威主框架是 [CONFLICT_VOLUME_MAIN_FRAMEWORK.md](CONFLICT_VOLUME_MAIN_FRAMEWORK.md)。本文中的机器人状态、IK、轨迹和抬升保持评价应视为支撑执行验证的模块，而不是取代冲突场的主研究目标。另需注意，现有 V1 的 mean_intrusion_m 是平均侵入深度，并非严格的冲突体积；严格冲突体积仍需实现。
+
 > Code branch: `v24.2-execution-aware`
 > Baseline implementation: V24.1 fixed-cache, privileged-pose pilot on `gomp_seen_001/002/005`.
 
 ## 1. Research question
 
-**How can a robot actively change an object's physical state when its current configuration has no reliable grasp that the robot can actually execute under the current gripper, manipulator, and environment constraints?**
+**How can a robot quantify the tabletop conflict created by the gripper's required grasp sweep, then learn physical pushes that reduce this conflict and create a verified grasp without prescribing one target object pose?**
 
 The task is not to reach one prescribed object pose and not merely to add a push primitive before grasping. The objective is to discover an interaction that improves the existence and reliability of at least one executable grasp, then complete the physical grasp.
 
 Working title:
 
-**Execution-Aware Graspability-Guided Push-to-Grasp under Manipulator and Environmental Constraints**
+**Conflict-Volume-Driven Push-to-Grasp without a Prescribed Target Object Pose**
 
 The object may admit multiple acceptable post-interaction configurations. No single canonical upright pose is prescribed.
 
@@ -39,7 +41,7 @@ GOMP constructs graspable reference configurations from synthesized grasps (its 
 
 Therefore, this project must **not** claim novelty from “push before grasp”, “no target pose”, “PPO for pushing”, “multiple graspable poses”, or “graspability-based termination” alone.
 
-## 3. Proposed main contribution: robot- and environment-conditioned executable graspability
+## 3. Supporting module: robot- and environment-conditioned executable graspability
 
 ### 3.1 Why this differs from geometry-only graspability
 
@@ -239,9 +241,11 @@ Metrics:
 
 ## 8. What counts as a defensible novelty claim
 
-A defensible primary claim, if supported by results, would be:
+A defensible primary claim, if supported by results, should be:
 
-> We introduce an execution-aware graspability representation conditioned on robot state and environment constraints, and use it to learn physical reconfiguration actions that improve the probability of executable grasping without specifying a target object pose.
+> We introduce a tabletop–gripper swept-volume conflict field that quantifies the overlap between the gripper's required grasp sweep and the tabletop half-space, and learn physical reconfiguration actions that reduce this conflict to create verified grasp opportunities without prescribing one target object pose.
+
+Robot-state, IK, trajectory, and physical lift/hold prediction are supporting execution-validation components. They can strengthen the system and validate the conflict field, but should not replace the conflict-volume objective as the main research claim.
 
 Supporting claims may include:
 - a physically grounded, stage-specific feasibility dataset;
