@@ -235,7 +235,7 @@ def assess_support_transfer(
         or start_height > object_height_max - contact_height_margin_m
     ):
         reasons.append("CONTACT_HEIGHT_OUTSIDE_OBJECT_BOUNDS")
-    if finger_clearance_m is not None and float(finger_clearance_m) < 0.002:
+    if finger_clearance_m is not None and (not np.isfinite(float(finger_clearance_m)) or float(finger_clearance_m) < 0.002):
         reasons.append("FINGER_SUPPORT_CLEARANCE_LOW")
 
     metrics = {
