@@ -166,44 +166,65 @@ def candidate_meta(state, candidate):
 
 def discover_roots(path):
     path = Path(path).resolve()
-    if (path / "positive_bank.json").is_file() and (path / "hard_state_bank.json").is_file():
+    bank_names = ("positive_bank.json", "hard_state_bank.json", "unknown_bank.json")
+    if any((path / name).is_file() for name in bank_names):
         return [path]
     roots = [p for p in sorted(path.glob("group_*"))
-             if (p / "positive_bank.json").is_file() and (p / "hard_state_bank.json").is_file()]
+             if any((p / name).is_file() for name in bank_names)]
     if roots:
         return roots
-    raise FileNotFoundError("No positive_bank.json + hard_state_bank.json under " + str(path))
+    raise FileNotFoundError("No candidate-label banks under " + str(path))
 
 
 def load_candidate_records(roots, points, seed):
+    """Build labels per physically executed candidate, not per state-bank label.
+
+    UNKNOWN states can still contain valid physical outcomes for individual
+    candidates. Tracking/reset/budget failures remain excluded candidate by
+    candidate; they do not invalidate other trials from the same state.
+    """
     samples = []
     skipped = Counter()
     state_counts = Counter()
     cloud_cache = {}
     controller_revisions = set()
 
+    bank_names = ("positive_bank.json", "hard_state_bank.json", "unknown_bank.json")
+    expected_bank_labels = {
+        "positive_bank.json": "POSITIVE",
+        "hard_state_bank.json": "HARD_BOUNDED",
+    }
+
     for root in roots:
-        for bank_name, expected_label in (
-            ("positive_bank.json", "POSITIVE"),
-            ("hard_state_bank.json", "HARD_BOUNDED"),
-        ):
+        for bank_name in bank_names:
             bank_path = root / bank_name
             if not bank_path.is_file():
                 skipped["missing_" + bank_name] += 1
                 continue
             bank = read_json(bank_path)
             for state in bank.get("records", []):
-                if state.get("label") != expected_label:
+                state_label = state.get("label")
+                expected_label = expected_bank_labels.get(bank_name)
+                if expected_label is not None and state_label != expected_label:
                     skipped["bank_label_mismatch"] += 1
                     continue
-                trials = state.get("trials", [])
-                if expected_label == "POSITIVE" and not state.get("physical_success"):
-                    skipped["unverified_positive_state"] += 1
+                if bank_name == "unknown_bank.json" and state_label in ("POSITIVE", "HARD_BOUNDED"):
+                    skipped["bank_label_mismatch"] += 1
                     continue
-                if expected_label == "HARD_BOUNDED":
-                    if len(trials) < 2 or any(t.get("status") not in NEGATIVE_STATUSES for t in trials):
-                        skipped["unverified_hard_state"] += 1
-                        continue
+
+                trials = state.get("trials", [])
+                labelled_trials = []
+                for trial_index, trial in enumerate(trials):
+                    status = trial.get("status")
+                    if status == POSITIVE_STATUS and trial.get("physical_success") is True:
+                        labelled_trials.append((trial_index, trial, 1))
+                    elif status in NEGATIVE_STATUSES and not trial.get("physical_success", False):
+                        labelled_trials.append((trial_index, trial, 0))
+                    else:
+                        skipped["non_physical_or_unresolved_trial"] += 1
+                if not labelled_trials:
+                    skipped["state_without_candidate_physical_labels"] += 1
+                    continue
 
                 revision = state.get("grasp_controller_revision")
                 if not revision:
@@ -214,25 +235,20 @@ def load_candidate_records(roots, points, seed):
                 if not sid:
                     skipped["missing_state_id"] += 1
                     continue
+
                 cache_key = str(root) + "::" + sid
                 if cache_key not in cloud_cache:
-                    rng = np.random.default_rng(int(hashlib.sha256((str(seed) + sid).encode()).hexdigest()[:8], 16))
+                    rng = np.random.default_rng(
+                        int(hashlib.sha256((str(seed) + sid).encode()).hexdigest()[:8], 16)
+                    )
                     try:
                         cloud_cache[cache_key] = load_clouds(root, state, points, rng)
-                    except (OSError, ValueError, KeyError) as exc:
+                    except (OSError, ValueError, KeyError, TypeError) as exc:
                         skipped["invalid_cloud:" + type(exc).__name__] += 1
                         continue
                 object_cloud, scene_cloud = cloud_cache[cache_key]
 
-                for trial_index, trial in enumerate(trials):
-                    status = trial.get("status")
-                    if status == POSITIVE_STATUS and trial.get("physical_success"):
-                        label = 1
-                    elif status in NEGATIVE_STATUSES and not trial.get("physical_success", False):
-                        label = 0
-                    else:
-                        skipped["non_physical_or_unresolved_trial"] += 1
-                        continue
+                for trial_index, trial, label in labelled_trials:
                     candidate = trial.get("candidate") or {}
                     try:
                         meta = candidate_meta(state, candidate)
@@ -244,14 +260,15 @@ def load_candidate_records(roots, points, seed):
                         object_id=state["object_id"],
                         pose_group=pose_bin(state),
                         trial_index=trial_index,
-                        status=status,
+                        status=trial.get("status"),
+                        state_label=state_label,
                         label=label,
                         object_points=object_cloud,
                         scene_points=scene_cloud,
                         meta=meta,
                         source=str(root),
                     ))
-                    state_counts[(state["object_id"], expected_label)] += 1
+                    state_counts[(state["object_id"], state_label)] += 1
 
     return samples, skipped, state_counts, sorted(controller_revisions)
 
