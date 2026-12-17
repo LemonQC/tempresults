@@ -83,7 +83,7 @@ data["cases"] = cases
 data["case_count"] = len(cases)
 data["positive_control_count"] = 1
 data["recorded_candidate_count"] = len(cases) - 1
-data["case_order"] = selected
+data["case_order"] = "positive control first, then selected diagnostic cases in explicit v4 order"
 dst.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 print("RAL_REPLAY_INPUT_OK", dst, "cases", selected, flush=True)
 PY
