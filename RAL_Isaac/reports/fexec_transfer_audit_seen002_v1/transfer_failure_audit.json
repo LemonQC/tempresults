@@ -1,0 +1,313 @@
+{
+  "protocol": "support_transfer_failure_audit_v1",
+  "formal_ready": false,
+  "source_experiment": {
+    "commit": "2cf1d80770cd814160000fbb5460bd9517dfbcdc",
+    "branch": "feat/fexec-independent-positive-seen002-v1",
+    "path": "RAL_Isaac/reports/fexec_replication_seen002_v1_20261217_111500"
+  },
+  "object_id": "gomp_seen_002",
+  "asset_sha256": "3ac8dbf6f3aed1b21f5419b0b71374ab4bbb4c75c0f1f1cabc01257dfd2c752a",
+  "template_positive": {
+    "state_id": "gomp_seen_002:datasets:fexec_pilot_v1_retry1:12173:r0000010_random:env_000002",
+    "pose_local": [
+      0.5645065307617188,
+      0.01327880471944809,
+      0.04609093442559242,
+      0.6169036626815796,
+      0.34473830461502075,
+      0.6166819334030151,
+      -0.34682679176330566
+    ]
+  },
+  "target_positive": {
+    "state_id": "gomp_seen_002:fexec_replication_seen002_v1_20261217_111500:positive_search:53173:r0000004_random:env_000002",
+    "pose_local": [
+      0.566199779510498,
+      -0.03260742872953415,
+      0.08778843283653259,
+      0.0052259983494877815,
+      0.009314462542533875,
+      0.6879265308380127,
+      0.7257018089294434
+    ],
+    "physical_success": true,
+    "successful_grasp": {
+      "rank": 1,
+      "score": 0.9283032417297363,
+      "width_m": 0.07244192063808441,
+      "tcp": [
+        5.583432039486692,
+        -0.03801638000072395,
+        0.1812444717799155
+      ],
+      "rotation": [
+        [
+          0.08596890567201744,
+          -0.9961710310826557,
+          -0.015894973027362525
+        ],
+        [
+          -0.9795681821011021,
+          -0.08742598428941124,
+          0.18111590242945427
+        ],
+        [
+          -0.18181204873861406,
+          -1.2675299349085279e-7,
+          -0.9833333160221263
+        ]
+      ],
+      "approach": [
+        -0.015894973027362525,
+        0.18111590242945427,
+        -0.9833333160221263
+      ],
+      "finger_clearance_m": 0.15556524390296025,
+      "tcp_local": [
+        0.5834320394866923,
+        -0.03801638000072395,
+        0.1812444717799155
+      ]
+    }
+  },
+  "positive_search": {
+    "status": "FIRST_POSITIVE_FOUND",
+    "rounds_completed": 5,
+    "random_drop_attempts": 30,
+    "stable_random_states": 24,
+    "positive": 1,
+    "hard": 2,
+    "unknown": 21,
+    "physics_world_steps": 62634,
+    "candidate_attempts": 13
+  },
+  "old_full_se3_transfer": {
+    "start_tcp_local": [
+      -0.5553117466693615,
+      0.05069736085536349,
+      -0.17528663645584203
+    ],
+    "end_tcp_local": [
+      -0.5510918424185437,
+      0.1500701531380686,
+      0.09907838646030236
+    ],
+    "direction": [
+      0.0144597909264913,
+      0.3405076785595616,
+      0.9401305416208647
+    ],
+    "action_vertical_fraction": 0.9401305416208647,
+    "start_below_support_plane_m": 0.17528663645584203,
+    "physical_result": "No valid physical transition; all six scales were not accepted."
+  },
+  "old_execution": {
+    "amplitude_scales": [
+      0.5,
+      0.6000000238418579,
+      0.699999988079071,
+      0.800000011920929,
+      0.8999999761581421,
+      1
+    ],
+    "label_counts": {
+      "NOT_ACCEPTED_PHYSICAL_TRANSITION": 6
+    },
+    "physical_reverse_attempts": 6,
+    "physical_reverse_accepted": 0,
+    "phases": [
+      {
+        "phase": "perturb_high",
+        "steps": 53,
+        "success": [
+          true,
+          true,
+          true,
+          true,
+          true,
+          true
+        ],
+        "plan_success": [
+          true,
+          true,
+          true,
+          true,
+          true,
+          true
+        ]
+      },
+      {
+        "phase": "perturb_precontact",
+        "steps": 0,
+        "success": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "plan_success": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ]
+      },
+      {
+        "phase": "perturb_sweep",
+        "steps": 0,
+        "success": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "plan_success": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ]
+      },
+      {
+        "phase": "perturb_sweep",
+        "steps": 0,
+        "success": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "plan_success": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ]
+      },
+      {
+        "phase": "perturb_sweep",
+        "steps": 0,
+        "success": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "plan_success": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ]
+      },
+      {
+        "phase": "perturb_sweep",
+        "steps": 0,
+        "success": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "plan_success": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ]
+      },
+      {
+        "phase": "perturb_retreat",
+        "steps": 0,
+        "success": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "plan_success": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ]
+      },
+      {
+        "phase": "return_observe_home",
+        "steps": 0,
+        "success": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "plan_success": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ]
+      }
+    ],
+    "sampled_target_contact_peak_n": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "accepted": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false
+    ],
+    "motion_completed": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "replacement": {
+    "method": "support_tangent_object_frame_v1",
+    "preserve": "2-D support-tangent start coordinates and TCP height relative to object origin",
+    "constrain": "Transferred direction remains tangent to environment support plane",
+    "preflight": "Asset oriented-box support corridor plus continuous JointIK waypoint planning; no simulator motion during preflight",
+    "note": "The exact USD-derived object corners and live SR5 kinematics are used at runtime. The nominal smoke fixture is only a regression check, not a collision certificate."
+  }
+}
