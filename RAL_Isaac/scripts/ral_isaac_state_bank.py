@@ -609,14 +609,22 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
          "--graspnet-checkpoint",str(a.graspnet_checkpoint.resolve()),"--graspnet-device",a.device,"--graspnet-collision-thresh",str(a.graspnet_collision_thresh),"--grasp-budget",str(a.grasp_budget),"--infer-batch-size",str(a.infer_batch_size)]
     log=(a.out/"graspnet_daemon.log").open("a")
     proc=subprocess.Popen(cmd,env=env,stdin=subprocess.PIPE,stdout=log,stderr=subprocess.STDOUT,text=True)
+    def daemon_exit_error():
+        rc=proc.poll()
+        try:
+            log.flush()
+            tail="\\n".join(Path(log.name).read_text(errors="replace").splitlines()[-40:])
+        except Exception as exc:
+            tail="(could not read daemon log: "+repr(exc)+")"
+        return RuntimeError("GraspNet daemon exited (returncode="+str(rc)+"); log="+str(log.name)+"; tail:\\n"+tail)
     def predict(folder,seed):
         output=(folder/"graspnet_candidates.json").resolve()
         if output.exists():output.unlink()
-        if proc.poll() is not None:raise RuntimeError("GraspNet daemon exited")
+        if proc.poll() is not None:raise daemon_exit_error()
         proc.stdin.write(json.dumps(dict(input=str((folder/"clouds").resolve()),output=str(output),seed=seed))+"\n");proc.stdin.flush()
         deadline=time.monotonic()+900
         while not output.exists():
-            if proc.poll() is not None:raise RuntimeError("GraspNet daemon exited; inspect log")
+            if proc.poll() is not None:raise daemon_exit_error()
             if time.monotonic()>deadline:raise TimeoutError("GraspNet response timed out")
             time.sleep(.1)
         return read(output)
