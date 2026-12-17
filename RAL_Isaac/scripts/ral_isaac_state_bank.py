@@ -1970,8 +1970,9 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
                 or not isinstance(cases,list) or not cases
                 or source.get("case_count",len(cases))!=len(cases)):
                 raise ValueError("Audited candidate reference identity or case-count mismatch")
-            if (cases[0].get("case_id")!="positive_control"
-                or cases[0].get("source",{}).get("kind")!="verified_positive_control"):
+            if (not isinstance(cases[0],dict)
+                or cases[0].get("case_id")!="positive_control"
+                or (cases[0].get("source") or {}).get("kind")!="verified_positive_control"):
                 raise ValueError("Candidate replay must start with the verified Positive control case")
             reports=[];control_gate_passed=None;control_gate_failed=False
             for k,rec in enumerate(cases):
