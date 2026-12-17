@@ -61,6 +61,8 @@ p.add_argument("--seed-first",action="store_true",help="Offline: find a physical
 p.add_argument("--first-positive",action="store_true",help="Random stable pose pilot; stop after the first successful candidate batch, no PPO or reverse children")
 p.add_argument("--positive-replay",type=Path,help="Replay one saved first_positive.json with its exact candidate and stable pose")
 p.add_argument("--from-positive",type=Path,help="Start from a verified positive and collect bounded physical contact-sweep transitions for the same object")
+p.add_argument("--action-spec",type=Path,help="Use the verified parent and recorded physical action from a ral_collection_pair_v1 pair_spec as a fixed-direction amplitude-sweep reference")
+p.add_argument("--amplitude-scales",type=float,nargs="+",default=[.55,.65,.75,.85,.95,1.0],help="Strictly increasing fractions of the recorded TCP sweep displacement; action-spec mode only")
 p.add_argument("--seed-search-rounds",type=int,default=3,help="Maximum batches of geometry-prior seed placements")
 p.add_argument("--horizon",type=int,default=24)
 p.add_argument("--substeps",type=int,default=32)
@@ -126,10 +128,11 @@ try:
     if not 1<=a.grasp_control_stride<=4:raise ValueError("Invalid grasp control stride")
     if a.candidate_replay and (a.num_envs!=1 or not a.candidate_replay.is_file() or a.online or a.resume or a.replay_spec or a.regression_file or a.positive_replay or a.from_positive or a.first_positive or a.seed_first):
         raise ValueError("Candidate replay requires one world and an independent recorded reference")
-    joint_collection_pilot=(a.grasp_controller=="joint" and a.robot_dynamics=="gomp" and not any((a.replay_spec,a.candidate_replay,a.regression_file,a.positive_replay,a.from_positive,a.first_positive,a.seed_first,a.online,a.collection_reset)) and a.num_envs<=(512 if a.batch_foundation else 8) and a.rounds<=240 and a.reverse_per_positive==0 and a.drop_mode in ("so3","support") and a.archive_mode=="labeled")
-    joint_from_positive_pilot=(a.grasp_controller=="joint" and a.robot_dynamics=="gomp" and a.cartesian_plan and a.from_positive is not None and not any((a.replay_spec,a.candidate_replay,a.regression_file,a.positive_replay,a.first_positive,a.seed_first,a.online,a.collection_reset)) and a.num_envs<=6 and a.rounds<=4 and a.reverse_per_positive==0 and a.archive_mode=="labeled")
-    if a.robot_dynamics=="gomp" and (a.grasp_controller!="joint" or not (a.replay_spec or a.candidate_replay or joint_collection_pilot or joint_from_positive_pilot) or a.joint_gravity_comp or source.suffix.lower()!=".urdf"):
-        raise ValueError("GOMP dynamics requires URDF and joint replay, bounded random-state collection, or the bounded verified-positive physical-reverse pilot; gravity feedforward is disabled")
+    joint_collection_pilot=(a.grasp_controller=="joint" and a.robot_dynamics=="gomp" and not any((a.replay_spec,a.candidate_replay,a.regression_file,a.positive_replay,a.from_positive,a.action_spec,a.first_positive,a.seed_first,a.online,a.collection_reset)) and a.num_envs<=(512 if a.batch_foundation else 8) and a.rounds<=240 and a.reverse_per_positive==0 and a.drop_mode in ("so3","support") and a.archive_mode=="labeled")
+    joint_from_positive_pilot=(a.grasp_controller=="joint" and a.robot_dynamics=="gomp" and a.cartesian_plan and a.from_positive is not None and not any((a.replay_spec,a.candidate_replay,a.regression_file,a.positive_replay,a.action_spec,a.first_positive,a.seed_first,a.online,a.collection_reset)) and a.num_envs<=6 and a.rounds<=4 and a.reverse_per_positive==0 and a.archive_mode=="labeled")
+    joint_action_sweep_pilot=(a.grasp_controller=="joint" and a.robot_dynamics=="gomp" and a.cartesian_plan and a.action_spec is not None and not any((a.replay_spec,a.candidate_replay,a.regression_file,a.positive_replay,a.from_positive,a.first_positive,a.seed_first,a.online,a.collection_reset,a.resume,a.experience_bank,a.experience_audit,a.tensor_ycb_test,a.foundation_test,a.batch_foundation)) and a.num_envs==len(a.amplitude_scales) and a.num_envs<=6 and a.rounds==1 and a.reverse_per_positive==0 and a.archive_mode=="full" and len(a.objects or [a.object_id])==1)
+    if a.robot_dynamics=="gomp" and (a.grasp_controller!="joint" or not (a.replay_spec or a.candidate_replay or joint_collection_pilot or joint_from_positive_pilot or joint_action_sweep_pilot) or a.joint_gravity_comp or source.suffix.lower()!=".urdf"):
+        raise ValueError("GOMP dynamics requires URDF and a validated joint replay, bounded collection, verified-positive reverse, or fixed-action amplitude-sweep profile; gravity feedforward is disabled")
     if a.joint_gravity_comp and a.grasp_controller!="joint":raise ValueError("Gravity compensation pilot requires joint controller")
     if a.hard_audit_repeats and (a.experience_bank is None or a.experience_audit is not None or not 2<=a.hard_audit_repeats<=8):
         raise ValueError("Hard audit requires experience bank and 2..8 repeats, without paired audit")
@@ -145,11 +148,16 @@ try:
     if not 1<=a.proposal_repeats<=4 or (a.proposal_repeats>1 and (not a.tensor_executor or a.batch_foundation)):raise ValueError("Proposal ensemble only for camera-based tensor fixture tests; 1..4 passes")
     if a.experience_bank is not None and (not joint_collection_pilot or not (a.experience_bank/"campaign_config.json").is_file() or a.observe_only):
         raise ValueError("Experience collection requires the GOMP joint labeled offline profile and an existing campaign")
-    if a.grasp_controller=="joint" and not (a.replay_spec or a.candidate_replay or joint_collection_pilot or joint_from_positive_pilot):
+    if a.grasp_controller=="joint" and not (a.replay_spec or a.candidate_replay or joint_collection_pilot or joint_from_positive_pilot or joint_action_sweep_pilot):
         raise ValueError("Joint IK requires recorded replay, bounded GOMP collection, or bounded verified-positive physical-reverse pilot")
     if a.grasp_controller=="direct" and not a.replay_spec:
         raise ValueError("Experimental direct controller is currently limited to recorded pair replay validation")
-    if a.from_positive and (a.online or a.seed_first or a.first_positive or a.regression_file or a.replay_spec or a.positive_replay or a.resume or not a.from_positive.is_file()):raise ValueError("From-positive requires a fresh offline run and verified reference")
+    if a.from_positive and (a.online or a.seed_first or a.first_positive or a.regression_file or a.replay_spec or a.positive_replay or a.action_spec or a.resume or not a.from_positive.is_file()):raise ValueError("From-positive requires a fresh offline run and verified reference")
+    if a.action_spec:
+        if not a.action_spec.is_file() or a.from_positive is not None or not joint_action_sweep_pilot:
+            raise ValueError("Action-spec mode requires a fresh six-or-fewer-world joint GOMP Cartesian sweep, one round, full archive, one object, and no competing collection mode")
+        if any((not math.isfinite(x)) or x<.5 or x>1.0 for x in a.amplitude_scales) or any(b<=x for x,b in zip(a.amplitude_scales,a.amplitude_scales[1:])):
+            raise ValueError("Amplitude scales must be finite, strictly increasing, and within [0.5, 1.0]")
     if a.first_positive and (a.online or a.seed_first or a.regression_file or a.replay_spec or a.positive_replay or a.resume):raise ValueError("First-positive is a fresh independent offline search")
     if a.positive_replay and (a.online or a.seed_first or a.first_positive or a.regression_file or a.replay_spec or a.resume or a.num_envs!=1 or not a.positive_replay.is_file()):raise ValueError("Positive replay requires a fresh one-world run and first_positive.json")
     if a.seed_first and (a.online or a.regression_file or a.replay_spec or a.resume or a.seed_search_rounds<1):raise ValueError("Seed-first is a fresh offline pilot; use a new output directory")
