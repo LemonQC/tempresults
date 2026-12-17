@@ -561,7 +561,7 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
     def joint_grasp_phase(name,gp,gq,active,trace=None):
         if a.tensor_executor:
             from ral_isaac_tensor_executor import TensorExecutor
-            executor=TensorExecutor(robot,ctl,joint_ik,o,physics,dt)
+            executor=TensorExecutor(robot,ctl,joint_ik,o,physics,dt,contact_fn=forces,object_pose_fn=world_pose)
             case.mark(name+" | tensor motion")
             result,diag=executor.move(name,gp,gq,active,linear=name!="pregrasp")
             progress(name,controller=diag["controller"],active=int(active.sum()),completed=int(result.sum()))
