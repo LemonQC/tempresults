@@ -60,7 +60,7 @@ p.add_argument("--collection-reset",action="store_true",help="Generate random po
 p.add_argument("--seed-first",action="store_true",help="Offline: find a physically verified graspable seed per object before random pose sampling")
 p.add_argument("--first-positive",action="store_true",help="Random stable pose pilot; stop after the first successful candidate batch, no PPO or reverse children")
 p.add_argument("--positive-replay",type=Path,help="Replay one saved first_positive.json with its exact candidate and stable pose")
-p.add_argument("--from-positive",type=Path,help="Search random stable changed poses of the same verified positive object; stop at first bounded physical hard state")
+p.add_argument("--from-positive",type=Path,help="Start from a verified positive and collect bounded physical contact-sweep transitions for the same object")
 p.add_argument("--seed-search-rounds",type=int,default=3,help="Maximum batches of geometry-prior seed placements")
 p.add_argument("--horizon",type=int,default=24)
 p.add_argument("--substeps",type=int,default=32)
@@ -69,7 +69,7 @@ p.add_argument("--hard-separation-deg",type=float,default=15.)
 p.add_argument("--easy-screen-count",type=int,default=24)
 p.add_argument("--visual-points",type=int,default=512)
 p.add_argument("--visual-archive",choices=["all","none"],default="none")
-p.add_argument("--archive-mode",choices=["key","full","labeled"],default="key",help="Key: evidence only; full: all RGB-D/clouds; labeled: retain RGB-D/clouds for verified positives and bounded-hard states only")
+p.add_argument("--archive-mode",choices=["key","full","labeled"],default="key",help="Key: evidence only; full: all RGB-D/clouds; labeled: retain RGB-D/clouds for states with at least one physically labeled candidate")
 p.add_argument("--replay-spec",type=Path,help="Replay one recorded state or action trace without learning")
 p.add_argument("--candidate-replay",type=Path,help="Replay audited failure candidates for one object without new inference")
 p.add_argument("--regression-file",type=Path,help="Prior M3 successful summary; replay its env-0 pose and candidate without inference or learning")
@@ -127,7 +127,8 @@ try:
     if a.candidate_replay and (a.num_envs!=1 or not a.candidate_replay.is_file() or a.online or a.resume or a.replay_spec or a.regression_file or a.positive_replay or a.from_positive or a.first_positive or a.seed_first):
         raise ValueError("Candidate replay requires one world and an independent recorded reference")
     joint_collection_pilot=(a.grasp_controller=="joint" and a.robot_dynamics=="gomp" and not any((a.replay_spec,a.candidate_replay,a.regression_file,a.positive_replay,a.from_positive,a.first_positive,a.seed_first,a.online,a.collection_reset)) and a.num_envs<=(512 if a.batch_foundation else 8) and a.rounds<=240 and a.reverse_per_positive==0 and a.drop_mode in ("so3","support") and a.archive_mode=="labeled")
-    if a.robot_dynamics=="gomp" and (a.grasp_controller!="joint" or not (a.replay_spec or a.candidate_replay or joint_collection_pilot) or a.joint_gravity_comp or source.suffix.lower()!=".urdf"):
+    joint_from_positive_pilot=(a.grasp_controller=="joint" and a.robot_dynamics=="gomp" and a.cartesian_plan and a.from_positive is not None and not any((a.replay_spec,a.candidate_replay,a.regression_file,a.positive_replay,a.first_positive,a.seed_first,a.online,a.collection_reset)) and a.num_envs<=6 and a.rounds<=4 and a.reverse_per_positive==0 and a.archive_mode=="labeled")
+    if a.robot_dynamics=="gomp" and (a.grasp_controller!="joint" or not (a.replay_spec or a.candidate_replay or joint_collection_pilot or joint_from_positive_pilot) or a.joint_gravity_comp or source.suffix.lower()!=".urdf"):
         raise ValueError("GOMP dynamics requires URDF and joint replay or bounded offline labeled support/SO3 campaign (<=8 worlds, <=240 rounds, no reverse), without gravity feedforward")
     if a.joint_gravity_comp and a.grasp_controller!="joint":raise ValueError("Gravity compensation pilot requires joint controller")
     if a.hard_audit_repeats and (a.experience_bank is None or a.experience_audit is not None or not 2<=a.hard_audit_repeats<=8):
@@ -144,8 +145,8 @@ try:
     if not 1<=a.proposal_repeats<=4 or (a.proposal_repeats>1 and (not a.tensor_executor or a.batch_foundation)):raise ValueError("Proposal ensemble only for camera-based tensor fixture tests; 1..4 passes")
     if a.experience_bank is not None and (not joint_collection_pilot or not (a.experience_bank/"campaign_config.json").is_file() or a.observe_only):
         raise ValueError("Experience collection requires the GOMP joint labeled offline profile and an existing campaign")
-    if a.grasp_controller=="joint" and not (a.replay_spec or a.candidate_replay or joint_collection_pilot):
-        raise ValueError("Joint IK requires recorded replay or bounded GOMP dynamics collection pilot")
+    if a.grasp_controller=="joint" and not (a.replay_spec or a.candidate_replay or joint_collection_pilot or joint_from_positive_pilot):
+        raise ValueError("Joint IK requires recorded replay, bounded GOMP collection, or bounded verified-positive physical-reverse pilot")
     if a.grasp_controller=="direct" and not a.replay_spec:
         raise ValueError("Experimental direct controller is currently limited to recorded pair replay validation")
     if a.from_positive and (a.online or a.seed_first or a.first_positive or a.regression_file or a.replay_spec or a.positive_replay or a.resume or not a.from_positive.is_file()):raise ValueError("From-positive requires a fresh offline run and verified reference")
