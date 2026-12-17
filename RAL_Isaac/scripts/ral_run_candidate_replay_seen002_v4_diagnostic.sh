@@ -167,8 +167,26 @@ for case in result["cases"]:
     detail = json.loads(detail_path.read_text(encoding="utf-8"))
     stages = {x["phase"]: x for x in detail.get("stages", [])}
     servo_records = []
+    tracking_records = []
     for stage in stages.values():
         for sample in stage.get("tracking_samples", []):
+            track = sample.get("tracking_diagnostics")
+            if track is not None:
+                required_tracking = (
+                    "physx_vs_model_jacobian_relative_error",
+                    "jacobian_singular_values",
+                    "jacobian_condition_number",
+                    "actual_position_progress_m",
+                    "actual_tcp_delta_world_m",
+                    "predicted_tcp_delta_from_actual",
+                    "jacobian_prediction_position_residual_m",
+                )
+                assert all(k in track for k in required_tracking), \\
+                    f"{case['case_id']}: incomplete interpolation diagnostics"
+                tracking_records.append({
+                    "phase": stage["phase"], "step": sample["step"],
+                    "tracking": track,
+                })
             if sample.get("controller") == "damped_least_squares_endpoint_correction":
                 diag = sample.get("servo_diagnostics")
                 assert diag, f"{case['case_id']}: missing runtime servo diagnostics"
@@ -206,9 +224,12 @@ for case in result["cases"]:
             }
             for name, stage in stages.items()
         },
+        "tracking_diagnostic_samples": len(tracking_records),
+        "tracking_tail": tracking_records[-1] if tracking_records else None,
         "servo_diagnostic_samples": len(servo_records),
         "servo_tail": servo_records[-1] if servo_records else None,
     })
+    assert tracking_records, f"{case['case_id']}: no runtime interpolation diagnostics were recorded"
 
 print("RAL_REPLAY_SERVO_AUDIT_V4_PASS")
 print(json.dumps({
