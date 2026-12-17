@@ -18,6 +18,7 @@ class TensorExecutor:
         self.ids=torch.arange(self.n,device=self.device)
         self.lim=robot.data.soft_joint_pos_limits[:,ctl.arm_ids]
         self.finger=origins.new_tensor([[x,y,z] for x in (-.052,.052) for y in (-.012,.012) for z in (-.0385,.0165)])
+        self.initial_plan_segments=48
         self.max_plan_segments=96
         self.max_plan_attempts=8
         self.endpoint_servo_steps=96
@@ -61,7 +62,7 @@ class TensorExecutor:
         qg=torch.where((q0*gq).sum(1,keepdim=True)<0,-gq,gq)
         distance=(gp-p0).norm(dim=1);angle=orientation_error(qg,q0).norm(dim=1)
         need=torch.maximum((distance/.025).ceil(),(angle/.15).ceil())
-        segments=max(1,min(self.max_plan_segments,int(need[active].max()))) if linear and bool(active.any()) else 1
+        segments=max(1,min(self.initial_plan_segments,int(need[active].max()))) if linear and bool(active.any()) else 1
         plan_attempts=[];records=[];goals=[];planned=active.clone();attempt=0
         while True:
             attempt+=1
