@@ -2,12 +2,12 @@
 # Re-run the exact 15 recorded GOMP seen002 candidates with the v3 Cartesian
 # planner/endpoint servo. No new GraspNet inference, pushing, or training.
 set -euo pipefail
-cd "$(dirname -- "\${BASH_SOURCE[0]}")/.."
+cd "$(dirname -- "${BASH_SOURCE[0]}")/.."
 
-PY="\${PYTHON_BIN:-python}"
-INPUT="\${CANDIDATE_REPLAY:-reports/fexec_candidate_replay_audit_seen002_v1_20261217_1517/candidate_replay_input.json}"
-OUT_ROOT="\${OUT_ROOT:-reports/fexec_candidate_replay_repair_seen002_v3_$(date +%Y%m%d_%H%M%S)}"
-MIN_FREE_GPU_MB="\${MIN_FREE_GPU_MB:-8000}"
+PY="${PYTHON_BIN:-python}"
+INPUT="${CANDIDATE_REPLAY:-reports/fexec_candidate_replay_audit_seen002_v1_20261217_1517/candidate_replay_input.json}"
+OUT_ROOT="${OUT_ROOT:-reports/fexec_candidate_replay_repair_seen002_v3_$(date +%Y%m%d_%H%M%S)}"
+MIN_FREE_GPU_MB="${MIN_FREE_GPU_MB:-8000}"
 NUM_ENVS=1
 
 if [[ -e "$OUT_ROOT" ]]; then
@@ -22,8 +22,8 @@ fi
 test -f assets/gomp_manifest.json || { echo "Missing assets/gomp_manifest.json"; exit 2; }
 test -f assets/sr5_contract.json || { echo "Missing assets/sr5_contract.json"; exit 2; }
 
-RAL_MUJOCO_ROOT="\${RAL_MUJOCO_ROOT:-}"
-ROBOT_URDF="\${ROBOT_URDF:-}"
+RAL_MUJOCO_ROOT="${RAL_MUJOCO_ROOT:-}"
+ROBOT_URDF="${ROBOT_URDF:-}"
 if [[ -z "$RAL_MUJOCO_ROOT" ]]; then
   for root in ../RAL_MuJoCo ../../RAL_MuJoCo; do
     if [[ -f "$root/RobotSR5/source/assembled_portable.urdf" ]]; then
@@ -41,9 +41,9 @@ if [[ -z "$RAL_MUJOCO_ROOT" || -z "$ROBOT_URDF" || ! -f "$ROBOT_URDF" ]]; then
 fi
 ROBOT_URDF="$(readlink -f "$ROBOT_URDF")"
 
-GRASPNET_PYTHON="\${GRASPNET_PYTHON:-$HOME/miniconda3/envs/ral/bin/python}"
-GRASPNET_ROOT="\${GRASPNET_ROOT:-$RAL_MUJOCO_ROOT/third_party/graspnet-baseline}"
-GRASPNET_CHECKPOINT="\${GRASPNET_CHECKPOINT:-$GRASPNET_ROOT/checkpoint-rs.tar}"
+GRASPNET_PYTHON="${GRASPNET_PYTHON:-$HOME/miniconda3/envs/ral/bin/python}"
+GRASPNET_ROOT="${GRASPNET_ROOT:-$RAL_MUJOCO_ROOT/third_party/graspnet-baseline}"
+GRASPNET_CHECKPOINT="${GRASPNET_CHECKPOINT:-$GRASPNET_ROOT/checkpoint-rs.tar}"
 
 mkdir -p "$OUT_ROOT"
 exec > >(tee -a "$OUT_ROOT/run.log") 2>&1
@@ -73,7 +73,7 @@ PY
 if command -v nvidia-smi >/dev/null 2>&1; then
   FREE_GPU_MB="$(nvidia-smi --id=0 --query-gpu=memory.free --format=csv,noheader,nounits | head -n1 | tr -d ' ')"
   if [[ "$FREE_GPU_MB" =~ ^[0-9]+$ ]] && (( FREE_GPU_MB < MIN_FREE_GPU_MB )); then
-    echo "GPU 0 has only \${FREE_GPU_MB} MiB free; need at least $MIN_FREE_GPU_MB MiB."
+    echo "GPU 0 has only ${FREE_GPU_MB} MiB free; need at least $MIN_FREE_GPU_MB MiB."
     echo "Wait for the current GPU workload to finish; do not terminate it blindly."
     exit 3
   fi
