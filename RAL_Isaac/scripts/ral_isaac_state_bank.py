@@ -1970,7 +1970,10 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
                 or not isinstance(cases,list) or not cases
                 or source.get("case_count",len(cases))!=len(cases)):
                 raise ValueError("Audited candidate reference identity or case-count mismatch")
-            reports=[]
+            if (cases[0].get("case_id")!="positive_control"
+                or cases[0].get("source",{}).get("kind")!="verified_positive_control"):
+                raise ValueError("Candidate replay must start with the verified Positive control case")
+            reports=[];control_gate_passed=None;control_gate_failed=False
             for k,rec in enumerate(cases):
                 name=f"audit_{k:02d}";folder=a.out/"batches"/name;folder.mkdir(parents=True,exist_ok=True)
                 case.start(name,[0])
@@ -1989,6 +1992,9 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
                     old_status=rec.get("old_status"),trial=trial,
                     settling=states[0].get("settling") if states else settle,
                     detail_file=str((folder/"trial_00.json").relative_to(a.out)) if trial else None))
+                if k==0:
+                    control_gate_passed=bool(matched[0]) and bool(trial) and trial.get("status")=="PHYSICAL_GRASP_SUCCESS" and bool(trial.get("physical_success"))
+                    control_gate_failed=not control_gate_passed
                 status_counts={};failure_class_counts={};old_status_counts={}
                 for report in reports:
                     observed=report.get("trial") or {}
@@ -2000,7 +2006,7 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
                     old_status_counts[old]=old_status_counts.get(old,0)+1
                 write(a.out/"candidate_replay_result.json",dict(
                     protocol="ral_candidate_replay_audit_result_v1",
-                    status="COMPLETE" if len(reports)==len(cases) else "RUNNING",
+                    status="CONTROL_GATE_FAILED" if control_gate_failed else "COMPLETE" if len(reports)==len(cases) else "RUNNING",
                     controller=a.grasp_controller,
                     controller_revision=config.get("grasp_controller_revision"),
                     robot_dynamics=a.robot_dynamics,
@@ -2009,12 +2015,17 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
                     input_file=str(a.candidate_replay.resolve()),
                     input_sha256=sha(a.candidate_replay),
                     case_count=len(cases),completed_cases=len(reports),
+                    control_gate_passed=control_gate_passed,
+                    remaining_cases_not_run=(len(cases)-len(reports)) if control_gate_failed else 0,
                     matched_pose_count=sum(bool(x["matched_pose"]) for x in reports),
                     physical_success_count=sum(bool((x.get("trial") or {}).get("physical_success")) for x in reports),
                     status_counts=status_counts,failure_class_counts=failure_class_counts,
                     old_status_counts=old_status_counts,
                     no_graspnet_inference=True,no_pushing=True,training=False,
                     formal_ready=False,cases=reports))
+                if control_gate_failed:
+                    print("RAL_CANDIDATE_REPLAY_CONTROL_GATE_FAILED",flush=True)
+                    return 3
             return 0
         if a.replay_spec:
             spec=read(a.replay_spec)
