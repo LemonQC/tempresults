@@ -550,6 +550,7 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
         config["physical_transition_protocol"]="joint_cartesian_contact_sweep_v1" if a.grasp_controller=="joint" else "cartesian_contact_sweep_v1"
     if a.action_spec:
         config["action_sweep_protocol"]="fixed_start_direction_scaled_displacement_v1"
+        config["action_sweep_frame"]="target_positive_object_local" if a.from_positive is not None else "source_environment_local"
     if a.tensor_executor:
         config["grasp_controller_revision"]="tensor_free_transit_cartesian_v1"
         config["proposal_repeats"]=a.proposal_repeats
@@ -1279,17 +1280,22 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
         write(a.out/"summary.json",report)
         return 0
     def from_positive_collect():
-        """Start from a verified graspable state, physically perturb it, then re-evaluate graspability."""
-        action_reference=None;fixed_actions=None;action_scales=None
+        """Start from a verified positive, optionally transferring a recorded action in object coordinates."""
+        action_reference=None;fixed_actions=None;action_scales=None;action_transform=None
         if a.action_spec:
             action_reference=read(a.action_spec)
             if action_reference.get("protocol")!="ral_collection_pair_v1" or not action_reference.get("physical_transition"):
                 raise ValueError("Action spec must be a recorded physical ral_collection_pair_v1 transition")
+            if action_reference.get("manifest_sha256")!=manifest_hash or action_reference.get("contract_sha256")!=contract_hash:
+                raise ValueError("Action template provenance does not match the active manifest and contract")
             if action_reference.get("child",{}).get("label")!="HARD_BOUNDED" or action_reference.get("child",{}).get("physical_success") is not False:
                 raise ValueError("Action spec must contain a physically verified bounded-hard child")
-            src=dict(protocol="ral_first_positive_v1",manifest_sha256=action_reference.get("manifest_sha256"),
-                contract_sha256=action_reference.get("contract_sha256"),state=action_reference.get("parent"),config=action_reference.get("config"),
-                source_pair_spec=str(a.action_spec),source_pair_spec_sha256=sha(a.action_spec))
+            if a.from_positive is not None:
+                src=read(a.from_positive)
+            else:
+                src=dict(protocol="ral_first_positive_v1",manifest_sha256=action_reference.get("manifest_sha256"),
+                    contract_sha256=action_reference.get("contract_sha256"),state=action_reference.get("parent"),config=action_reference.get("config"),
+                    source_pair_spec=str(a.action_spec),source_pair_spec_sha256=sha(a.action_spec))
         else:
             src=read(a.from_positive)
         if src.get("protocol")!="ral_first_positive_v1" or src["manifest_sha256"]!=manifest_hash or src["contract_sha256"]!=contract_hash:
@@ -1297,16 +1303,75 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
         parent=src["state"]
         if a.action_spec:
             action=action_reference.get("physical_action") or {}
-            if any(k not in action for k in ("start_tcp_local","end_tcp_local","direction")) or not isinstance(action_reference.get("config"),dict) or not action_reference.get("parent"):
+            template_parent=action_reference.get("parent")
+            if any(k not in action for k in ("start_tcp_local","end_tcp_local","direction")) or not isinstance(action_reference.get("config"),dict) or not isinstance(template_parent,dict):
                 raise ValueError("Action spec is missing its parent, controller config, or recorded TCP action")
-            start=np.asarray(action.get("start_tcp_local"),dtype=np.float32).reshape(3)
-            end=np.asarray(action.get("end_tcp_local"),dtype=np.float32).reshape(3)
-            direction=np.asarray(action.get("direction"),dtype=np.float32).reshape(3)
-            delta=end-start;distance=float(np.linalg.norm(delta));direction_norm=float(np.linalg.norm(direction))
-            if not np.isfinite(np.r_[start,end,direction]).all() or distance<.05 or direction_norm<1e-6:
+            if template_parent.get("label")!="POSITIVE" or template_parent.get("physical_success") is not True or not template_parent.get("successful_grasp"):
+                raise ValueError("Action template parent is not a physically verified positive")
+            if a.from_positive is not None:
+                if parent.get("state_id")==template_parent.get("state_id"):
+                    raise ValueError("Independent replication requires a different positive state_id from the action template")
+                if parent.get("object_id")!=template_parent.get("object_id") or parent.get("asset_sha256")!=template_parent.get("asset_sha256"):
+                    raise ValueError("Action template and target positive must use the same GOMP object and exact asset")
+            start_template=np.asarray(action.get("start_tcp_local"),dtype=np.float64).reshape(3)
+            end_template=np.asarray(action.get("end_tcp_local"),dtype=np.float64).reshape(3)
+            direction_template=np.asarray(action.get("direction"),dtype=np.float64).reshape(3)
+            delta_template=end_template-start_template
+            distance_template=float(np.linalg.norm(delta_template));direction_norm=float(np.linalg.norm(direction_template))
+            if not np.isfinite(np.r_[start_template,end_template,direction_template]).all() or distance_template<.05 or direction_norm<1e-6:
                 raise ValueError("Action spec has invalid or degenerate TCP sweep geometry")
-            if np.linalg.norm(delta/distance-direction/direction_norm)>.02:
+            if np.linalg.norm(delta_template/distance_template-direction_template/direction_norm)>.02:
                 raise ValueError("Action spec direction does not match its recorded TCP endpoints")
+            start=start_template.copy();end=end_template.copy();direction=direction_template/direction_norm
+            if a.from_positive is not None:
+                template_pose=np.asarray(template_parent.get("pose_local"),dtype=np.float64).reshape(7)
+                target_pose=np.asarray(parent.get("pose_local"),dtype=np.float64).reshape(7)
+                def quat_wxyz_to_matrix(q):
+                    q=np.asarray(q,dtype=np.float64).reshape(4)
+                    qnorm=float(np.linalg.norm(q))
+                    if not np.isfinite(q).all() or qnorm<1e-8:raise ValueError("Invalid object quaternion in positive reference")
+                    w,x,y,z=q/qnorm
+                    return np.asarray([
+                        [1-2*(y*y+z*z),2*(x*y-z*w),2*(x*z+y*w)],
+                        [2*(x*y+z*w),1-2*(x*x+z*z),2*(y*z-x*w)],
+                        [2*(x*z-y*w),2*(y*z+x*w),1-2*(x*x+y*y)],
+                    ],dtype=np.float64)
+                R_template=quat_wxyz_to_matrix(template_pose[3:7])
+                R_target=quat_wxyz_to_matrix(target_pose[3:7])
+                start_object=R_template.T@(start_template-template_pose[:3])
+                end_object=R_template.T@(end_template-template_pose[:3])
+                start=target_pose[:3]+R_target@start_object
+                end=target_pose[:3]+R_target@end_object
+                direction=R_target@(R_template.T@direction)
+                direction=direction/max(float(np.linalg.norm(direction)),1e-8)
+                action_transform=dict(
+                    frame="target_positive_object_local",
+                    template_parent_state_id=template_parent["state_id"],
+                    target_parent_state_id=parent["state_id"],
+                    template_parent_pose_local=template_pose.tolist(),
+                    target_parent_pose_local=target_pose.tolist(),
+                    template_start_tcp_local=start_template.tolist(),
+                    template_end_tcp_local=end_template.tolist(),
+                    transformed_start_tcp_local=start.tolist(),
+                    transformed_end_tcp_local=end.tolist(),
+                    transformed_direction=direction.tolist(),
+                )
+            else:
+                action_transform=dict(
+                    frame="source_environment_local",
+                    template_parent_state_id=template_parent["state_id"],
+                    target_parent_state_id=parent["state_id"],
+                    template_start_tcp_local=start_template.tolist(),
+                    template_end_tcp_local=end_template.tolist(),
+                    transformed_start_tcp_local=start.tolist(),
+                    transformed_end_tcp_local=end.tolist(),
+                    transformed_direction=direction.tolist(),
+                )
+            delta=end-start;distance=float(np.linalg.norm(delta))
+            if not np.isfinite(np.r_[start,end,direction]).all() or distance<.05:
+                raise ValueError("Transformed TCP sweep geometry is invalid or degenerate")
+            if np.linalg.norm(delta/distance-direction)>.02:
+                raise ValueError("Transformed action direction does not match its TCP endpoints")
             action_scales=np.asarray(a.amplitude_scales,dtype=np.float32)
             fixed_actions=np.stack([np.stack((start,start+float(scale)*delta),axis=0) for scale in action_scales],axis=0)
         if parent["label"]!="POSITIVE" or not parent["physical_success"] or not parent.get("successful_grasp"):
@@ -1314,13 +1379,18 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
         if any(row["object_id"]!=parent["object_id"] or row["source_sha256"]!=parent["asset_sha256"] for row in rows):
             raise ValueError("Every world must contain the exact same positive object")
         keys=("grasp_controller","grasp_controller_revision","grasp_control_stride","width","height","top_k","grasp_budget","min_hard_attempts","jaw_effort","min_down","candidate_policy","checkpoint","settle_window_s","settle_timeout_s","settle_linear_mps","settle_angular_radps","settle_position_m","settle_angle_deg","robot_dynamics","cartesian_plan","graspnet_collision_thresh")
-        mismatches=[k for k in keys if config.get(k)!=src["config"].get(k)]
-        if mismatches:raise ValueError("Use original grasp protocol; mismatch: "+", ".join(mismatches))
+        source_configs=[("positive reference",src.get("config"))]
+        if a.action_spec:source_configs.append(("action template",action_reference.get("config")))
+        for source_name,source_config in source_configs:
+            if not isinstance(source_config,dict):raise ValueError(source_name+" is missing its collection config")
+            mismatches=[k for k in keys if config.get(k)!=source_config.get(k)]
+            if mismatches:raise ValueError("Use original grasp protocol; "+source_name+" mismatch: "+", ".join(mismatches))
         if a.rank_offset!=0:raise ValueError("Use all ranked candidates from the original protocol")
         if a.grasp_controller=="joint" and (a.robot_dynamics!="gomp" or not a.cartesian_plan):
             raise ValueError("Joint physical reverse requires the validated GOMP dynamics + Cartesian path controller")
         if a.action_spec:
-            src["action_sweep_source"]={"path":str(a.action_spec),"sha256":sha(a.action_spec),"scales":action_scales.tolist()}
+            src["action_sweep_source"]={"path":str(a.action_spec),"sha256":sha(a.action_spec),"scales":action_scales.tolist(),
+                "frame":action_transform["frame"],"transform":action_transform}
         write(a.out/"positive_reference.json",src)
         reference=dict(parent,source="verified_reference",original_source=parent["source"])
         write(done_dir/"round_0000000.json",dict(round=0,states=[reference],transitions=[],random_requested=0,stable_random=0,
@@ -1402,10 +1472,14 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
                     protocol="ral_fixed_action_amplitude_sweep_v1",status="COMPLETE",formal_ready=False,
                     source_pair_spec=str(a.action_spec),source_pair_spec_sha256=sha(a.action_spec),
                     parent_state_id=parent["state_id"],object_id=parent["object_id"],
-                    baseline_start_tcp_local=source_action["start_tcp_local"],baseline_end_tcp_local=source_action["end_tcp_local"],
-                    baseline_direction=source_action["direction"],baseline_distance_m=float(np.linalg.norm(np.asarray(source_action["end_tcp_local"])-np.asarray(source_action["start_tcp_local"]))),
+                    action_frame=action_transform["frame"],action_transform=action_transform,
+                    template_start_tcp_local=source_action["start_tcp_local"],template_end_tcp_local=source_action["end_tcp_local"],
+                    baseline_start_tcp_local=action_transform["transformed_start_tcp_local"],
+                    baseline_end_tcp_local=action_transform["transformed_end_tcp_local"],
+                    baseline_direction=action_transform["transformed_direction"],
+                    baseline_distance_m=float(np.linalg.norm(np.asarray(action_transform["transformed_end_tcp_local"])-np.asarray(action_transform["transformed_start_tcp_local"]))),
                     amplitude_scales=action_scales.tolist(),label_counts=label_counts,results=sweep_results,
-                    note="All worlds replay the same verified positive parent and fixed TCP start/direction. Scale multiplies only the recorded endpoint displacement. NOT_ACCEPTED_PHYSICAL_TRANSITION is not a graspability label; no grasp evaluation was run for that world."
+                    note="All worlds replay the same independently verified target positive. The recorded source action is transformed from the template parent's object-local frame into the target positive's object-local frame; each scale multiplies only endpoint displacement. NOT_ACCEPTED_PHYSICAL_TRANSITION is not a graspability label; no grasp evaluation was run for that world."
                 ))
             report=aggregate()
             print("RAL_REVERSE_PROGRESS",json.dumps(dict(
@@ -1436,7 +1510,8 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
                     transition_trace=tr["trace"],formal_ready=False,
                 )
                 if a.action_spec:
-                    spec["action_sweep_source"]={"pair_spec":str(a.action_spec),"sha256":sha(a.action_spec)}
+                    spec["action_sweep_source"]={"pair_spec":str(a.action_spec),"sha256":sha(a.action_spec),
+                        "frame":action_transform["frame"],"transform":action_transform}
                     pair_name=f"pair_spec_scale_{tr['action_scale']:.3f}.json"
                     write(a.out/pair_name,spec);pair_specs.append(pair_name)
                     if len(pair_specs)==1:write(a.out/"pair_spec.json",spec)
