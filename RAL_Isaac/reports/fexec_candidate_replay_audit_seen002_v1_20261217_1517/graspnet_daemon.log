@@ -1,0 +1,8 @@
+Traceback (most recent call last):
+  File "/home/soft/cipan/lemon/tempresults/RAL_Isaac/scripts/ral_isaac_graspnet_daemon.py", line 101, in <module>
+    if __name__=="__main__":main()
+  File "/home/soft/cipan/lemon/tempresults/RAL_Isaac/scripts/ral_isaac_graspnet_daemon.py", line 68, in main
+    provider=GraspNetProvider(a)
+  File "/home/soft/cipan/lemon/tempresults/RAL_Isaac/scripts/ral_isaac_graspnet_worker.py", line 16, in __init__
+    raise RuntimeError("Set --graspnet-root to installed graspnet-baseline and --graspnet-checkpoint to existing trained weights")
+RuntimeError: Set --graspnet-root to installed graspnet-baseline and --graspnet-checkpoint to existing trained weights
