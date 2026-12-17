@@ -7,9 +7,10 @@ set -euo pipefail
 cd "$(dirname -- "${BASH_SOURCE[0]}")/.."
 
 PY="${PYTHON_BIN:-python}"
-OUT_ROOT="${OUT_ROOT:-reports/fexec_replication_seen002_v1}"
+OUT_ROOT="${OUT_ROOT:-reports/fexec_support_transfer_seen002_v1}"
 ACTION_SPEC="${ACTION_SPEC:-reports/fexec_reverse_seen002_v1/pair_spec.json}"
 FIRST_POSITIVE_ROUNDS="${FIRST_POSITIVE_ROUNDS:-60}"
+POSITIVE_REFERENCE="${POSITIVE_REFERENCE:-reports/fexec_transfer_audit_seen002_v1/first_positive.json}"
 MIN_FREE_GPU_MB="${MIN_FREE_GPU_MB:-10000}"
 NUM_ENVS=6
 
@@ -64,7 +65,7 @@ fi
 test -f assets/gomp_manifest.json || { echo "Missing assets/gomp_manifest.json"; exit 2; }
 test -f assets/sr5_contract.json || { echo "Missing assets/sr5_contract.json"; exit 2; }
 
-mkdir -p "$OUT_ROOT/positive_search" "$OUT_ROOT/action_sweep"
+mkdir -p "$OUT_ROOT/action_sweep"
 exec > >(tee -a "$OUT_ROOT/run.log") 2>&1
 
 bash -n "$0"
@@ -72,8 +73,11 @@ bash -n "$0"
   scripts/ral_isaac_state_collect.py \
   scripts/ral_isaac_state_bank.py \
   scripts/ral_isaac_joint_ik.py \
+  scripts/ral_action_transfer.py \
+  scripts/ral_action_transfer_smoke_test.py \
   scripts/ral_fexec_smoke_test.py
 "$PY" scripts/ral_fexec_smoke_test.py
+"$PY" scripts/ral_action_transfer_smoke_test.py
 
 if command -v nvidia-smi >/dev/null 2>&1; then
   FREE_GPU_MB="$(nvidia-smi --id=0 --query-gpu=memory.free --format=csv,noheader,nounits | head -n1 | tr -d ' ')"
@@ -132,61 +136,79 @@ COMMON_ARGS=(
 )
 
 echo
-echo "=== Phase 1: find an independent physically verified Positive ==="
-POSITIVE_OUT="$OUT_ROOT/positive_search"
-"$PY" -u scripts/ral_isaac_state_collect.py \
-  "${COMMON_ARGS[@]}" \
-  --rounds "$FIRST_POSITIVE_ROUNDS" \
-  --seed 53173 \
-  --first-positive \
-  --archive-mode labeled \
-  --out "$POSITIVE_OUT" \
-  2>&1 | tee "$POSITIVE_OUT/run.log"
+echo "=== Select an independent physically verified Positive ==="
+if [[ -n "$POSITIVE_REFERENCE" && -f "$POSITIVE_REFERENCE" ]]; then
+  POSITIVE_PATH="$POSITIVE_REFERENCE"
+  echo "Reusing saved Positive; no new search or duplicate collection:"
+  echo "$POSITIVE_PATH"
+  POSITIVE_IS_SAVED=1
+else
+  if [[ -n "$POSITIVE_REFERENCE" ]]; then
+    echo "Saved Positive reference not found: $POSITIVE_REFERENCE"
+    echo "Falling back to a fresh first-positive search."
+  fi
+  POSITIVE_OUT="$OUT_ROOT/positive_search"
+  mkdir -p "$POSITIVE_OUT"
+  echo "=== Phase 1: find an independent physically verified Positive ==="
+  "$PY" -u scripts/ral_isaac_state_collect.py \
+    "${COMMON_ARGS[@]}" \
+    --rounds "$FIRST_POSITIVE_ROUNDS" \
+    --seed 53173 \
+    --first-positive \
+    --archive-mode labeled \
+    --out "$POSITIVE_OUT" \
+    2>&1 | tee "$POSITIVE_OUT/run.log"
 
-if [[ -f "$POSITIVE_OUT/fatal.json" ]]; then
-  echo "Positive search failed; inspect $POSITIVE_OUT/fatal.json and run.log."
-  exit 2
-fi
-if [[ ! -f "$POSITIVE_OUT/first_positive.json" ]]; then
-  echo "No independent Positive found within $FIRST_POSITIVE_ROUNDS rounds."
-  echo "No action sweep was run. Inspect $POSITIVE_OUT/summary.json."
-  exit 4
+  if [[ -f "$POSITIVE_OUT/fatal.json" ]]; then
+    echo "Positive search failed; inspect $POSITIVE_OUT/fatal.json and run.log."
+    exit 2
+  fi
+  if [[ ! -f "$POSITIVE_OUT/first_positive.json" ]]; then
+    echo "No independent Positive found within $FIRST_POSITIVE_ROUNDS rounds."
+    echo "No action sweep was run. Inspect $POSITIVE_OUT/summary.json."
+    exit 4
+  fi
+  POSITIVE_PATH="$POSITIVE_OUT/first_positive.json"
+  POSITIVE_IS_SAVED=0
 fi
 
-"$PY" - "$POSITIVE_OUT/first_positive.json" "$ACTION_SPEC" <<'PY'
+"$PY" - "$POSITIVE_PATH" "$ACTION_SPEC" "$POSITIVE_IS_SAVED" <<'PY'
 import json, sys
 from pathlib import Path
 reference_path = Path(sys.argv[1])
 positive = json.load(open(reference_path, encoding="utf-8"))
-summary = json.load(open(reference_path.parent / "summary.json", encoding="utf-8"))
 action = json.load(open(sys.argv[2], encoding="utf-8"))
+saved = sys.argv[3] == "1"
 state = positive.get("state", {})
 template = action.get("parent", {})
 assert positive.get("protocol") == "ral_first_positive_v1"
-assert summary.get("status") == "FIRST_POSITIVE_FOUND"
 assert state.get("label") == "POSITIVE" and state.get("physical_success") is True
 assert state.get("successful_grasp")
-assert state.get("state_id") != template.get("state_id"), "The new Positive must be independent of the template parent."
+assert state.get("state_id") != template.get("state_id"), "The target Positive must be independent of the action-template parent."
 assert state.get("object_id") == template.get("object_id") == "gomp_seen_002"
 assert state.get("asset_sha256") == template.get("asset_sha256"), "Object asset hash mismatch."
-views = state.get("views", {})
-for view in ("wrist", "external"):
-    relative = views.get(view)
-    assert relative and (reference_path.parent / relative).is_file(), f"Missing archived {view} observation."
-print("RAL_INDEPENDENT_POSITIVE_OK", state["state_id"], flush=True)
+if not saved:
+    summary = json.load(open(reference_path.parent / "summary.json", encoding="utf-8"))
+    assert summary.get("status") == "FIRST_POSITIVE_FOUND"
+    views = state.get("views", {})
+    for view in ("wrist", "external"):
+        relative = views.get(view)
+        assert relative and (reference_path.parent / relative).is_file(), f"Missing archived {view} observation."
+print("RAL_INDEPENDENT_POSITIVE_OK", state["state_id"], "saved_reference", saved, flush=True)
 PY
 
 echo
-echo "=== Phase 2: transfer the old HARD-producing action into the new object's frame ==="
+echo "=== Phase 2: support-constrained transfer and bounded amplitude sweep ==="
 SWEEP_OUT="$OUT_ROOT/action_sweep"
 "$PY" -u scripts/ral_isaac_state_collect.py \
   "${COMMON_ARGS[@]}" \
   --rounds 1 \
   --seed 63173 \
-  --from-positive "$POSITIVE_OUT/first_positive.json" \
+  --from-positive "$POSITIVE_PATH" \
   --action-spec "$ACTION_SPEC" \
   --amplitude-scales .5 .6 .7 .8 .9 1.0 \
-  --archive-mode full \
+  --archive-mode labeled \
+  --points-only \
   --out "$SWEEP_OUT" \
   2>&1 | tee "$SWEEP_OUT/run.log"
 
@@ -202,13 +224,18 @@ fi
 "$PY" - "$SWEEP_OUT/amplitude_sweep_summary.json" <<'PY'
 import json, sys
 data = json.load(open(sys.argv[1], encoding="utf-8"))
-print("RAL_REPLICATION_SWEEP_SUMMARY", json.dumps({
+preflight_path = Path(sys.argv[1]).parent / "action_transfer_preflight.json"
+preflight = json.load(open(preflight_path, encoding="utf-8")) if preflight_path.is_file() else {}
+print("RAL_SUPPORT_TRANSFER_SWEEP_SUMMARY", json.dumps({
     "status": data.get("status"),
     "parent_state_id": data.get("parent_state_id"),
     "action_frame": data.get("action_frame"),
+    "transfer_preflight_status": preflight.get("status"),
     "label_counts": data.get("label_counts"),
     "results": [{
         "scale": x.get("amplitude_scale"),
+        "preflight": x.get("transfer_preflight_status"),
+        "preflight_reasons": x.get("transfer_preflight_reasons"),
         "accepted": x.get("accepted"),
         "shift_m": x.get("shift_m"),
         "rotation_rad": x.get("rotation_rad"),
