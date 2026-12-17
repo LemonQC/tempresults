@@ -559,10 +559,15 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
             corrected=correction_live&(correction_streak>=3)
             segment_success=reached_initial|corrected
             live&=segment_success
+            endpoint_now,endpoint_quat,_=ctl.tcp_pose()
+            endpoint_error_after=(endpoint_now-pp).norm(dim=1)
+            endpoint_rotation_after=orientation_error(qq,endpoint_quat).norm(dim=1)
             samples.append(dict(segment=j+1,step=steps,segment_complete=True,success=cpu(live),
                 peak_path_error_m=cpu(peak_path_error),endpoint_correction_steps=correction_steps,
                 endpoint_correction_success=cpu(corrected),
-                endpoint_error_before_correction_m=cpu(before_correction)))
+                endpoint_error_before_correction_m=cpu(before_correction),
+                endpoint_error_after_correction_m=cpu(endpoint_error_after),
+                endpoint_rotation_error_after_correction_rad=cpu(endpoint_rotation_after)))
         pp,qq,_=ctl.tcp_pose();pe=(pp-gp).norm(dim=1);ae=orientation_error(gq,qq).norm(dim=1)
         result=live&(pe<.006)&(ae<.05)&(clearance(pp,qq)>=-.001)
         final_object_pose=world_pose()
@@ -976,7 +981,9 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
             pre_ok=live.clone()
             live,d=grasp_phase("approach",gp,gq,live,80);stages.append(d)
             approach_ok=live.clone()
-            moved=(world_pose()[:,:3]-before[:,:3]).norm(dim=1)
+            after_approach_pose=world_pose()
+            moved=(after_approach_pose[:,:3]-before[:,:3]).norm(dim=1)
+            moved_rotation=orientation_error(after_approach_pose[:,3:7],before[:,3:7]).norm(dim=1)
             live&=moved<=.025
             close_ok=torch.zeros_like(live);lift_ok=torch.zeros_like(live);run=torch.zeros(n,dtype=torch.long,device=device)
             close_f=torch.zeros((n,2),device=device)
@@ -1051,7 +1058,8 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
                 else:
                     status="LIFT_OR_HOLD_FAILED"
                 rec=dict(candidate=options[i][k],status=status,physical_success=bool(success[i]),reset_position_error_m=float(dp[i]),
-                    reset_rotation_error_rad=float(dr[i]),approach_displacement_m=float(moved[i]),close_forces_n=cpu(close_f[i]),
+                    reset_rotation_error_rad=float(dr[i]),approach_displacement_m=float(moved[i]),
+                    approach_rotation_displacement_rad=float(moved_rotation[i]),close_forces_n=cpu(close_f[i]),
                     peak_close_forces_n=cpu(peak_close_forces[i]),
                     first_close_contact_step=int(first_close_contact_step[i]),
                     close_force_trace=[dict(step=x["step"],forces_n=x["forces_n"][i],
