@@ -112,15 +112,21 @@ class TensorExecutor:
         steps=0;endpoint_servo_steps=0
         object_start=(self.object_reference_fn().clone()
             if self.object_reference_fn is not None and self.object_reference_fn() is not None else
-            self.object_pose_fn()[:,:3].clone() if self.object_pose_fn is not None else torch.zeros((n,3),device=dev))
+            self.object_pose_fn().clone() if self.object_pose_fn is not None else torch.zeros((n,7),device=dev))
         max_object_displacement=torch.zeros(n,device=dev)
+        max_object_rotation_displacement=torch.zeros(n,device=dev)
         before_correction=torch.zeros(n,device=dev)
 
         def object_displacement():
             if self.object_pose_fn is None:return torch.zeros(n,device=dev)
-            return (self.object_pose_fn()[:,:3]-object_start).norm(dim=1)
+            return (self.object_pose_fn()[:,:3]-object_start[:,:3]).norm(dim=1)
 
-        def sample_contacts(step_index,mask,displacement):
+        def object_rotation_displacement():
+            if self.object_pose_fn is None:return torch.zeros(n,device=dev)
+            pose=self.object_pose_fn()
+            return orientation_error(pose[:,3:7],object_start[:,3:7]).norm(dim=1)
+
+        def sample_contacts(step_index,mask,displacement,rotation_displacement):
             nonlocal peak_contact,peak_contact_sides,first_contact_step
             if self.contact_fn is None or not bool(mask.any()):return
             forces=self.contact_fn(mask)
@@ -130,7 +136,8 @@ class TensorExecutor:
             first_contact_step=torch.where((first_contact_step<0)&contacted,
                 torch.full_like(first_contact_step,step_index),first_contact_step)
             contact_samples.append(dict(step=step_index,forces_n=cpu(forces),
-                object_displacement_m=cpu(displacement)))
+                object_displacement_m=cpu(displacement),
+                object_rotation_displacement_rad=cpu(rotation_displacement)))
 
         for j,(goal,pp,qq) in enumerate(goals):
             if not bool(live.any()):break
@@ -160,9 +167,11 @@ class TensorExecutor:
                 hit=live&(k+1>=dur)&(pe<.004)&(ae<.04)
                 streak=torch.where(hit,streak+1,torch.zeros_like(streak))
                 displacement=object_displacement()
+                rotation_displacement=object_rotation_displacement()
                 max_object_displacement=torch.maximum(max_object_displacement,displacement)
+                max_object_rotation_displacement=torch.maximum(max_object_rotation_displacement,rotation_displacement)
                 if steps%self.contact_sample_stride==0:
-                    sample_contacts(steps,live,displacement)
+                    sample_contacts(steps,live,displacement,rotation_displacement)
                 if name in ("pregrasp","approach"):
                     live&=displacement<=self.object_motion_abort_m
                 if trace_callback is not None and k%4==0:trace_callback(name,steps,live)
@@ -225,9 +234,11 @@ class TensorExecutor:
                         estimated_computed_effort_nm=cpu(self.robot.data.computed_torque[:,self.ctl.arm_ids]),
                         estimated_applied_effort_nm=cpu(self.robot.data.applied_torque[:,self.ctl.arm_ids])))
                 displacement=object_displacement()
+                rotation_displacement=object_rotation_displacement()
                 max_object_displacement=torch.maximum(max_object_displacement,displacement)
+                max_object_rotation_displacement=torch.maximum(max_object_rotation_displacement,rotation_displacement)
                 if steps%self.contact_sample_stride==0:
-                    sample_contacts(steps,correction_live,displacement)
+                    sample_contacts(steps,correction_live,displacement,rotation_displacement)
                 if name in ("pregrasp","approach"):
                     correction_live&=displacement<=self.object_motion_abort_m
             corrected=correction_live&(correction_streak>=3)
@@ -236,6 +247,7 @@ class TensorExecutor:
         p,q,_=self.ctl.tcp_pose();pe=(p-gp).norm(dim=1);ae=orientation_error(gq,q).norm(dim=1)
         result=live&(pe<.006)&(ae<.05)&(self.clearance(p,q)>=-.001)
         final_displacement=object_displacement()
+        final_rotation_displacement=object_rotation_displacement()
         return result,dict(phase=name,controller="tensor_cartesian" if linear else "tensor_free_transit",
             steps=steps,success=cpu(result),plan_success=cpu(planned),plan_records=records,
             plan_attempts=plan_attempts,planned_segments=segments,endpoint_servo_steps=endpoint_servo_steps,
@@ -248,7 +260,9 @@ class TensorExecutor:
             peak_target_contact_forces_n=cpu(peak_contact_sides),
             first_target_contact_step=cpu(first_contact_step),contact_samples=contact_samples,
             object_displacement_m=cpu(final_displacement),
+            object_rotation_displacement_rad=cpu(final_rotation_displacement),
             max_object_displacement_m=cpu(max_object_displacement),
+            max_object_rotation_displacement_rad=cpu(max_object_rotation_displacement),
             object_motion_abort_threshold_m=self.object_motion_abort_m,
             endpoint_error_before_correction_m=cpu(before_correction),
             wall_seconds=time.monotonic()-start)
