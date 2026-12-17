@@ -1559,9 +1559,14 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
             case.close(states)
             trace=read(folder/"physical_transition_trace.json")
             if transfer_preflight is not None:
-                transfer_preflight["physical_action_started_after_preflight"]=bool(trace["motion_completed"] and any(trace["motion_completed"]))
+                sweep_samples=[x for x in trace.get("samples",[]) if x.get("phase")=="perturb_sweep"]
+                physical_action_started=[
+                    any(bool(sample.get("valid",[False]*n)[i]) for sample in sweep_samples)
+                    for i in range(n)
+                ]
+                transfer_preflight["physical_action_started_after_preflight"]=any(physical_action_started)
                 trace["action_transfer_preflight"]=transfer_preflight
-                trace["physical_action_started"]=trace["motion_completed"]
+                trace["physical_action_started"]=physical_action_started
                 write(folder/"physical_transition_trace.json",trace)
                 write(a.out/"action_transfer_preflight.json",transfer_preflight)
             by={b["env"]:b for b in states}
