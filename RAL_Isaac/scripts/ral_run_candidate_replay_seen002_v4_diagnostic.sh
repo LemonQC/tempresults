@@ -51,6 +51,10 @@ if [[ -z "$RAL_MUJOCO_ROOT" || -z "$ROBOT_URDF" || ! -f "$ROBOT_URDF" ]]; then
 fi
 ROBOT_URDF="$(readlink -f "$ROBOT_URDF")"
 
+GRASPNET_PYTHON="${GRASPNET_PYTHON:-$HOME/miniconda3/envs/ral/bin/python}"
+GRASPNET_ROOT="${GRASPNET_ROOT:-$RAL_MUJOCO_ROOT/third_party/graspnet-baseline}"
+GRASPNET_CHECKPOINT="${GRASPNET_CHECKPOINT:-$GRASPNET_ROOT/checkpoint-rs.tar}"
+
 mkdir -p "$OUT_ROOT"
 exec > >(tee -a "$OUT_ROOT/run.log") 2>&1
 FILTERED_INPUT="$OUT_ROOT/candidate_replay_input_v4.json"
@@ -106,6 +110,9 @@ echo "Training/pushing: disabled"
   --robot-urdf "$ROBOT_URDF" \
   --manifest assets/gomp_manifest.json \
   --contract assets/sr5_contract.json \
+  --graspnet-python "$GRASPNET_PYTHON" \
+  --graspnet-root "$GRASPNET_ROOT" \
+  --graspnet-checkpoint "$GRASPNET_CHECKPOINT" \
   --num-envs "$NUM_ENVS" \
   --objects gomp_seen_002 \
   --grasp-controller joint \
