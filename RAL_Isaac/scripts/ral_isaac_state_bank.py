@@ -1102,7 +1102,7 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
                     "TRACKING_FAILED_PREGRASP":"pregrasp",
                     "PLAN_REJECTED_APPROACH":"approach",
                     "TRACKING_FAILED_APPROACH":"approach",
-                    "APPROACH_DISPLACED":"approach_object_motion",
+                    "APPROACH_DISPLACED":"pregrasp_or_approach_object_motion",
                     "NO_BILATERAL_CONTACT":"close",
                     "PLAN_REJECTED_LIFT":"lift",
                     "TRACKING_FAILED_LIFT":"lift",
