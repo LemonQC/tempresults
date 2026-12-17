@@ -38,6 +38,7 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
     home_p=o+t([.56,0.,.30])
     stats=dict(physics_steps=0,candidate_attempts=0)
     progress_context=dict(round=None,batch=None)
+    object_motion_reference=None
     def progress(stage,**kw):
         data=dict(**progress_context,stage=stage,physics_world_steps=stats["physics_steps"],candidate_attempts=stats["candidate_attempts"],wall_time=time.time(),**kw)
         write(a.out/"live_progress.json",data)
@@ -429,7 +430,7 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
         samples=[]
         steps=0
         endpoint_servo_steps=0
-        object_start=world_pose()[:,:3].clone()
+        object_start=(object_motion_reference.clone() if object_motion_reference is not None else world_pose()[:,:3].clone())
         max_object_displacement=torch.zeros(n,device=device)
         for j,(goal,pp,qq) in enumerate(goals):
             if not bool(live.any()):break
@@ -456,8 +457,6 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
                 streak=torch.where(hit,streak+1,torch.zeros_like(streak))
                 obj_disp=(world_pose()[:,:3]-object_start).norm(dim=1)
                 max_object_displacement=torch.maximum(max_object_displacement,obj_disp)
-                if name in ("pregrasp","approach"):
-                    live&=obj_disp<=.025
                 if steps%16==0 and bool(live.any()):
                     sampled_forces=forces(live)
                     peak_contact_sides=torch.maximum(peak_contact_sides,sampled_forces)
@@ -467,6 +466,8 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
                         torch.full_like(first_contact_step,steps),first_contact_step)
                     contact_samples.append(dict(step=steps,forces_n=cpu(sampled_forces),
                         object_displacement_m=cpu(obj_disp)))
+                if name in ("pregrasp","approach"):
+                    live&=obj_disp<=.025
                 if trace is not None and k%4==0:
                     sampled_forces=forces(live)
                     peak_contact_sides=torch.maximum(peak_contact_sides,sampled_forces)
@@ -530,6 +531,8 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
                         velocity_radps=cpu(robot.data.joint_vel[:,ctl.arm_ids]),
                         estimated_computed_effort_nm=cpu(robot.data.computed_torque[:,ctl.arm_ids]),
                         estimated_applied_effort_nm=cpu(robot.data.applied_torque[:,ctl.arm_ids])))
+                obj_disp=(world_pose()[:,:3]-object_start).norm(dim=1)
+                max_object_displacement=torch.maximum(max_object_displacement,obj_disp)
                 if steps%16==0 and bool(correction_live.any()):
                     sampled_forces=forces(correction_live)
                     peak_contact_sides=torch.maximum(peak_contact_sides,sampled_forces)
@@ -539,6 +542,8 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
                         torch.full_like(first_contact_step,steps),first_contact_step)
                     contact_samples.append(dict(step=steps,forces_n=cpu(sampled_forces),
                         object_displacement_m=cpu(obj_disp)))
+                if name in ("pregrasp","approach"):
+                    correction_live&=obj_disp<=.025
             corrected=correction_live&(correction_streak>=3)
             segment_success=reached_initial|corrected
             live&=segment_success
@@ -561,7 +566,7 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
     def joint_grasp_phase(name,gp,gq,active,trace=None):
         if a.tensor_executor:
             from ral_isaac_tensor_executor import TensorExecutor
-            executor=TensorExecutor(robot,ctl,joint_ik,o,physics,dt,contact_fn=forces,object_pose_fn=world_pose)
+            executor=TensorExecutor(robot,ctl,joint_ik,o,physics,dt,contact_fn=forces,object_pose_fn=world_pose,object_reference_fn=lambda: object_motion_reference)
             case.mark(name+" | tensor motion")
             result,diag=executor.move(name,gp,gq,active,linear=name!="pregrasp")
             progress(name,controller=diag["controller"],active=int(active.sum()),completed=int(result.sum()))
@@ -889,6 +894,7 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
         if audit is not None:audit.update(input_count=len(entry.get("candidates",[])),rejected_first_reason=reject,eligible_before_top_k=len(options),returned_count=min(len(options),a.top_k))
         return options[:a.top_k]
     def evaluate(folder,valid,kind,parent_ids,seed,settle_report,regression_candidate=None,manual_candidates=None):
+        nonlocal object_motion_reference
         folder.mkdir(parents=True,exist_ok=True)
         progress_context["batch"]=folder.name
         progress("observe",stable_worlds=int(valid.sum()))
@@ -949,6 +955,7 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
                     options[i][k]["endpoint_preflight"]=bool(preflight[i])
                 live&=preflight
             before=world_pose()
+            object_motion_reference=before[:,:3].clone()
             live,d=grasp_phase("pregrasp",gp-.10*direction,gq,live,100);stages.append(d)
             pre_ok=live.clone()
             live,d=grasp_phase("approach",gp,gq,live,80);stages.append(d)
