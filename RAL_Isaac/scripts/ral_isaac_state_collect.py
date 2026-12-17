@@ -544,7 +544,11 @@ try:
 except Exception as e:
     import traceback
     write(a.out/"fatal.json",dict(error=repr(e),traceback=traceback.format_exc()));emit("RAL_SR5_FATAL",error=repr(e));rc=2
+print("RAL_SR5_MAIN_RETURNED",json.dumps({"return_code":int(rc)}),flush=True)
 if a.exit_on_complete and a.headless:
+    print("RAL_SR5_EXIT",json.dumps({"return_code":int(rc),"mode":"headless_forced"}),flush=True)
     sys.stdout.flush();sys.stderr.flush();os._exit(rc)
+print("RAL_SR5_APP_CLOSE_BEGIN",json.dumps({"return_code":int(rc)}),flush=True)
 app.close()
+print("RAL_SR5_EXIT",json.dumps({"return_code":int(rc),"mode":"app_closed"}),flush=True)
 raise SystemExit(rc)
