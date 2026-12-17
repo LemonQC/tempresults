@@ -1723,7 +1723,7 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
             raise ValueError("Reference is not a verified physical positive")
         if any(row["object_id"]!=parent["object_id"] or row["source_sha256"]!=parent["asset_sha256"] for row in rows):
             raise ValueError("Every world must contain the exact same positive object")
-        keys=("grasp_controller","grasp_controller_revision","grasp_control_stride","width","height","top_k","grasp_budget","min_hard_attempts","jaw_effort","min_down","candidate_policy","checkpoint","settle_window_s","settle_timeout_s","settle_linear_mps","settle_angular_radps","settle_position_m","settle_angle_deg","robot_dynamics","cartesian_plan","graspnet_collision_thresh")
+        keys=("grasp_controller","grasp_controller_revision","grasp_control_stride","width","height","top_k","grasp_budget","min_hard_attempts","jaw_effort","min_down","candidate_policy","checkpoint","settle_window_s","settle_timeout_s","settle_linear_mps","settle_angular_radps","settle_position_m","settle_angle_deg","robot_dynamics","cartesian_plan","cartesian_speed_scale","graspnet_collision_thresh")
         source_configs=[("positive reference",src.get("config"))]
         if a.action_spec:source_configs.append(("action template",action_reference.get("config")))
         for source_name,source_config in source_configs:
