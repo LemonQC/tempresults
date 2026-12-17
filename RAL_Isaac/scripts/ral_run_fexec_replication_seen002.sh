@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Independent Positive -> HARD replication on GOMP gomp_seen_002.
-# Phase 1 finds a new physically verified positive with the validated SR5/GOMP controller.
-# Phase 2 transfers the previous physical HARD-producing action into the new object's frame
+# Reuse the archived independent Positive by default; search again only if no saved reference is supplied.
+# Transfer the previous physical HARD-producing action into the target support-tangent frame
 # and runs the same six fixed-action amplitude levels. No PPO or training is started.
 set -euo pipefail
 cd "$(dirname -- "${BASH_SOURCE[0]}")/.."
@@ -248,7 +248,7 @@ print("RAL_SUPPORT_TRANSFER_SWEEP_SUMMARY", json.dumps({
 PY
 
 echo
-echo "Replication collection complete."
-echo "New Positive: $POSITIVE_OUT/first_positive.json"
+echo "Support-constrained transfer collection complete."
+echo "Positive reference: $POSITIVE_PATH"
 echo "Amplitude results: $SWEEP_OUT/amplitude_sweep_summary.json"
 echo "No PPO training was run."
