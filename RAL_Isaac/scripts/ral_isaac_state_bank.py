@@ -544,6 +544,8 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
     if a.cartesian_plan:
         config["grasp_controller_revision"]="joint_cartesian_path_v1"
         config["cartesian_plan"]=True
+    if a.from_positive:
+        config["physical_transition_protocol"]="joint_cartesian_contact_sweep_v1" if a.grasp_controller=="joint" else "cartesian_contact_sweep_v1"
     if a.tensor_executor:
         config["grasp_controller_revision"]="tensor_free_transit_cartesian_v1"
         config["proposal_repeats"]=a.proposal_repeats
@@ -588,6 +590,8 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
             write(a.out/(name+".json"),dict(protocol="ral_state_bank_v1",formal_ready=False,records=items))
         report=dict(status="COLLECTING",rounds_completed=len(list(done_dir.glob("round_*.json"))),
                     random_drop_attempts=sum(read(f).get("random_requested",n) for f in done_dir.glob("round_*.json")),stable_random_states=sum(r["source"]=="random_drop" for r in records),
+                    physical_reverse_attempts=sum(read(f).get("physical_reverse_requested",0) for f in done_dir.glob("round_*.json")),
+                    physical_reverse_accepted=sum(read(f).get("physical_reverse_accepted",0) for f in done_dir.glob("round_*.json")),
                     states=len(records),positive=len(pos),hard=len(hard),unknown=len(other),
                     transitions=len(transitions),paired_hard=sum(r["source"]=="physical_reverse" for r in hard),
                     random_reset_paired_hard=sum(tr["kind"]=="random_pose_reset" and tr.get("child_label")=="HARD_BOUNDED" for tr in transitions),
@@ -609,14 +613,22 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
          "--graspnet-checkpoint",str(a.graspnet_checkpoint.resolve()),"--graspnet-device",a.device,"--graspnet-collision-thresh",str(a.graspnet_collision_thresh),"--grasp-budget",str(a.grasp_budget),"--infer-batch-size",str(a.infer_batch_size)]
     log=(a.out/"graspnet_daemon.log").open("a")
     proc=subprocess.Popen(cmd,env=env,stdin=subprocess.PIPE,stdout=log,stderr=subprocess.STDOUT,text=True)
+    def daemon_exit_error():
+        rc=proc.poll()
+        try:
+            log.flush()
+            tail="\n".join(Path(log.name).read_text(errors="replace").splitlines()[-40:])
+        except Exception as exc:
+            tail="(could not read daemon log: "+repr(exc)+")"
+        return RuntimeError("GraspNet daemon exited (returncode="+str(rc)+"); log="+str(log.name)+"; tail:\n"+tail)
     def predict(folder,seed):
         output=(folder/"graspnet_candidates.json").resolve()
         if output.exists():output.unlink()
-        if proc.poll() is not None:raise RuntimeError("GraspNet daemon exited")
+        if proc.poll() is not None:raise daemon_exit_error()
         proc.stdin.write(json.dumps(dict(input=str((folder/"clouds").resolve()),output=str(output),seed=seed))+"\n");proc.stdin.flush()
         deadline=time.monotonic()+900
         while not output.exists():
-            if proc.poll() is not None:raise RuntimeError("GraspNet daemon exited; inspect log")
+            if proc.poll() is not None:raise daemon_exit_error()
             if time.monotonic()>deadline:raise TimeoutError("GraspNet response timed out")
             time.sleep(.1)
         return read(output)
@@ -681,12 +693,19 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
                     ref=(pos,R)
                 lw=world-o[i].cpu().numpy()
                 crop=finite&(lw[:,:,0]>.10)&(lw[:,:,0]<1.20)&(np.abs(lw[:,:,1])<.46)&(lw[:,:,2]>-.02)&(lw[:,:,2]<.5)
-                if name=="wrist":scene.append(world[crop][::2])
-                meta=dict(points=len(pc),alignment=alignment,intrinsics=K.tolist(),position_local=(pos-o[i].cpu().numpy()).tolist(),rotation_ros=R.tolist())
+                # Preserve surrounding scene geometry separately from the target.
+                # This is required by candidate-conditioned execution prediction;
+                # the target mask comes from simulator instance segmentation.
+                scene_pc=world[crop&~mask]
+                if len(scene_pc)>4096:
+                    scene_pc=scene_pc[np.linspace(0,len(scene_pc)-1,4096,dtype=np.int64)]
+                if name=="wrist":scene.append(scene_pc[::2])
+                meta=dict(points=len(pc),scene_points=len(scene_pc),alignment=alignment,intrinsics=K.tolist(),position_local=(pos-o[i].cpu().numpy()).tolist(),rotation_ros=R.tolist())
                 obs.append(dict(env=e,camera=name,**meta));viewdata[name]=meta
                 if a.archive_mode in ("full","labeled"):
-                    payload=dict(target_points_local=(pc-o[i].cpu().numpy()).astype(np.float32),target_rgb=rgbpc,
-                                 intrinsics=K,camera_position_world=pos,camera_to_world_R=R)
+                    payload=dict(target_points_local=(pc-o[i].cpu().numpy()).astype(np.float32),
+                                 scene_points_local=(scene_pc-o[i].cpu().numpy()).astype(np.float32),
+                                 target_rgb=rgbpc,intrinsics=K,camera_position_world=pos,camera_to_world_R=R)
                     if a.keep_rgbd:payload.update(rgb=rgb,depth_m=depth,segmentation=seg,target_mask=mask)
                     np.savez_compressed(rgbfolder/f"env_{e:06d}_{name}.npz",**payload)
             if ref is not None and sum(map(len,pts))>=128 and sum(map(len,scene))>=128:
@@ -735,7 +754,7 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
         if a.archive_mode=="key":
             for f in (folder/"clouds").glob("env_*.npz"):f.unlink()
         pred={b["env"]:b for b in prediction["results"]}
-        tcp,homeq,_=ctl.tcp_pose();homeq=homeq.clone()
+        tcp,homeq,_=ctl.tcp_pose();tcp=tcp.clone();homeq=homeq.clone()
         options=[];trials=[[] for _ in range(n)];wins=[None]*n;pose_filter_audit={}
         for i,e in enumerate(envs):
             audit={};pose_filter_audit[str(e)]=audit
@@ -746,6 +765,12 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
             if n!=1:raise RuntimeError("Regression must use exactly one world")
             recorded=regression_candidate if isinstance(regression_candidate,list) else [regression_candidate]
             options=[recorded] if bool(valid[0]) else [[]]
+        # Candidate TCPs are archived in the same environment-local frame as the
+        # object pose and point clouds, avoiding dependence on vector-world offsets.
+        for i in range(n):
+            for candidate in options[i]:
+                if "tcp_local" not in candidate and "tcp" in candidate:
+                    candidate["tcp_local"]=(np.asarray(candidate["tcp"],dtype=np.float32)-o[i].cpu().numpy()).tolist()
         write(folder/"eligible_candidates.json",dict(options={str(e):v for e,v in zip(envs,options)},top_k=a.top_k,regression_only=regression_candidate is not None,pose_filter_audit=pose_filter_audit))
         for k in range(max((len(x) for x in options),default=0)):
             want=torch.tensor([bool(valid[i]) and wins[i] is None and k<len(options[i]) for i in range(n)],device=device)
@@ -833,13 +858,24 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
             grasp=None
             if win:
                 grasp=dict(win["candidate"]);grasp["tcp_local"]=(np.array(grasp["tcp"])-o[i].cpu().numpy()).tolist()
-            retain=a.archive_mode=="full" or (a.archive_mode=="labeled" and label in ("POSITIVE","HARD_BOUNDED"))
+            # Archive a state whenever at least one individual candidate has a
+            # physically verified outcome, even if other candidates in this
+            # state failed at the controller/reset layer and the state label
+            # therefore remains UNKNOWN. The learner filters each trial.
+            candidate_labelled=any(
+                (b.get("status")=="PHYSICAL_GRASP_SUCCESS" and b.get("physical_success") is True)
+                or (b.get("status") in physical_fail and not b.get("physical_success",False))
+                for b in trials[i]
+            )
+            retain=a.archive_mode=="full" or (a.archive_mode=="labeled" and candidate_labelled)
             if a.archive_mode=="labeled" and not retain:
                 (folder/"clouds"/f"env_{e:06d}.npz").unlink(missing_ok=True)
                 for name in ("external","wrist"):(folder/"rgbd"/f"env_{e:06d}_{name}.npz").unlink(missing_ok=True)
             states.append(dict(state_id=sid,object_id=rows[i]["object_id"],asset_sha256=rows[i]["source_sha256"],
                 source=kind,parent_state_id=parent_ids[i],env=e,label=label,pose_local=cpu(lp),joint_pos=cpu(snap["joints"][i]),
-                object_velocity=cpu(snap["vel"][i]),joint_velocity=cpu(snap["jvel"][i]),
+                joint_velocity=cpu(snap["jvel"][i]),object_velocity=cpu(snap["vel"][i]),
+                current_tcp_local=cpu(tcp[i]-o[i]),current_tcp_quaternion=cpu(homeq[i]),
+                grasp_controller_revision=config["grasp_controller_revision"],
                 settling=dict(continuous_steps=settle_report["continuous_steps"][i],continuous_seconds=settle_report["continuous_steps"][i]*dt,
                     peak_linear_mps=settle_report["peak_linear_mps"][i],peak_angular_radps=settle_report["peak_angular_radps"][i],
                     peak_position_drift_m=settle_report["peak_position_drift_m"][i],peak_rotation_drift_rad=settle_report["peak_rotation_drift_rad"][i]),
@@ -1236,6 +1272,7 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
         write(a.out/"summary.json",report)
         return 0
     def from_positive_collect():
+        """Start from a verified graspable state, physically perturb it, then re-evaluate graspability."""
         src=read(a.from_positive)
         if src.get("protocol")!="ral_first_positive_v1" or src["manifest_sha256"]!=manifest_hash or src["contract_sha256"]!=contract_hash:
             raise ValueError("Positive reference provenance mismatch")
@@ -1244,14 +1281,17 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
             raise ValueError("Reference is not a verified physical positive")
         if any(row["object_id"]!=parent["object_id"] or row["source_sha256"]!=parent["asset_sha256"] for row in rows):
             raise ValueError("Every world must contain the exact same positive object")
-        keys=("grasp_controller","grasp_controller_revision","grasp_control_stride","width","height","top_k","grasp_budget","min_hard_attempts","jaw_effort","min_down","candidate_policy","checkpoint","settle_window_s","settle_timeout_s","settle_linear_mps","settle_angular_radps","settle_position_m","settle_angle_deg")
+        keys=("grasp_controller","grasp_controller_revision","grasp_control_stride","width","height","top_k","grasp_budget","min_hard_attempts","jaw_effort","min_down","candidate_policy","checkpoint","settle_window_s","settle_timeout_s","settle_linear_mps","settle_angular_radps","settle_position_m","settle_angle_deg","robot_dynamics","cartesian_plan","graspnet_collision_thresh")
         mismatches=[k for k in keys if config.get(k)!=src["config"].get(k)]
         if mismatches:raise ValueError("Use original grasp protocol; mismatch: "+", ".join(mismatches))
         if a.rank_offset!=0:raise ValueError("Use all ranked candidates from the original protocol")
+        if a.grasp_controller=="joint" and (a.robot_dynamics!="gomp" or not a.cartesian_plan):
+            raise ValueError("Joint physical reverse requires the validated GOMP dynamics + Cartesian path controller")
         write(a.out/"positive_reference.json",src)
         reference=dict(parent,source="verified_reference",original_source=parent["source"])
         write(done_dir/"round_0000000.json",dict(round=0,states=[reference],transitions=[],random_requested=0,stable_random=0,
-            online_update=None,wall_seconds=0.,stage="import_verified_reference"))
+            physical_reverse_requested=0,physical_reverse_accepted=0,online_update=None,wall_seconds=0.,stage="import_verified_reference"))
+        up=torch.tensor([[0.,0.,1.]],device=device)
         for r in range(a.rounds):
             start=time.time()
             rng=np.random.default_rng(a.seed+10007*r)
@@ -1262,39 +1302,82 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
             snap["pose"]=pose;snap["joints"]=t(parent["joint_pos"]).reshape(1,-1).expand(n,-1).clone()
             parents=[parent["state_id"]]*n
             if case.enabled and r<a.case_rounds:case.start(folder.name,list(range(n)))
-            progress("random_changed_pose",reference_state=parent["state_id"],requested=n)
-            valid,shift,rot,settle=random_perturb(snap,parents,folder,rng,xy_jitter=0.,min_support_deg=a.hard_separation_deg)
-            states,_=evaluate(folder,valid,"random_pose_reset",parents,a.seed+1000*r,settle)
+            progress("physical_reverse_probe",reference_state=parent["state_id"],requested=n)
+            # capture_before=True routes every contact-sweep segment through the
+            # joint Cartesian/IK controller and records the pre-push observation.
+            valid,shift,rot,settle=perturb(
+                snap,parents,folder,rng,capture_before=(a.grasp_controller=="joint")
+            )
+            states,_=evaluate(folder,valid,"physical_reverse",parents,a.seed+1000*r,settle)
             case.close(states)
-            trace=read(folder/"random_pose_reset.json")
-            by={b["env"]:b for b in states};transitions=[]
+            trace=read(folder/"physical_transition_trace.json")
+            by={b["env"]:b for b in states}
+            transitions=[]
             for i,e in enumerate(envs):
                 child=by.get(e)
-                release=np.array(trace["reset_pose"][i],dtype=float);release[:3]-=o[i].cpu().numpy()
-                transitions.append(dict(parent_state_id=parent["state_id"],child_state_id=child["state_id"] if child else None,
-                    object_id=parent["object_id"],env=e,accepted=bool(valid[i]),shift_m=float(shift[i]),rotation_rad=float(rot[i]),
-                    support_change_deg=trace["support_change_deg"][i],child_label=child["label"] if child else None,
-                    kind="random_pose_reset",physical_transition=False,trace=str((folder/"random_pose_reset.json").relative_to(a.out)),
-                    trace_env_index=i,release_pose_local=release.tolist()))
-            write(done_dir/f"round_{r+1:07d}.json",dict(round=r+1,states=states,transitions=transitions,random_requested=n,stable_random=int(valid.sum()),
-                online_update=None,wall_seconds=time.time()-start,stage="changed_pose_search"))
+                after_q=t(trace["object_pose_w_after"][i]).reshape(1,7)[:,3:7]
+                before_q=t(parent["pose_local"]).reshape(1,7)[:,3:7]
+                R0=matrix_from_quat(before_q);R1=matrix_from_quat(after_q)
+                g0=(R0.transpose(1,2)@up.unsqueeze(-1)).squeeze(-1)
+                g1=(R1.transpose(1,2)@up.unsqueeze(-1)).squeeze(-1)
+                support_change=float((torch.acos((g0*g1).sum(1).clamp(-1.,1.))*180./math.pi).item())
+                transitions.append(dict(
+                    parent_state_id=parent["state_id"],
+                    child_state_id=child["state_id"] if child else None,
+                    object_id=parent["object_id"],env=e,accepted=bool(valid[i]),
+                    shift_m=float(shift[i]),rotation_rad=float(rot[i]),
+                    support_change_deg=support_change,
+                    child_label=child["label"] if child else None,
+                    kind="physical_reverse",physical_transition=True,
+                    trace=str((folder/"physical_transition_trace.json").relative_to(a.out)),
+                    trace_env_index=i,direction=trace["direction"][i],
+                    start_tcp_local=trace["start_tcp_local"][i],
+                    end_tcp_local=trace["end_tcp_local"][i],
+                    sampled_target_contact_peak_n=trace["sampled_target_contact_peak_n"][i],
+                    before_observation=str((folder/"before"/"observation.json").relative_to(a.out)),
+                ))
+            write(done_dir/f"round_{r+1:07d}.json",dict(
+                round=r+1,states=states,transitions=transitions,
+                random_requested=0,stable_random=0,
+                physical_reverse_requested=n,physical_reverse_accepted=int(valid.sum()),
+                online_update=None,wall_seconds=time.time()-start,stage="physical_reverse_probe"
+            ))
             report=aggregate()
-            print("RAL_CHANGED_PROGRESS",json.dumps(dict(round=r,settled_changed=int(valid.sum()),positive=sum(b["label"]=="POSITIVE" for b in states),
-                hard=sum(b["label"]=="HARD_BOUNDED" for b in states),unknown=sum(b["label"] not in ("POSITIVE","HARD_BOUNDED") for b in states))),flush=True)
+            print("RAL_REVERSE_PROGRESS",json.dumps(dict(
+                round=r,physical_reverse_accepted=int(valid.sum()),
+                positive=sum(b["label"]=="POSITIVE" for b in states),
+                hard=sum(b["label"]=="HARD_BOUNDED" for b in states),
+                unknown=sum(b["label"] not in ("POSITIVE","HARD_BOUNDED") for b in states),
+            )),flush=True)
             for child in states:
                 if child["label"]!="HARD_BOUNDED":continue
                 tr=next(tr for tr in transitions if tr["child_state_id"]==child["state_id"])
-                spec=dict(protocol="ral_collection_pair_v1",manifest_sha256=manifest_hash,contract_sha256=contract_hash,seed=a.seed,
-                    group=".",round=r+1,parent=parent,child=child,release_pose_local=tr["release_pose_local"],
-                    support_change_deg=tr["support_change_deg"],parent_replay="recorded_candidate",controller_revision=config["grasp_controller_revision"],
-                    grasp_control_stride=a.grasp_control_stride,config=config,physical_transition=False,formal_ready=False)
+                spec=dict(
+                    protocol="ral_collection_pair_v1",
+                    manifest_sha256=manifest_hash,contract_sha256=contract_hash,seed=a.seed,
+                    group=".",round=r+1,parent=parent,child=child,
+                    release_pose_local=child["pose_local"],
+                    support_change_deg=tr["support_change_deg"],
+                    parent_replay="recorded_candidate",
+                    controller_revision=config["grasp_controller_revision"],
+                    grasp_control_stride=a.grasp_control_stride,
+                    config=config,physical_transition=True,
+                    physical_action={k:tr[k] for k in (
+                        "direction","start_tcp_local","end_tcp_local",
+                        "shift_m","rotation_rad","sampled_target_contact_peak_n"
+                    )},
+                    transition_trace=tr["trace"],formal_ready=False,
+                )
                 write(a.out/"pair_spec.json",spec)
-                report.update(status="FIRST_PHYSICAL_HARD_PAIR_FOUND",reference_positive_count=1,changed_rounds_completed=r+1,
-                    first_hard_state_id=child["state_id"],support_change_deg=tr["support_change_deg"],pair_spec="pair_spec.json")
+                report.update(status="FIRST_PHYSICAL_HARD_PAIR_FOUND",reference_positive_count=1,
+                    changed_rounds_completed=r+1,first_hard_state_id=child["state_id"],
+                    support_change_deg=tr["support_change_deg"],pair_spec="pair_spec.json",
+                    physical_transition=True)
                 write(a.out/"summary.json",report)
-                print("RAL_FIRST_HARD_PAIR",child["object_id"],child["state_id"],flush=True)
+                print("RAL_FIRST_PHYSICAL_HARD_PAIR",child["object_id"],child["state_id"],flush=True)
                 return 0
-        report=aggregate();report.update(status="FIRST_PHYSICAL_HARD_PAIR_NOT_FOUND",reference_positive_count=1,changed_rounds_completed=a.rounds)
+        report=aggregate();report.update(status="PHYSICAL_HARD_PAIR_NOT_FOUND",
+            reference_positive_count=1,changed_rounds_completed=a.rounds,physical_transition=True)
         write(a.out/"summary.json",report)
         return 0
     online=None;history=[]
