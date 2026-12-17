@@ -155,16 +155,24 @@ fi
 
 "$PY" - "$POSITIVE_OUT/first_positive.json" "$ACTION_SPEC" <<'PY'
 import json, sys
-positive = json.load(open(sys.argv[1], encoding="utf-8"))
+from pathlib import Path
+reference_path = Path(sys.argv[1])
+positive = json.load(open(reference_path, encoding="utf-8"))
+summary = json.load(open(reference_path.parent / "summary.json", encoding="utf-8"))
 action = json.load(open(sys.argv[2], encoding="utf-8"))
 state = positive.get("state", {})
 template = action.get("parent", {})
 assert positive.get("protocol") == "ral_first_positive_v1"
+assert summary.get("status") == "FIRST_POSITIVE_FOUND"
 assert state.get("label") == "POSITIVE" and state.get("physical_success") is True
 assert state.get("successful_grasp")
 assert state.get("state_id") != template.get("state_id"), "The new Positive must be independent of the template parent."
 assert state.get("object_id") == template.get("object_id") == "gomp_seen_002"
 assert state.get("asset_sha256") == template.get("asset_sha256"), "Object asset hash mismatch."
+views = state.get("views", {})
+for view in ("wrist", "external"):
+    relative = views.get(view)
+    assert relative and (reference_path.parent / relative).is_file(), f"Missing archived {view} observation."
 print("RAL_INDEPENDENT_POSITIVE_OK", state["state_id"], flush=True)
 PY
 
