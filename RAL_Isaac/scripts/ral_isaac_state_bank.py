@@ -1011,13 +1011,26 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
                     live,d=grasp_phase("lift",lift,gq,live,90);stages.append(d);lift_ok=live.clone()
                     case.mark(f"candidate {k+1}: physical hold")
                     rel0=None
+                    hold_force_trace=[]
+                    peak_hold_forces=torch.zeros((n,2),device=device)
+                    hold_relative_drift=torch.zeros(n,device=device)
+                    hold_object_lift=torch.zeros(n,device=device)
                     for j in range(80):
                         physics();p,q,_=ctl.tcp_pose();x=world_pose()
                         from ral_isaac_sr5_control import quat_inv
                         rel=quat_apply(quat_inv(q),x[:,:3]-p)
                         if rel0 is None:rel0=rel.clone()
-                        good=live&(x[:,2]-before[:,2]>=.06)&((rel-rel0).norm(dim=1)<.012)&(forces(live)>.1).all(1)
+                        hold_relative_drift=(rel-rel0).norm(dim=1)
+                        hold_object_lift=x[:,2]-before[:,2]
+                        hold_forces=forces(live)
+                        peak_hold_forces=torch.maximum(peak_hold_forces,hold_forces)
+                        good=live&(hold_object_lift>=.06)&(hold_relative_drift<.012)&(hold_forces>.1).all(1)
                         run=torch.where(good,run+1,torch.zeros_like(run))
+                        if j%8==7 or j==79:
+                            hold_force_trace.append(dict(step=j+1,forces_n=cpu(hold_forces),
+                                object_lift_m=cpu(hold_object_lift),
+                                relative_drift_m=cpu(hold_relative_drift),
+                                bilateral_contact=cpu((hold_forces>.1).all(1))))
             final=world_pose();success=live&(run>=40)
             def phase_flag(phase_name, env_index, *field_names):
                 stage=next((d for d in stages if d.get("phase")==phase_name),None)
@@ -1061,6 +1074,12 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
                     reset_rotation_error_rad=float(dr[i]),approach_displacement_m=float(moved[i]),
                     approach_rotation_displacement_rad=float(moved_rotation[i]),close_forces_n=cpu(close_f[i]),
                     peak_close_forces_n=cpu(peak_close_forces[i]),
+                    peak_hold_forces_n=cpu(peak_hold_forces[i]),
+                    hold_relative_drift_m=float(hold_relative_drift[i]),
+                    hold_object_lift_m=float(hold_object_lift[i]),
+                    hold_force_trace=[dict(step=x["step"],forces_n=x["forces_n"][i],
+                        object_lift_m=x["object_lift_m"][i],relative_drift_m=x["relative_drift_m"][i],
+                        bilateral_contact=x["bilateral_contact"][i]) for x in hold_force_trace],
                     first_close_contact_step=int(first_close_contact_step[i]),
                     close_force_trace=[dict(step=x["step"],forces_n=x["forces_n"][i],
                         object_displacement_m=x["object_displacement_m"][i],
