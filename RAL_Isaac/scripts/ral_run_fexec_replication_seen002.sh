@@ -8,7 +8,7 @@ cd "$(dirname -- "${BASH_SOURCE[0]}")/.."
 
 PY="${PYTHON_BIN:-python}"
 OUT_ROOT="${OUT_ROOT:-reports/fexec_replication_seen002_v1}"
-ACTION_SPEC="${ACTION_SPEC:-reports/fexec_amplitude_seen002_v1/pair_spec_scale_0.500.json}"
+ACTION_SPEC="${ACTION_SPEC:-reports/fexec_reverse_seen002_v1/pair_spec.json}"
 FIRST_POSITIVE_ROUNDS="${FIRST_POSITIVE_ROUNDS:-60}"
 MIN_FREE_GPU_MB="${MIN_FREE_GPU_MB:-10000}"
 NUM_ENVS=6
@@ -20,7 +20,7 @@ if [[ -e "$OUT_ROOT" ]]; then
 fi
 if [[ ! -f "$ACTION_SPEC" ]]; then
   echo "Missing baseline physical action spec: $ACTION_SPEC"
-  echo "Set ACTION_SPEC to the pair_spec_scale_0.500.json from fexec_amplitude_seen002_v1."
+  echo "Set ACTION_SPEC to the original HARD-producing pair_spec.json from fexec_reverse_seen002_v1."
   exit 2
 fi
 if (( FIRST_POSITIVE_ROUNDS < 1 || FIRST_POSITIVE_ROUNDS > 240 )); then
