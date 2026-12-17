@@ -1,0 +1,28 @@
+{
+  "protocol": "fexec_support_transfer_seen002_compact_archive_v1",
+  "formal_ready": false,
+  "source_experiment_commit": "2cf1d80770cd814160000fbb5460bd9517dfbcdc",
+  "positive_reference": "first_positive.json",
+  "audit": "transfer_failure_audit.json",
+  "positive_search": {
+    "status": "FIRST_POSITIVE_FOUND",
+    "rounds_completed": 5,
+    "random_drop_attempts": 30,
+    "stable_random_states": 24,
+    "positive": 1,
+    "hard": 2,
+    "unknown": 21,
+    "first_positive_state_id": "gomp_seen_002:fexec_replication_seen002_v1_20261217_111500:positive_search:53173:r0000004_random:env_000002"
+  },
+  "previous_action_sweep": {
+    "status": "COMPLETE",
+    "label_counts": {
+      "NOT_ACCEPTED_PHYSICAL_TRANSITION": 6
+    },
+    "physical_reverse_attempts": 6,
+    "physical_reverse_accepted": 0,
+    "formal_ready": false
+  },
+  "storage_policy": "Keep replay-critical state/config/provenance and compact diagnostics. Do not commit clouds, RGB-D, converted robot USD, sanitized meshes, or redundant trial archives.",
+  "note": "This compact archive preserves the independently verified Positive needed by the next action-transfer experiment while omitting raw media payloads."
+}
