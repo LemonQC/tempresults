@@ -10,9 +10,9 @@ import torch
 from ral_isaac_sr5_control import orientation_error,quat_apply
 
 class TensorExecutor:
-    def __init__(self,robot,ctl,ik,origins,step,dt,contact_fn=None,object_pose_fn=None):
+    def __init__(self,robot,ctl,ik,origins,step,dt,contact_fn=None,object_pose_fn=None,object_reference_fn=None):
         self.robot=robot;self.ctl=ctl;self.ik=ik;self.o=origins;self.step=step;self.dt=dt
-        self.contact_fn=contact_fn;self.object_pose_fn=object_pose_fn
+        self.contact_fn=contact_fn;self.object_pose_fn=object_pose_fn;self.object_reference_fn=object_reference_fn
         self.device=origins.device;self.n=len(origins)
         self.ids=torch.arange(self.n,device=self.device)
         self.lim=robot.data.soft_joint_pos_limits[:,ctl.arm_ids]
@@ -110,8 +110,9 @@ class TensorExecutor:
         first_contact_step=torch.full((n,),-1,dtype=torch.long,device=dev)
         contact_samples=[];tracking_samples=[]
         steps=0;endpoint_servo_steps=0
-        object_start=(self.object_pose_fn()[:,:3].clone()
-            if self.object_pose_fn is not None else torch.zeros((n,3),device=dev))
+        object_start=(self.object_reference_fn().clone()
+            if self.object_reference_fn is not None and self.object_reference_fn() is not None else
+            self.object_pose_fn()[:,:3].clone() if self.object_pose_fn is not None else torch.zeros((n,3),device=dev))
         max_object_displacement=torch.zeros(n,device=dev)
         before_correction=torch.zeros(n,device=dev)
 
