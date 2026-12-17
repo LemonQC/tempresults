@@ -359,8 +359,9 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
             joint_limit_margin_rad=cpu(torch.minimum(robot.data.joint_pos[:,ctl.arm_ids]-lim[...,0],lim[...,1]-robot.data.joint_pos[:,ctl.arm_ids]).amin(1)))
         return result,diag
     def cartesian_joint_phase(name,gp,gq,active,trace=None):
-        """Preplan continuous Cartesian segments before moving. Finger clearance
-        is sampled; this is not a full-arm collision checker."""
+        """Preplan continuous Cartesian segments before moving.
+        Finger/table clearance, target contact and candidate-wide object motion
+        are monitored; this is not a full mesh collision checker."""
         nonlocal targets
         case.mark(name+" | Cartesian planned")
         start=time.monotonic()
@@ -552,8 +553,6 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
                         torch.full_like(first_contact_step,steps),first_contact_step)
                     contact_samples.append(dict(step=steps,forces_n=cpu(sampled_forces),
                         object_displacement_m=cpu(obj_disp),object_rotation_displacement_rad=cpu(obj_rot)))
-                if name in ("pregrasp","approach"):
-                    correction_live&=obj_disp<=.025
                 if name in ("pregrasp","approach"):
                     correction_live&=obj_disp<=.025
             corrected=correction_live&(correction_streak>=3)
