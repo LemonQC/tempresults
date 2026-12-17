@@ -854,7 +854,16 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
             grasp=None
             if win:
                 grasp=dict(win["candidate"]);grasp["tcp_local"]=(np.array(grasp["tcp"])-o[i].cpu().numpy()).tolist()
-            retain=a.archive_mode=="full" or (a.archive_mode=="labeled" and label in ("POSITIVE","HARD_BOUNDED"))
+            # Archive a state whenever at least one individual candidate has a
+            # physically verified outcome, even if other candidates in this
+            # state failed at the controller/reset layer and the state label
+            # therefore remains UNKNOWN. The learner filters each trial.
+            candidate_labelled=any(
+                (b.get("status")=="PHYSICAL_GRASP_SUCCESS" and b.get("physical_success") is True)
+                or (b.get("status") in physical_fail and not b.get("physical_success",False))
+                for b in trials[i]
+            )
+            retain=a.archive_mode=="full" or (a.archive_mode=="labeled" and candidate_labelled)
             if a.archive_mode=="labeled" and not retain:
                 (folder/"clouds"/f"env_{e:06d}.npz").unlink(missing_ok=True)
                 for name in ("external","wrist"):(folder/"rgbd"/f"env_{e:06d}_{name}.npz").unlink(missing_ok=True)
