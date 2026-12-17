@@ -223,6 +223,7 @@ fi
 
 "$PY" - "$SWEEP_OUT/amplitude_sweep_summary.json" <<'PY'
 import json, sys
+from pathlib import Path
 data = json.load(open(sys.argv[1], encoding="utf-8"))
 preflight_path = Path(sys.argv[1]).parent / "action_transfer_preflight.json"
 preflight = json.load(open(preflight_path, encoding="utf-8")) if preflight_path.is_file() else {}
