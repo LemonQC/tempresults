@@ -931,7 +931,7 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
             goal=near+(end-near)*(k/(4 if capture_before else 1))
             mask,z=move("perturb_sweep",goal,down,mask,110);stages.append(z)
             contact_peak=torch.maximum(contact_peak,t(z["peak_sampled_target_contact_n"]))
-        p,q,_=ctl.tcp_pose();ret=p.clone();ret[:,2]=torch.maximum(p[:,2],torch.full_like(radius,.29))
+        p,q,_=ctl.tcp_pose();ret=p.clone();ret[:,2]=torch.maximum(p[:,2],torch.full_like(p[:,2],.29))
         mask,z=move("perturb_retreat",ret,q.clone(),mask,75);stages.append(z)
         mask,z=move("return_observe_home",home_p,down,mask,100);stages.append(z)
         jaw(.04)
@@ -1297,6 +1297,8 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
         parent=src["state"]
         if a.action_spec:
             action=action_reference.get("physical_action") or {}
+            if any(k not in action for k in ("start_tcp_local","end_tcp_local","direction")) or not isinstance(action_reference.get("config"),dict) or not action_reference.get("parent"):
+                raise ValueError("Action spec is missing its parent, controller config, or recorded TCP action")
             start=np.asarray(action.get("start_tcp_local"),dtype=np.float32).reshape(3)
             end=np.asarray(action.get("end_tcp_local"),dtype=np.float32).reshape(3)
             direction=np.asarray(action.get("direction"),dtype=np.float32).reshape(3)
