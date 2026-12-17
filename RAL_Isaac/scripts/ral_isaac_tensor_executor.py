@@ -164,7 +164,16 @@ class TensorExecutor:
                 self.robot.set_joint_position_target(
                     torch.where(live[:,None],reference,self.joints()),joint_ids=self.ctl.arm_ids)
                 self.step();steps+=1
-                p,q,_=self.ctl.tcp_pose();pe=(p-pp).norm(dim=1);ae=orientation_error(qq,q).norm(dim=1)
+                p,q,_=self.ctl.tcp_pose();z=self.clearance(p,q)
+                minimum=torch.minimum(minimum,z)
+                live&=torch.isfinite(p).all(1)&torch.isfinite(q).all(1)&(z>=-.001)
+                if linear:
+                    along=((p-pstart)*vec).sum(1)/length2
+                    post_err=(p-(pstart+along.clamp(0.,1.)[:,None]*vec)).norm(dim=1)
+                    peak_segment_path=torch.maximum(peak_segment_path,post_err)
+                    max_path=torch.maximum(max_path,post_err)
+                    live&=post_err<.012
+                pe=(p-pp).norm(dim=1);ae=orientation_error(qq,q).norm(dim=1)
                 hit=live&(k+1>=dur)&(pe<.004)&(ae<.04)
                 streak=torch.where(hit,streak+1,torch.zeros_like(streak))
                 displacement=object_displacement()
@@ -225,8 +234,16 @@ class TensorExecutor:
                 proposed=torch.maximum(torch.minimum(proposed,self.lim[...,1]),self.lim[...,0])
                 self.robot.set_joint_position_target(torch.where(pending[:,None],proposed,current),joint_ids=self.ctl.arm_ids)
                 self.step();steps+=1;correction_steps+=1;endpoint_servo_steps+=1
+                p1,q1,_=self.ctl.tcp_pose();post_z=self.clearance(p1,q1)
+                minimum=torch.minimum(minimum,post_z)
+                correction_live&=torch.isfinite(p1).all(1)&torch.isfinite(q1).all(1)&(post_z>=-.001)
+                if linear:
+                    post_along=((p1-pstart)*vec).sum(1)/length2
+                    post_nearest=pstart+post_along.clamp(0.,1.)[:,None]*vec
+                    post_path=(p1-post_nearest).norm(dim=1)
+                    max_path=torch.maximum(max_path,post_path)
+                    correction_live&=post_path<.012
                 if correction_steps%16==0 or c==self.endpoint_servo_steps-1:
-                    p1,q1,_=self.ctl.tcp_pose()
                     tracking_samples.append(dict(segment=j+1,step=steps,controller="tensor_damped_least_squares_endpoint_correction",
                         position_error_m=cpu((p1-pp).norm(dim=1)),
                         rotation_error_rad=cpu(orientation_error(qq,q1).norm(dim=1)),
