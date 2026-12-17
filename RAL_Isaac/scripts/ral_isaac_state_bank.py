@@ -538,14 +538,18 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
                 grasp_controller_revision={"fast":"fast_live_endpoint_v3","legacy":"legacy_v1","direct":"direct_endpoint_pilot_v1","joint":("joint_gomp_dynamics_pilot_v3" if a.robot_dynamics=="gomp" else "joint_kinematic_gravity_pilot_v2" if a.joint_gravity_comp else "joint_kinematic_pilot_v1")}[a.grasp_controller],
                 seed_first=a.seed_first,seed_search_rounds=a.seed_search_rounds if a.seed_first else None,
                 first_positive=a.first_positive,from_positive_sha256=sha(a.from_positive) if a.from_positive else None,
+                 action_spec_sha256=sha(a.action_spec) if a.action_spec else None,
+                 amplitude_scales=list(a.amplitude_scales) if a.action_spec else None,
                 robot_dynamics=a.robot_dynamics,graspnet_collision_thresh=a.graspnet_collision_thresh,archive_mode=a.archive_mode,keep_rgbd=a.keep_rgbd,checkpoint=str(a.graspnet_checkpoint.resolve()),
                 label_definition="positive=physical lift+bilateral hold; hard=bounded eligible candidates tried with physical failure only; unknown separate",
                 coordinate="local environment XYZ, WXYZ quaternion",formal_ready=False)
     if a.cartesian_plan:
         config["grasp_controller_revision"]="joint_cartesian_path_v1"
         config["cartesian_plan"]=True
-    if a.from_positive:
+    if a.from_positive or a.action_spec:
         config["physical_transition_protocol"]="joint_cartesian_contact_sweep_v1" if a.grasp_controller=="joint" else "cartesian_contact_sweep_v1"
+    if a.action_spec:
+        config["action_sweep_protocol"]="fixed_start_direction_scaled_displacement_v1"
     if a.tensor_executor:
         config["grasp_controller_revision"]="tensor_free_transit_cartesian_v1"
         config["proposal_repeats"]=a.proposal_repeats
@@ -890,28 +894,29 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
         case.mark("grasp evaluation complete")
         print("RAL_BANK_BATCH",folder.name,"positive",sum(b["label"]=="POSITIVE" for b in states),"hard",sum(b["label"]=="HARD_BOUNDED" for b in states),"states",len(states),flush=True)
         return states,snap
-    def perturb(parent_snap,parents,folder,rng,capture_before=False,fixed_actions=None):
+    def perturb(parent_snap,parents,folder,rng,capture_before=False,fixed_actions=None,action_scales=None):
         requested=torch.tensor([p is not None for p in parents],device=device)
         valid,replay_p,replay_r,replay_settle=restore(parent_snap,requested)
         mask=requested&valid
         p0=world_pose();lo,hi=bounds(p0);center=(lo+hi)*.5
         if capture_before:
             observe(folder/"before",mask,snapshot())
-        theta=t(rng.uniform(-math.pi,math.pi,n));d=torch.stack((theta.cos(),theta.sin(),torch.zeros_like(theta)),1)
-        radius=((hi-lo)[:,:2]*.5*d[:,:2].abs()).sum(1)
-        near=center-d*(radius+.065)[:,None]
-        near[:,2]=torch.maximum(lo[:,2]+(hi[:,2]-lo[:,2])*t(rng.uniform(.45,.85,n)),torch.full_like(radius,.045))
-        high=near.clone();high[:,2]=torch.maximum(hi[:,2]+.12,torch.full_like(radius,.25))
-        end=near+d*(radius*2+t(rng.uniform(.07,.14,n)))[:,None]
-        # Tangential component and contact height vary; outcome is measured,
-        # never claimed to be a flip from the command name.
-        tang=torch.stack((-d[:,1],d[:,0],torch.zeros_like(radius)),1)
-        end+=tang*t(rng.uniform(-.03,.03,n))[:,None]
-        if fixed_actions is not None:
+        if fixed_actions is None:
+            theta=t(rng.uniform(-math.pi,math.pi,n));d=torch.stack((theta.cos(),theta.sin(),torch.zeros_like(theta)),1)
+            radius=((hi-lo)[:,:2]*.5*d[:,:2].abs()).sum(1)
+            near=center-d*(radius+.065)[:,None]
+            near[:,2]=torch.maximum(lo[:,2]+(hi[:,2]-lo[:,2])*t(rng.uniform(.45,.85,n)),torch.full_like(radius,.045))
+            high=near.clone();high[:,2]=torch.maximum(hi[:,2]+.12,torch.full_like(radius,.25))
+            end=near+d*(radius*2+t(rng.uniform(.07,.14,n)))[:,None]
+            # Tangential component and contact height vary; outcome is measured,
+            # never claimed to be a flip from the command name.
+            tang=torch.stack((-d[:,1],d[:,0],torch.zeros_like(radius)),1)
+            end+=tang*t(rng.uniform(-.03,.03,n))[:,None]
+        else:
             commands=t(fixed_actions).reshape(n,2,3)
             near=commands[:,0]+o;end=commands[:,1]+o
             d=end-near;d=d/d.norm(dim=1,keepdim=True).clamp_min(1e-8)
-            high=near.clone();high[:,2]=torch.maximum(hi[:,2]+.12,torch.full_like(radius,.25))
+            high=near.clone();high[:,2]=torch.maximum(hi[:,2]+.12,torch.full_like(hi[:,2],.25))
         trace=[];stages=[]
         def move(name,p,q,live,waypoints):
             if capture_before and a.grasp_controller=="joint":return joint_grasp_phase(name,p,q,live,trace)
@@ -926,7 +931,7 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
             goal=near+(end-near)*(k/(4 if capture_before else 1))
             mask,z=move("perturb_sweep",goal,down,mask,110);stages.append(z)
             contact_peak=torch.maximum(contact_peak,t(z["peak_sampled_target_contact_n"]))
-        p,q,_=ctl.tcp_pose();ret=p.clone();ret[:,2]=torch.maximum(p[:,2],torch.full_like(radius,.29))
+        p,q,_=ctl.tcp_pose();ret=p.clone();ret[:,2]=torch.maximum(p[:,2],torch.full_like(p[:,2],.29))
         mask,z=move("perturb_retreat",ret,q.clone(),mask,75);stages.append(z)
         mask,z=move("return_observe_home",home_p,down,mask,100);stages.append(z)
         jaw(.04)
@@ -934,7 +939,9 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
         p1=world_pose();shift=(p1[:,:3]-p0[:,:3]).norm(dim=1);rot=orientation_error(p1[:,3:7],p0[:,3:7]).norm(dim=1)
         ok=settled&(contact_peak>.1)&((shift>.015)|(rot>.12))
         write(folder/"physical_transition_trace.json",dict(stages=stages,samples=trace,replay_settling=replay_settle,post_perturbation_settling=settle_report,replay_position_error_m=cpu(replay_p),replay_rotation_error_rad=cpu(replay_r),
-            direction=cpu(d),sampled_target_contact_peak_n=cpu(contact_peak),start_tcp_local=cpu(near-o),end_tcp_local=cpu(end-o),shift_m=cpu(shift),rotation_rad=cpu(rot),accepted=cpu(ok),parent_restored=cpu(valid),motion_completed=cpu(mask),settled=cpu(settled),
+            direction=cpu(d),action_scale=cpu(t(action_scales)) if action_scales is not None else None,
+            fixed_actions_local=cpu(t(fixed_actions)) if fixed_actions is not None else None,
+            sampled_target_contact_peak_n=cpu(contact_peak),start_tcp_local=cpu(near-o),end_tcp_local=cpu(end-o),shift_m=cpu(shift),rotation_rad=cpu(rot),accepted=cpu(ok),parent_restored=cpu(valid),motion_completed=cpu(mask),settled=cpu(settled),
             object_pose_w_before=cpu(p0),object_pose_w_after=cpu(p1)))
         return ok,shift,rot,settle_report
     def random_perturb(snap,parents,folder,rng,xy_jitter=.035,min_support_deg=0.):
@@ -1273,10 +1280,35 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
         return 0
     def from_positive_collect():
         """Start from a verified graspable state, physically perturb it, then re-evaluate graspability."""
-        src=read(a.from_positive)
+        action_reference=None;fixed_actions=None;action_scales=None
+        if a.action_spec:
+            action_reference=read(a.action_spec)
+            if action_reference.get("protocol")!="ral_collection_pair_v1" or not action_reference.get("physical_transition"):
+                raise ValueError("Action spec must be a recorded physical ral_collection_pair_v1 transition")
+            if action_reference.get("child",{}).get("label")!="HARD_BOUNDED" or action_reference.get("child",{}).get("physical_success") is not False:
+                raise ValueError("Action spec must contain a physically verified bounded-hard child")
+            src=dict(protocol="ral_first_positive_v1",manifest_sha256=action_reference.get("manifest_sha256"),
+                contract_sha256=action_reference.get("contract_sha256"),state=action_reference.get("parent"),config=action_reference.get("config"),
+                source_pair_spec=str(a.action_spec),source_pair_spec_sha256=sha(a.action_spec))
+        else:
+            src=read(a.from_positive)
         if src.get("protocol")!="ral_first_positive_v1" or src["manifest_sha256"]!=manifest_hash or src["contract_sha256"]!=contract_hash:
             raise ValueError("Positive reference provenance mismatch")
         parent=src["state"]
+        if a.action_spec:
+            action=action_reference.get("physical_action") or {}
+            if any(k not in action for k in ("start_tcp_local","end_tcp_local","direction")) or not isinstance(action_reference.get("config"),dict) or not action_reference.get("parent"):
+                raise ValueError("Action spec is missing its parent, controller config, or recorded TCP action")
+            start=np.asarray(action.get("start_tcp_local"),dtype=np.float32).reshape(3)
+            end=np.asarray(action.get("end_tcp_local"),dtype=np.float32).reshape(3)
+            direction=np.asarray(action.get("direction"),dtype=np.float32).reshape(3)
+            delta=end-start;distance=float(np.linalg.norm(delta));direction_norm=float(np.linalg.norm(direction))
+            if not np.isfinite(np.r_[start,end,direction]).all() or distance<.05 or direction_norm<1e-6:
+                raise ValueError("Action spec has invalid or degenerate TCP sweep geometry")
+            if np.linalg.norm(delta/distance-direction/direction_norm)>.02:
+                raise ValueError("Action spec direction does not match its recorded TCP endpoints")
+            action_scales=np.asarray(a.amplitude_scales,dtype=np.float32)
+            fixed_actions=np.stack([np.stack((start,start+float(scale)*delta),axis=0) for scale in action_scales],axis=0)
         if parent["label"]!="POSITIVE" or not parent["physical_success"] or not parent.get("successful_grasp"):
             raise ValueError("Reference is not a verified physical positive")
         if any(row["object_id"]!=parent["object_id"] or row["source_sha256"]!=parent["asset_sha256"] for row in rows):
@@ -1287,6 +1319,8 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
         if a.rank_offset!=0:raise ValueError("Use all ranked candidates from the original protocol")
         if a.grasp_controller=="joint" and (a.robot_dynamics!="gomp" or not a.cartesian_plan):
             raise ValueError("Joint physical reverse requires the validated GOMP dynamics + Cartesian path controller")
+        if a.action_spec:
+            src["action_sweep_source"]={"path":str(a.action_spec),"sha256":sha(a.action_spec),"scales":action_scales.tolist()}
         write(a.out/"positive_reference.json",src)
         reference=dict(parent,source="verified_reference",original_source=parent["source"])
         write(done_dir/"round_0000000.json",dict(round=0,states=[reference],transitions=[],random_requested=0,stable_random=0,
@@ -1306,7 +1340,8 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
             # capture_before=True routes every contact-sweep segment through the
             # joint Cartesian/IK controller and records the pre-push observation.
             valid,shift,rot,settle=perturb(
-                snap,parents,folder,rng,capture_before=(a.grasp_controller=="joint")
+                snap,parents,folder,rng,capture_before=(a.grasp_controller=="joint"),
+                fixed_actions=fixed_actions,action_scales=action_scales
             )
             states,_=evaluate(folder,valid,"physical_reverse",parents,a.seed+1000*r,settle)
             case.close(states)
@@ -1331,6 +1366,7 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
                     kind="physical_reverse",physical_transition=True,
                     trace=str((folder/"physical_transition_trace.json").relative_to(a.out)),
                     trace_env_index=i,direction=trace["direction"][i],
+                    action_scale=float(action_scales[i]) if action_scales is not None else None,
                     start_tcp_local=trace["start_tcp_local"][i],
                     end_tcp_local=trace["end_tcp_local"][i],
                     sampled_target_contact_peak_n=trace["sampled_target_contact_peak_n"][i],
@@ -1342,6 +1378,35 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
                 physical_reverse_requested=n,physical_reverse_accepted=int(valid.sum()),
                 online_update=None,wall_seconds=time.time()-start,stage="physical_reverse_probe"
             ))
+            if a.action_spec:
+                state_by_env={b["env"]:b for b in states}
+                sweep_results=[]
+                for i,e in enumerate(envs):
+                    tr=transitions[i];child=state_by_env.get(e)
+                    sweep_results.append(dict(
+                        amplitude_scale=float(action_scales[i]),env=e,accepted=bool(tr["accepted"]),
+                        action_distance_m=float(np.linalg.norm(np.asarray(tr["end_tcp_local"])-np.asarray(tr["start_tcp_local"]))),
+                        start_tcp_local=tr["start_tcp_local"],end_tcp_local=tr["end_tcp_local"],direction=tr["direction"],
+                        shift_m=tr["shift_m"],rotation_rad=tr["rotation_rad"],support_change_deg=tr["support_change_deg"],
+                        sampled_target_contact_peak_n=tr["sampled_target_contact_peak_n"],
+                        child_state_id=child["state_id"] if child else None,
+                        child_label=child["label"] if child else "NOT_ACCEPTED_PHYSICAL_TRANSITION",
+                        eligible_count=child["eligible_count"] if child else None,
+                        trials=child["trials"] if child else [],
+                        cloud=child.get("cloud") if child else None,views=child.get("views") if child else None,
+                    ))
+                label_counts={}
+                for item in sweep_results:label_counts[item["child_label"]]=label_counts.get(item["child_label"],0)+1
+                source_action=action_reference["physical_action"]
+                write(a.out/"amplitude_sweep_summary.json",dict(
+                    protocol="ral_fixed_action_amplitude_sweep_v1",status="COMPLETE",formal_ready=False,
+                    source_pair_spec=str(a.action_spec),source_pair_spec_sha256=sha(a.action_spec),
+                    parent_state_id=parent["state_id"],object_id=parent["object_id"],
+                    baseline_start_tcp_local=source_action["start_tcp_local"],baseline_end_tcp_local=source_action["end_tcp_local"],
+                    baseline_direction=source_action["direction"],baseline_distance_m=float(np.linalg.norm(np.asarray(source_action["end_tcp_local"])-np.asarray(source_action["start_tcp_local"]))),
+                    amplitude_scales=action_scales.tolist(),label_counts=label_counts,results=sweep_results,
+                    note="All worlds replay the same verified positive parent and fixed TCP start/direction. Scale multiplies only the recorded endpoint displacement. NOT_ACCEPTED_PHYSICAL_TRANSITION is not a graspability label; no grasp evaluation was run for that world."
+                ))
             report=aggregate()
             print("RAL_REVERSE_PROGRESS",json.dumps(dict(
                 round=r,physical_reverse_accepted=int(valid.sum()),
@@ -1349,9 +1414,15 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
                 hard=sum(b["label"]=="HARD_BOUNDED" for b in states),
                 unknown=sum(b["label"] not in ("POSITIVE","HARD_BOUNDED") for b in states),
             )),flush=True)
+            pair_specs=[]
             for child in states:
                 if child["label"]!="HARD_BOUNDED":continue
                 tr=next(tr for tr in transitions if tr["child_state_id"]==child["state_id"])
+                physical_action={k:tr[k] for k in (
+                    "direction","start_tcp_local","end_tcp_local",
+                    "shift_m","rotation_rad","sampled_target_contact_peak_n"
+                )}
+                if tr.get("action_scale") is not None:physical_action["action_scale"]=tr["action_scale"]
                 spec=dict(
                     protocol="ral_collection_pair_v1",
                     manifest_sha256=manifest_hash,contract_sha256=contract_hash,seed=a.seed,
@@ -1361,20 +1432,35 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
                     parent_replay="recorded_candidate",
                     controller_revision=config["grasp_controller_revision"],
                     grasp_control_stride=a.grasp_control_stride,
-                    config=config,physical_transition=True,
-                    physical_action={k:tr[k] for k in (
-                        "direction","start_tcp_local","end_tcp_local",
-                        "shift_m","rotation_rad","sampled_target_contact_peak_n"
-                    )},
+                    config=config,physical_transition=True,physical_action=physical_action,
                     transition_trace=tr["trace"],formal_ready=False,
                 )
-                write(a.out/"pair_spec.json",spec)
-                report.update(status="FIRST_PHYSICAL_HARD_PAIR_FOUND",reference_positive_count=1,
-                    changed_rounds_completed=r+1,first_hard_state_id=child["state_id"],
-                    support_change_deg=tr["support_change_deg"],pair_spec="pair_spec.json",
-                    physical_transition=True)
+                if a.action_spec:
+                    spec["action_sweep_source"]={"pair_spec":str(a.action_spec),"sha256":sha(a.action_spec)}
+                    pair_name=f"pair_spec_scale_{tr['action_scale']:.3f}.json"
+                    write(a.out/pair_name,spec);pair_specs.append(pair_name)
+                    if len(pair_specs)==1:write(a.out/"pair_spec.json",spec)
+                else:
+                    write(a.out/"pair_spec.json",spec)
+                    report.update(status="FIRST_PHYSICAL_HARD_PAIR_FOUND",reference_positive_count=1,
+                        changed_rounds_completed=r+1,first_hard_state_id=child["state_id"],
+                        support_change_deg=tr["support_change_deg"],pair_spec="pair_spec.json",
+                        physical_transition=True)
+                    write(a.out/"summary.json",report)
+                    print("RAL_FIRST_PHYSICAL_HARD_PAIR",child["object_id"],child["state_id"],flush=True)
+                    return 0
+            if a.action_spec:
+                report=aggregate()
+                report.update(status="AMPLITUDE_SWEEP_COMPLETE",reference_positive_count=1,
+                    changed_rounds_completed=1,physical_transition=True,
+                    amplitude_sweep_summary="amplitude_sweep_summary.json",
+                    amplitude_scales=action_scales.tolist(),source_action_spec_sha256=sha(a.action_spec),
+                    hard_pair_specs=pair_specs)
+                if pair_specs:
+                    report["first_hard_state_id"]=next(b["state_id"] for b in states if b["label"]=="HARD_BOUNDED")
+                    report["first_hard_pair_spec"]=pair_specs[0]
                 write(a.out/"summary.json",report)
-                print("RAL_FIRST_PHYSICAL_HARD_PAIR",child["object_id"],child["state_id"],flush=True)
+                print("RAL_AMPLITUDE_SWEEP_COMPLETE",json.dumps({k:v for k,v in report.items() if k not in ("object_counts",)}),flush=True)
                 return 0
         report=aggregate();report.update(status="PHYSICAL_HARD_PAIR_NOT_FOUND",
             reference_positive_count=1,changed_rounds_completed=a.rounds,physical_transition=True)
@@ -1519,7 +1605,7 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
         if a.tensor_ycb_test:return tensor_ycb_test()
         if a.foundation_test:return foundation_test()
         if a.experience_bank is not None:return experience_collect()
-        if a.from_positive:return from_positive_collect()
+        if a.from_positive or a.action_spec:return from_positive_collect()
         if a.seed_first:return seed_first_collect()
         if a.positive_replay:
             src=read(a.positive_replay)
