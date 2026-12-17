@@ -113,6 +113,7 @@ class TensorExecutor:
         object_start=(self.object_pose_fn()[:,:3].clone()
             if self.object_pose_fn is not None else torch.zeros((n,3),device=dev))
         max_object_displacement=torch.zeros(n,device=dev)
+        before_correction=torch.zeros(n,device=dev)
 
         def object_displacement():
             if self.object_pose_fn is None:return torch.zeros(n,device=dev)
