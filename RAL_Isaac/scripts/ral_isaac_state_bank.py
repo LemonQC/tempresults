@@ -430,8 +430,9 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
         samples=[]
         steps=0
         endpoint_servo_steps=0
-        object_start=(object_motion_reference.clone() if object_motion_reference is not None else world_pose()[:,:3].clone())
+        object_start=(object_motion_reference.clone() if object_motion_reference is not None else world_pose().clone())
         max_object_displacement=torch.zeros(n,device=device)
+        max_object_rotation_displacement=torch.zeros(n,device=device)
         for j,(goal,pp,qq) in enumerate(goals):
             if not bool(live.any()):break
             cur=robot.data.joint_pos[:,ctl.arm_ids].clone();delta=goal-cur
@@ -455,8 +456,11 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
                 pe=(now-pp).norm(dim=1);ae=orientation_error(qq,rot).norm(dim=1)
                 hit=live&(k+1>=dur)&(pe<.004)&(ae<.04)
                 streak=torch.where(hit,streak+1,torch.zeros_like(streak))
-                obj_disp=(world_pose()[:,:3]-object_start).norm(dim=1)
+                object_now=world_pose()
+                obj_disp=(object_now[:,:3]-object_start[:,:3]).norm(dim=1)
+                obj_rot=orientation_error(object_now[:,3:7],object_start[:,3:7]).norm(dim=1)
                 max_object_displacement=torch.maximum(max_object_displacement,obj_disp)
+                max_object_rotation_displacement=torch.maximum(max_object_rotation_displacement,obj_rot)
                 if steps%16==0 and bool(live.any()):
                     sampled_forces=forces(live)
                     peak_contact_sides=torch.maximum(peak_contact_sides,sampled_forces)
@@ -465,7 +469,7 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
                     first_contact_step=torch.where((first_contact_step<0)&contacted,
                         torch.full_like(first_contact_step,steps),first_contact_step)
                     contact_samples.append(dict(step=steps,forces_n=cpu(sampled_forces),
-                        object_displacement_m=cpu(obj_disp)))
+                        object_displacement_m=cpu(obj_disp),object_rotation_displacement_rad=cpu(obj_rot)))
                 if name in ("pregrasp","approach"):
                     live&=obj_disp<=.025
                 if trace is not None and k%4==0:
@@ -499,8 +503,11 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
                 valid=(torch.isfinite(now).all(1)&torch.isfinite(rot).all(1)&
                     torch.isfinite(pe)&torch.isfinite(ae)&(z>=-.001)&(path_error<.012))
                 correction_live&=valid
-                obj_disp=(world_pose()[:,:3]-object_start).norm(dim=1)
+                object_now=world_pose()
+                obj_disp=(object_now[:,:3]-object_start[:,:3]).norm(dim=1)
+                obj_rot=orientation_error(object_now[:,3:7],object_start[:,3:7]).norm(dim=1)
                 max_object_displacement=torch.maximum(max_object_displacement,obj_disp)
+                max_object_rotation_displacement=torch.maximum(max_object_rotation_displacement,obj_rot)
                 if name in ("pregrasp","approach"):
                     correction_live&=obj_disp<=.025
                 hit=correction_live&(pe<.004)&(ae<.04)
@@ -541,7 +548,7 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
                     first_contact_step=torch.where((first_contact_step<0)&contacted,
                         torch.full_like(first_contact_step,steps),first_contact_step)
                     contact_samples.append(dict(step=steps,forces_n=cpu(sampled_forces),
-                        object_displacement_m=cpu(obj_disp)))
+                        object_displacement_m=cpu(obj_disp),object_rotation_displacement_rad=cpu(obj_rot)))
                 if name in ("pregrasp","approach"):
                     correction_live&=obj_disp<=.025
             corrected=correction_live&(correction_streak>=3)
@@ -553,7 +560,9 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
                 endpoint_error_before_correction_m=cpu(before_correction)))
         pp,qq,_=ctl.tcp_pose();pe=(pp-gp).norm(dim=1);ae=orientation_error(gq,qq).norm(dim=1)
         result=live&(pe<.006)&(ae<.05)&(clearance(pp,qq)>=-.001)
-        final_object_displacement=(world_pose()[:,:3]-object_start).norm(dim=1)
+        final_object_pose=world_pose()
+        final_object_displacement=(final_object_pose[:,:3]-object_start[:,:3]).norm(dim=1)
+        final_object_rotation_displacement=orientation_error(final_object_pose[:,3:7],object_start[:,3:7]).norm(dim=1)
         return result,dict(phase=name,controller="cartesian_joint",steps=steps,success=cpu(result),plan_success=cpu(planned),
             planned_segments=segments,plan_attempts=plan_attempts,plan_records=plan_records,
             endpoint_servo_steps=endpoint_servo_steps,tracking_samples=samples,min_finger_z_m=cpu(min_z),
@@ -561,7 +570,9 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
             peak_sampled_target_contact_n=cpu(peak_contact),peak_target_contact_forces_n=cpu(peak_contact_sides),
             first_target_contact_step=cpu(first_contact_step),contact_samples=contact_samples,
             object_displacement_m=cpu(final_object_displacement),
+            object_rotation_displacement_rad=cpu(final_object_rotation_displacement),
             max_object_displacement_m=cpu(max_object_displacement),
+            max_object_rotation_displacement_rad=cpu(max_object_rotation_displacement),
             object_motion_abort_threshold_m=.025,wall_seconds=time.monotonic()-start)
     def joint_grasp_phase(name,gp,gq,active,trace=None):
         if a.tensor_executor:
@@ -955,7 +966,7 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
                     options[i][k]["endpoint_preflight"]=bool(preflight[i])
                 live&=preflight
             before=world_pose()
-            object_motion_reference=before[:,:3].clone()
+            object_motion_reference=before.clone()
             live,d=grasp_phase("pregrasp",gp-.10*direction,gq,live,100);stages.append(d)
             pre_ok=live.clone()
             live,d=grasp_phase("approach",gp,gq,live,80);stages.append(d)
@@ -978,8 +989,10 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
                         first_close_contact_step=torch.where(
                             (first_close_contact_step<0)&contacted,
                             torch.full_like(first_close_contact_step,j+1),first_close_contact_step)
+                        close_pose_now=world_pose()
                         close_force_trace.append(dict(step=j+1,forces_n=cpu(sampled_close_forces),
-                            object_displacement_m=cpu((world_pose()[:,:3]-before[:,:3]).norm(dim=1))))
+                            object_displacement_m=cpu((close_pose_now[:,:3]-before[:,:3]).norm(dim=1)),
+                            object_rotation_displacement_rad=cpu(orientation_error(close_pose_now[:,3:7],before[:,3:7]).norm(dim=1))))
                 close_f=forces(live);live&=(close_f>.1).all(1);close_ok=live.clone()
                 if bool(live.any()):
                     lift=gp.clone();lift[:,2]+=.10
@@ -1037,7 +1050,8 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
                     peak_close_forces_n=cpu(peak_close_forces[i]),
                     first_close_contact_step=int(first_close_contact_step[i]),
                     close_force_trace=[dict(step=x["step"],forces_n=x["forces_n"][i],
-                        object_displacement_m=x["object_displacement_m"][i]) for x in close_force_trace],
+                        object_displacement_m=x["object_displacement_m"][i],
+                        object_rotation_displacement_rad=x["object_rotation_displacement_rad"][i]) for x in close_force_trace],
                     lift_m=float(final[i,2]-before[i,2]),hold_steps=int(run[i]))
                 plan_results={};execution_results={}
                 for stage in stages:
