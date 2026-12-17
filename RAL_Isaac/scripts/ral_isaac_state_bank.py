@@ -21,6 +21,7 @@ def write(path,data):
     atomic_write(path,clean(data))
 from ral_isaac_sr5_control import orientation_error, quat_apply
 from ral_isaac_primitives import assemble
+from ral_action_transfer import assess_support_transfer, quat_wxyz_to_matrix, transfer_support_tangent
 
 @torch.no_grad()
 def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt,manifest_hash,contract_hash,joint_ik=None):
@@ -549,8 +550,9 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
     if a.from_positive or a.action_spec:
         config["physical_transition_protocol"]="joint_cartesian_contact_sweep_v1" if a.grasp_controller=="joint" else "cartesian_contact_sweep_v1"
     if a.action_spec:
-        config["action_sweep_protocol"]="fixed_start_direction_scaled_displacement_v1"
-        config["action_sweep_frame"]="target_positive_object_local" if a.from_positive is not None else "source_environment_local"
+        config["action_sweep_protocol"]="support_tangent_fixed_start_scaled_displacement_v1" if a.from_positive is not None else "fixed_start_direction_scaled_displacement_v1"
+        config["action_sweep_frame"]="support_tangent_object_frame_v1" if a.from_positive is not None else "source_environment_local"
+        if a.from_positive is not None:config["action_transfer_preflight"]="asset_support_corridor_plus_continuous_joint_ik_v1"
     if a.tensor_executor:
         config["grasp_controller_revision"]="tensor_free_transit_cartesian_v1"
         config["proposal_repeats"]=a.proposal_repeats
@@ -1323,19 +1325,9 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
             if np.linalg.norm(delta_template/distance_template-direction_template/direction_norm)>.02:
                 raise ValueError("Action spec direction does not match its recorded TCP endpoints")
             start=start_template.copy();end=end_template.copy();direction=direction_template/direction_norm
+            template_pose=np.asarray(template_parent.get("pose_local"),dtype=np.float64).reshape(7)
             if a.from_positive is not None:
-                template_pose=np.asarray(template_parent.get("pose_local"),dtype=np.float64).reshape(7)
                 target_pose=np.asarray(parent.get("pose_local"),dtype=np.float64).reshape(7)
-                def quat_wxyz_to_matrix(q):
-                    q=np.asarray(q,dtype=np.float64).reshape(4)
-                    qnorm=float(np.linalg.norm(q))
-                    if not np.isfinite(q).all() or qnorm<1e-8:raise ValueError("Invalid object quaternion in positive reference")
-                    w,x,y,z=q/qnorm
-                    return np.asarray([
-                        [1-2*(y*y+z*z),2*(x*y-z*w),2*(x*z+y*w)],
-                        [2*(x*y+z*w),1-2*(x*x+z*z),2*(y*z-x*w)],
-                        [2*(x*z-y*w),2*(y*z+x*w),1-2*(x*x+y*y)],
-                    ],dtype=np.float64)
                 R_template=quat_wxyz_to_matrix(template_pose[3:7])
                 R_target=quat_wxyz_to_matrix(target_pose[3:7])
                 relative_rotation=R_template.T@R_target
@@ -1344,14 +1336,15 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
                 parent_translation_delta_m=float(np.linalg.norm(target_pose[:3]-template_pose[:3]))
                 if parent_translation_delta_m<.01 and parent_rotation_delta_deg<5.:
                     raise ValueError("Target Positive is not geometrically distinct enough from the action-template parent")
-                start_object=R_template.T@(start_template-template_pose[:3])
-                end_object=R_template.T@(end_template-template_pose[:3])
-                start=target_pose[:3]+R_target@start_object
-                end=target_pose[:3]+R_target@end_object
-                direction=R_target@(R_template.T@direction)
-                direction=direction/max(float(np.linalg.norm(direction)),1e-8)
+                transferred=transfer_support_tangent(
+                    template_pose,target_pose,start_template,end_template,
+                    support_normal=(0.,0.,1.),
+                )
+                start=np.asarray(transferred["start"],dtype=np.float64)
+                end=np.asarray(transferred["end"],dtype=np.float64)
+                direction=np.asarray(transferred["direction"],dtype=np.float64)
                 action_transform=dict(
-                    frame="target_positive_object_local",
+                    frame="support_tangent_object_frame_v1",
                     template_parent_state_id=template_parent["state_id"],
                     target_parent_state_id=parent["state_id"],
                     template_parent_pose_local=template_pose.tolist(),
@@ -1363,6 +1356,7 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
                     transformed_start_tcp_local=start.tolist(),
                     transformed_end_tcp_local=end.tolist(),
                     transformed_direction=direction.tolist(),
+                    transfer_diagnostics=transferred["diagnostics"],
                 )
             else:
                 action_transform=dict(
@@ -1396,6 +1390,146 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
         if a.rank_offset!=0:raise ValueError("Use all ranked candidates from the original protocol")
         if a.grasp_controller=="joint" and (a.robot_dynamics!="gomp" or not a.cartesian_plan):
             raise ValueError("Joint physical reverse requires the validated GOMP dynamics + Cartesian path controller")
+        transfer_preflight=None
+        preflight_ok=torch.ones(n,dtype=torch.bool,device=device)
+        if a.action_spec and a.from_positive is not None:
+            if joint_ik is None:
+                raise RuntimeError("Support-constrained action transfer requires the calibrated JointIK model")
+            object_corners=np.asarray(cpu(corners[0]),dtype=np.float64).reshape(-1,3)
+            R_target=quat_wxyz_to_matrix(target_pose[3:7])
+            target_vertices=target_pose[:3]+(R_target@object_corners.T).T
+            start_world=t(start).reshape(1,3)+o
+            end_world=t(fixed_actions[:,1,:])+o
+            finger_clearances=clearance(start_world,down)
+            geometry_checks=[]
+            for i,scale in enumerate(action_scales):
+                check=assess_support_transfer(
+                    start,start+float(scale)*(end-start),target_pose,object_corners,
+                    support_normal=(0.,0.,1.),support_plane_offset=0.,
+                    finger_clearance_m=float(finger_clearances[i]),
+                )
+                geometry_checks.append(check)
+            geometry_ok=torch.tensor([bool(x["accepted"]) for x in geometry_checks],dtype=torch.bool,device=device)
+
+            def preflight_joint_path(path_targets,active):
+                ids=torch.arange(n,device=device)
+                full=t(parent["joint_pos"]).reshape(1,-1).expand(n,-1).clone()
+                current=full[:,ctl.arm_ids].clone()
+                p_local,q_prev,_=joint_ik.fk(current,ids)
+                p_prev=p_local+o
+                prev=current
+                planned=active.clone()
+                failure_stage=[None]*n
+                failure_segment=[None]*n
+                failure_reason=[None]*n
+                stage_records=[]
+                for stage_name,gp in path_targets:
+                    if not bool(planned.any()):break
+                    qg=torch.where((q_prev*down).sum(1,keepdim=True)<0,-down,down)
+                    distance=(gp-p_prev).norm(dim=1)
+                    angle=orientation_error(qg,q_prev).norm(dim=1)
+                    needed=torch.maximum((distance/.025).ceil(),(angle/.15).ceil())
+                    segments=max(1,min(48,int(needed[planned].max().item())))
+                    stage_start=planned.clone()
+                    records=[]
+                    for j in range(1,segments+1):
+                        f=j/segments
+                        pp=p_prev+f*(gp-p_prev)
+                        qq=(1-f)*q_prev+f*qg
+                        qq=qq/qq.norm(dim=1,keepdim=True).clamp_min(1e-9)
+                        goal,ok,pe,ae,it=joint_ik.solve_near(pp-o,qq,prev,planned)
+                        wrapped=goal+torch.round((prev-goal)/(2*math.pi))*(2*math.pi)
+                        within=(wrapped>=lim[...,0])&(wrapped<=lim[...,1])
+                        goal=torch.where(within,wrapped,goal)
+                        branch=(goal-prev).abs().amax(1)
+                        clear=torch.full((n,),float("inf"),device=device)
+                        line_error=torch.zeros(n,device=device)
+                        for u in (.2,.4,.6,.8,1.):
+                            qp=prev+u*(goal-prev)
+                            fp,fq,_=joint_ik.fk(qp,ids)
+                            clear=torch.minimum(clear,clearance(fp+o,fq))
+                            line_error=torch.maximum(line_error,((fp+o)-(p_prev+u*(pp-p_prev))).norm(dim=1))
+                        good=planned&ok&(branch<.45)&(clear>=.002)&(line_error<.012)
+                        failed=planned&~good
+                        for idx0 in torch.where(failed)[0].tolist():
+                            why=[]
+                            if not bool(ok[idx0]):why.append("IK_UNSOLVED")
+                            if float(branch[idx0])>=.45:why.append("JOINT_BRANCH_DISCONTINUITY")
+                            if float(clear[idx0])<.002:why.append("FINGER_SUPPORT_CLEARANCE_LOW")
+                            if float(line_error[idx0])>=.012:why.append("CARTESIAN_LINE_DEVIATION")
+                            failure_stage[idx0]=stage_name
+                            failure_segment[idx0]=j
+                            failure_reason[idx0]="|".join(why) if why else "JOINT_PATH_REJECTED"
+                        records.append(dict(
+                            segment=j,ik_solved=cpu(ok),joint_step_rad=cpu(branch),
+                            planned_min_finger_z_m=cpu(clear),planned_line_error_m=cpu(line_error),
+                            ik_position_error_m=cpu(pe),ik_rotation_error_rad=cpu(ae),
+                            accepted=cpu(good),
+                        ))
+                        planned=good
+                        prev=torch.where(planned[:,None],goal,prev)
+                        p_prev=pp
+                        q_prev=qq
+                        if not bool(planned.any()):break
+                    stage_records.append(dict(
+                        stage=stage_name,segments=segments,
+                        active_before=cpu(stage_start),accepted=cpu(planned),
+                        plan_records=records,
+                    ))
+                    p_prev=gp
+                    q_prev=qg
+                return planned,dict(
+                    accepted=cpu(planned),failure_stage=failure_stage,
+                    failure_segment=failure_segment,failure_reason=failure_reason,
+                    stages=stage_records,
+                )
+
+            high=start_world.clone()
+            high[:,2]=torch.maximum(
+                torch.full_like(high[:,2],float(target_vertices[:,2].max())+.12)+o[:,2],
+                torch.full_like(high[:,2],.25),
+            )
+            path_targets=[("perturb_high",high),("perturb_precontact",start_world)]
+            for k in range(1,5):
+                path_targets.append((f"perturb_sweep_{k}",start_world+(end_world-start_world)*(k/4.)))
+            retreat=end_world.clone()
+            retreat[:,2]=torch.maximum(retreat[:,2],torch.full_like(retreat[:,2],.29))
+            path_targets.extend((("perturb_retreat",retreat),("return_observe_home",home_p)))
+            ik_ok,ik_report=preflight_joint_path(path_targets,geometry_ok)
+            preflight_ok=geometry_ok&ik_ok
+            worlds=[]
+            for i,scale in enumerate(action_scales):
+                reasons=list(geometry_checks[i]["reasons"])
+                if bool(geometry_ok[i]) and not bool(ik_ok[i]):
+                    why=ik_report["failure_reason"][i] or "JOINT_PATH_REJECTED"
+                    reasons.append("IK_PREFLIGHT:"+why)
+                worlds.append(dict(
+                    env=envs[i],amplitude_scale=float(scale),
+                    geometry_accepted=bool(geometry_ok[i]),
+                    ik_accepted=bool(ik_ok[i]),
+                    accepted=bool(preflight_ok[i]),
+                    status="READY" if bool(preflight_ok[i]) else "TRANSFER_INFEASIBLE",
+                    reasons=reasons,geometry=geometry_checks[i],
+                    ik_failure_stage=ik_report["failure_stage"][i],
+                    ik_failure_segment=ik_report["failure_segment"][i],
+                    ik_failure_reason=ik_report["failure_reason"][i],
+                ))
+            transfer_preflight=dict(
+                protocol="support_tangent_action_transfer_preflight_v1",
+                status="READY" if bool(preflight_ok.all()) else "PARTIALLY_READY" if bool(preflight_ok.any()) else "NO_FEASIBLE_TRANSFER",
+                action_frame=action_transform["frame"],
+                source_pair_spec=str(a.action_spec),
+                target_positive_state_id=parent["state_id"],
+                template_positive_state_id=template_parent["state_id"],
+                support_plane=dict(normal_environment=[0.,0.,1.],offset_m=0.),
+                transfer_geometry=action_transform,
+                geometry_proxy="asset oriented-box corners; not a mesh collision checker",
+                joint_ik=dict(model="calibrated JointIK + continuous Cartesian waypoint checks",**ik_report),
+                worlds=worlds,
+                physical_action_started=False,
+            )
+            write(a.out/"action_transfer_preflight.json",transfer_preflight)
+            progress("action_transfer_preflight",ready=int(preflight_ok.sum()),requested=n)
         if a.action_spec:
             src["action_sweep_source"]={"path":str(a.action_spec),"sha256":sha(a.action_spec),"scales":action_scales.tolist(),
                 "frame":action_transform["frame"],"transform":action_transform}
@@ -1412,7 +1546,7 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
             snap=snapshot()
             pose=t(parent["pose_local"]).reshape(1,7).expand(n,-1).clone();pose[:,:3]+=o
             snap["pose"]=pose;snap["joints"]=t(parent["joint_pos"]).reshape(1,-1).expand(n,-1).clone()
-            parents=[parent["state_id"]]*n
+            parents=[parent["state_id"] if bool(preflight_ok[i]) else None for i in range(n)]
             if case.enabled and r<a.case_rounds:case.start(folder.name,list(range(n)))
             progress("physical_reverse_probe",reference_state=parent["state_id"],requested=n)
             # capture_before=True routes every contact-sweep segment through the
@@ -1424,6 +1558,9 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
             states,_=evaluate(folder,valid,"physical_reverse",parents,a.seed+1000*r,settle)
             case.close(states)
             trace=read(folder/"physical_transition_trace.json")
+            if transfer_preflight is not None:
+                trace["action_transfer_preflight"]=transfer_preflight
+                write(folder/"physical_transition_trace.json",trace)
             by={b["env"]:b for b in states}
             transitions=[]
             for i,e in enumerate(envs):
@@ -1441,7 +1578,10 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
                     shift_m=float(shift[i]),rotation_rad=float(rot[i]),
                     support_change_deg=support_change,
                     child_label=child["label"] if child else None,
-                    kind="physical_reverse",physical_transition=True,
+                    kind="physical_reverse" if bool(valid[i]) else "physical_reverse_not_accepted",
+                    physical_transition=bool(valid[i]),
+                    transfer_preflight_accepted=(bool(preflight_ok[i]) if transfer_preflight is not None else True),
+                    transfer_preflight_reasons=(transfer_preflight["worlds"][i]["reasons"] if transfer_preflight is not None else []),
                     trace=str((folder/"physical_transition_trace.json").relative_to(a.out)),
                     trace_env_index=i,direction=trace["direction"][i],
                     action_scale=float(action_scales[i]) if action_scales is not None else None,
@@ -1461,14 +1601,19 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
                 sweep_results=[]
                 for i,e in enumerate(envs):
                     tr=transitions[i];child=state_by_env.get(e)
+                    preflight_world=transfer_preflight["worlds"][i] if transfer_preflight is not None else None
+                    fallback_label=("TRANSFER_INFEASIBLE" if preflight_world is not None and not preflight_world["accepted"] else "NOT_ACCEPTED_PHYSICAL_TRANSITION")
                     sweep_results.append(dict(
                         amplitude_scale=float(action_scales[i]),env=e,accepted=bool(tr["accepted"]),
+                        transfer_preflight_accepted=(preflight_world["accepted"] if preflight_world is not None else True),
+                        transfer_preflight_status=(preflight_world["status"] if preflight_world is not None else "NOT_REQUIRED"),
+                        transfer_preflight_reasons=(preflight_world["reasons"] if preflight_world is not None else []),
                         action_distance_m=float(np.linalg.norm(np.asarray(tr["end_tcp_local"])-np.asarray(tr["start_tcp_local"]))),
                         start_tcp_local=tr["start_tcp_local"],end_tcp_local=tr["end_tcp_local"],direction=tr["direction"],
                         shift_m=tr["shift_m"],rotation_rad=tr["rotation_rad"],support_change_deg=tr["support_change_deg"],
                         sampled_target_contact_peak_n=tr["sampled_target_contact_peak_n"],
                         child_state_id=child["state_id"] if child else None,
-                        child_label=child["label"] if child else "NOT_ACCEPTED_PHYSICAL_TRANSITION",
+                        child_label=child["label"] if child else fallback_label,
                         eligible_count=child["eligible_count"] if child else None,
                         trials=child["trials"] if child else [],
                         cloud=child.get("cloud") if child else None,views=child.get("views") if child else None,
@@ -1480,14 +1625,15 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
                     protocol="ral_fixed_action_amplitude_sweep_v1",status="COMPLETE",formal_ready=False,
                     source_pair_spec=str(a.action_spec),source_pair_spec_sha256=sha(a.action_spec),
                     parent_state_id=parent["state_id"],object_id=parent["object_id"],
-                    action_frame=action_transform["frame"],action_transform=action_transform,
+                    action_frame=action_transform["frame"],action_transfer_protocol="support_tangent_object_frame_v1",
+                    action_transform=action_transform,transfer_preflight="action_transfer_preflight.json",
                     template_start_tcp_local=source_action["start_tcp_local"],template_end_tcp_local=source_action["end_tcp_local"],
                     baseline_start_tcp_local=action_transform["transformed_start_tcp_local"],
                     baseline_end_tcp_local=action_transform["transformed_end_tcp_local"],
                     baseline_direction=action_transform["transformed_direction"],
                     baseline_distance_m=float(np.linalg.norm(np.asarray(action_transform["transformed_end_tcp_local"])-np.asarray(action_transform["transformed_start_tcp_local"]))),
                     amplitude_scales=action_scales.tolist(),label_counts=label_counts,results=sweep_results,
-                    note="All worlds replay the same independently verified target positive. The recorded source action is transformed from the template parent's object-local frame into the target positive's object-local frame; each scale multiplies only endpoint displacement. NOT_ACCEPTED_PHYSICAL_TRANSITION is not a graspability label; no grasp evaluation was run for that world."
+                    note="All worlds replay the same independently verified target positive. The recorded action is transferred through a shared support-tangent object frame: in-plane start coordinates and support-relative height are preserved, while the push direction remains tangent to the environment support plane. Geometry uses the asset oriented-box proxy and is not a mesh collision checker; every amplitude also passes a no-motion continuous JointIK path preflight. TRANSFER_INFEASIBLE and NOT_ACCEPTED_PHYSICAL_TRANSITION are not graspability labels."
                 ))
             report=aggregate()
             print("RAL_REVERSE_PROGRESS",json.dumps(dict(
