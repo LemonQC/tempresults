@@ -4,13 +4,13 @@
 # Phase 2 transfers the previous physical HARD-producing action into the new object's frame
 # and runs the same six fixed-action amplitude levels. No PPO or training is started.
 set -euo pipefail
-cd "$(dirname -- "\${BASH_SOURCE[0]}")/.."
+cd "$(dirname -- "${BASH_SOURCE[0]}")/.."
 
-PY="\${PYTHON_BIN:-python}"
-OUT_ROOT="\${OUT_ROOT:-reports/fexec_replication_seen002_v1}"
-ACTION_SPEC="\${ACTION_SPEC:-reports/fexec_amplitude_seen002_v1/pair_spec_scale_0.500.json}"
-FIRST_POSITIVE_ROUNDS="\${FIRST_POSITIVE_ROUNDS:-60}"
-MIN_FREE_GPU_MB="\${MIN_FREE_GPU_MB:-10000}"
+PY="${PYTHON_BIN:-python}"
+OUT_ROOT="${OUT_ROOT:-reports/fexec_replication_seen002_v1}"
+ACTION_SPEC="${ACTION_SPEC:-reports/fexec_amplitude_seen002_v1/pair_spec_scale_0.500.json}"
+FIRST_POSITIVE_ROUNDS="${FIRST_POSITIVE_ROUNDS:-60}"
+MIN_FREE_GPU_MB="${MIN_FREE_GPU_MB:-10000}"
 NUM_ENVS=6
 
 if [[ -e "$OUT_ROOT" ]]; then
@@ -28,8 +28,8 @@ if (( FIRST_POSITIVE_ROUNDS < 1 || FIRST_POSITIVE_ROUNDS > 240 )); then
   exit 2
 fi
 
-RAL_MUJOCO_ROOT="\${RAL_MUJOCO_ROOT:-}"
-ROBOT_URDF="\${ROBOT_URDF:-}"
+RAL_MUJOCO_ROOT="${RAL_MUJOCO_ROOT:-}"
+ROBOT_URDF="${ROBOT_URDF:-}"
 if [[ -z "$RAL_MUJOCO_ROOT" ]]; then
   for root in ../RAL_MuJoCo ../../RAL_MuJoCo; do
     if [[ -f "$root/RobotSR5/source/assembled_portable.urdf" ]]; then
@@ -51,9 +51,9 @@ if [[ -z "$RAL_MUJOCO_ROOT" ]]; then
   exit 2
 fi
 
-GRASPNET_PYTHON="\${GRASPNET_PYTHON:-$HOME/miniconda3/envs/ral/bin/python}"
-GRASPNET_ROOT="\${GRASPNET_ROOT:-$RAL_MUJOCO_ROOT/third_party/graspnet-baseline}"
-GRASPNET_CHECKPOINT="\${GRASPNET_CHECKPOINT:-$GRASPNET_ROOT/checkpoint-rs.tar}"
+GRASPNET_PYTHON="${GRASPNET_PYTHON:-$HOME/miniconda3/envs/ral/bin/python}"
+GRASPNET_ROOT="${GRASPNET_ROOT:-$RAL_MUJOCO_ROOT/third_party/graspnet-baseline}"
+GRASPNET_CHECKPOINT="${GRASPNET_CHECKPOINT:-$GRASPNET_ROOT/checkpoint-rs.tar}"
 if [[ ! -x "$GRASPNET_PYTHON" || ! -d "$GRASPNET_ROOT" || ! -f "$GRASPNET_CHECKPOINT" ]]; then
   echo "GraspNet preflight paths are invalid."
   echo "GRASPNET_PYTHON=$GRASPNET_PYTHON"
@@ -78,14 +78,14 @@ bash -n "$0"
 if command -v nvidia-smi >/dev/null 2>&1; then
   FREE_GPU_MB="$(nvidia-smi --id=0 --query-gpu=memory.free --format=csv,noheader,nounits | head -n1 | tr -d ' ')"
   if [[ "$FREE_GPU_MB" =~ ^[0-9]+$ ]] && (( FREE_GPU_MB < MIN_FREE_GPU_MB )); then
-    echo "GPU 0 has only \${FREE_GPU_MB} MiB free; need at least \${MIN_FREE_GPU_MB} MiB."
+    echo "GPU 0 has only ${FREE_GPU_MB} MiB free; need at least ${MIN_FREE_GPU_MB} MiB."
     echo "Wait for the current GPU workload to finish; do not terminate it blindly."
     exit 3
   fi
 fi
 
 echo "=== GraspNet preflight ==="
-PYTHONPATH="$PWD/scripts\${PYTHONPATH:+:$PYTHONPATH}" "$GRASPNET_PYTHON" - "$GRASPNET_ROOT" "$GRASPNET_CHECKPOINT" <<'PY'
+PYTHONPATH="$PWD/scripts${PYTHONPATH:+:$PYTHONPATH}" "$GRASPNET_PYTHON" - "$GRASPNET_ROOT" "$GRASPNET_CHECKPOINT" <<'PY'
 import argparse, sys
 from ral_isaac_graspnet_worker import GraspNetProvider
 args = argparse.Namespace(
@@ -135,7 +135,7 @@ echo
 echo "=== Phase 1: find an independent physically verified Positive ==="
 POSITIVE_OUT="$OUT_ROOT/positive_search"
 "$PY" -u scripts/ral_isaac_state_collect.py \
-  "\${COMMON_ARGS[@]}" \
+  "${COMMON_ARGS[@]}" \
   --rounds "$FIRST_POSITIVE_ROUNDS" \
   --seed 53173 \
   --first-positive \
@@ -172,7 +172,7 @@ echo
 echo "=== Phase 2: transfer the old HARD-producing action into the new object's frame ==="
 SWEEP_OUT="$OUT_ROOT/action_sweep"
 "$PY" -u scripts/ral_isaac_state_collect.py \
-  "\${COMMON_ARGS[@]}" \
+  "${COMMON_ARGS[@]}" \
   --rounds 1 \
   --seed 63173 \
   --from-positive "$POSITIVE_OUT/first_positive.json" \
