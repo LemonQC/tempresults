@@ -416,7 +416,7 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
             plan_records.extend(attempt_records)
             plan_attempts.append(dict(attempt=attempt,segments=segments,
                 active_worlds=int(active.sum()),planned_worlds=int(planned.sum())))
-            if bool((~active|planned).all()) or segments>=max_plan_segments or attempt>=4:
+            if bool((~active|planned).all()) or segments>=max_plan_segments or attempt>=7:
                 break
             segments=min(max_plan_segments,segments*2)
         progress(name,controller="cartesian_joint",active=int(active.sum()),planned=int(planned.sum()),segments=segments)
@@ -1003,12 +1003,12 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
                     status="PLAN_REJECTED_PREGRASP"
                 elif pre_plan is False:
                     status="PLAN_REJECTED_PREGRASP"
+                elif float(moved[i])>.025:
+                    status="APPROACH_DISPLACED"
                 elif not bool(pre_ok[i]):
                     status="TRACKING_FAILED_PREGRASP"
                 elif approach_plan is False:
                     status="PLAN_REJECTED_APPROACH"
-                elif float(moved[i])>.025:
-                    status="APPROACH_DISPLACED"
                 elif not bool(approach_ok[i]):
                     status="TRACKING_FAILED_APPROACH"
                 elif not bool(close_ok[i]):
