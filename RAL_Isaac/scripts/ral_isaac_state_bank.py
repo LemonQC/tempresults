@@ -454,6 +454,12 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
                 targets=torch.where(live[:,None],ref,robot.data.joint_pos[:,ctl.arm_ids])
                 robot.set_joint_position_target(targets,joint_ids=ctl.arm_ids);physics();steps+=1
                 now,rot,_=ctl.tcp_pose()
+                post_z=clearance(now,rot);min_z=torch.minimum(min_z,post_z)
+                post_along=((now-seg_start)*seg_vector).sum(1)/seg_sq
+                post_nearest=seg_start+post_along.clamp(0.,1.)[:,None]*seg_vector
+                post_path_error=(now-post_nearest).norm(dim=1)
+                peak_path_error=torch.maximum(peak_path_error,post_path_error)
+                live&=torch.isfinite(now).all(1)&torch.isfinite(rot).all(1)&(post_z>=-.001)&(post_path_error<.012)
                 pe=(now-pp).norm(dim=1);ae=orientation_error(qq,rot).norm(dim=1)
                 hit=live&(k+1>=dur)&(pe<.004)&(ae<.04)
                 streak=torch.where(hit,streak+1,torch.zeros_like(streak))
@@ -530,6 +536,12 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
                 robot.set_joint_position_target(targets,joint_ids=ctl.arm_ids)
                 physics();steps+=1;correction_steps+=1;endpoint_servo_steps+=1
                 now,rot,_=ctl.tcp_pose()
+                post_z=clearance(now,rot);min_z=torch.minimum(min_z,post_z)
+                post_along=((now-seg_start)*seg_vector).sum(1)/seg_sq
+                post_nearest=seg_start+post_along.clamp(0.,1.)[:,None]*seg_vector
+                post_path_error=(now-post_nearest).norm(dim=1)
+                peak_path_error=torch.maximum(peak_path_error,post_path_error)
+                correction_live&=torch.isfinite(now).all(1)&torch.isfinite(rot).all(1)&(post_z>=-.001)&(post_path_error<.012)
                 pe=(now-pp).norm(dim=1);ae=orientation_error(qq,rot).norm(dim=1)
                 if correction_steps%16==0 or c==95:
                     samples.append(dict(segment=j+1,step=steps,controller="damped_least_squares_endpoint_correction",
