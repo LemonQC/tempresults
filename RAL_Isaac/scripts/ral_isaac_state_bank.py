@@ -613,10 +613,10 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
         rc=proc.poll()
         try:
             log.flush()
-            tail="\\n".join(Path(log.name).read_text(errors="replace").splitlines()[-40:])
+            tail="\n".join(Path(log.name).read_text(errors="replace").splitlines()[-40:])
         except Exception as exc:
             tail="(could not read daemon log: "+repr(exc)+")"
-        return RuntimeError("GraspNet daemon exited (returncode="+str(rc)+"); log="+str(log.name)+"; tail:\\n"+tail)
+        return RuntimeError("GraspNet daemon exited (returncode="+str(rc)+"); log="+str(log.name)+"; tail:\n"+tail)
     def predict(folder,seed):
         output=(folder/"graspnet_candidates.json").resolve()
         if output.exists():output.unlink()
