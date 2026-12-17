@@ -538,8 +538,11 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
                         velocity_radps=cpu(robot.data.joint_vel[:,ctl.arm_ids]),
                         estimated_computed_effort_nm=cpu(robot.data.computed_torque[:,ctl.arm_ids]),
                         estimated_applied_effort_nm=cpu(robot.data.applied_torque[:,ctl.arm_ids])))
-                obj_disp=(world_pose()[:,:3]-object_start).norm(dim=1)
+                object_now=world_pose()
+                obj_disp=(object_now[:,:3]-object_start[:,:3]).norm(dim=1)
+                obj_rot=orientation_error(object_now[:,3:7],object_start[:,3:7]).norm(dim=1)
                 max_object_displacement=torch.maximum(max_object_displacement,obj_disp)
+                max_object_rotation_displacement=torch.maximum(max_object_rotation_displacement,obj_rot)
                 if steps%16==0 and bool(correction_live.any()):
                     sampled_forces=forces(correction_live)
                     peak_contact_sides=torch.maximum(peak_contact_sides,sampled_forces)
@@ -549,6 +552,8 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
                         torch.full_like(first_contact_step,steps),first_contact_step)
                     contact_samples.append(dict(step=steps,forces_n=cpu(sampled_forces),
                         object_displacement_m=cpu(obj_disp),object_rotation_displacement_rad=cpu(obj_rot)))
+                if name in ("pregrasp","approach"):
+                    correction_live&=obj_disp<=.025
                 if name in ("pregrasp","approach"):
                     correction_live&=obj_disp<=.025
             corrected=correction_live&(correction_streak>=3)
