@@ -1,9 +1,10 @@
 """Shared GPU tensor motion executor for SR5.
 
-No per-environment Python control loop or simulator state writes during motion.
+No per-environment Python motion loop or simulator state writes during motion.
 Free-space transit: endpoint IK + sampled joint interpolation clearance.
-Contact-sensitive phases: continuous Cartesian IK waypoints.
-This is a table-clearance planner, not a complete mesh collision planner.
+Contact-sensitive phases: continuous Cartesian IK waypoints and endpoint servo.
+Target contact and candidate-wide object motion are monitored, but this is not
+a complete mesh collision planner.
 """
 import math,time
 import torch
