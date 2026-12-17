@@ -686,8 +686,12 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
         config["action_sweep_frame"]="support_tangent_object_frame_v1" if a.from_positive is not None else "source_environment_local"
         if a.from_positive is not None:config["action_transfer_preflight"]="asset_support_corridor_plus_continuous_joint_ik_v1"
     if a.tensor_executor:
-        config["grasp_controller_revision"]="tensor_free_transit_cartesian_v1"
+        config["grasp_controller_revision"]="tensor_free_transit_cartesian_v2_adaptive_servo_contact"
         config["proposal_repeats"]=a.proposal_repeats
+        config["tensor_plan_refinement"]="adaptive_doubling_max48_v1"
+        config["tensor_endpoint_servo_steps"]=96
+        config["tensor_contact_sample_stride"]=16
+        config["tensor_object_motion_abort_m"]=.025
     if a.foundation_test:config["foundation_fixture"]="cuboid_45x40x60mm_density600"
     if a.experience_bank is not None:
         config["experience_source"]=str(a.experience_bank.resolve())
