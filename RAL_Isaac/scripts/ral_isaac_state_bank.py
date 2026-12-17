@@ -441,7 +441,7 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
             seg_start,_,_=ctl.tcp_pose();seg_start=seg_start.clone()
             seg_vector=pp-seg_start;seg_sq=seg_vector.square().sum(1).clamp_min(1e-10)
             peak_path_error=torch.zeros(n,device=device)
-            dur=(delta.abs().amax(1)*1.5/(.7*dt)).ceil().long().clamp(8,180)
+            dur=(delta.abs().amax(1)*1.5/(.7*a.cartesian_speed_scale*dt)).ceil().long().clamp(8,720)
             dur=torch.where(live,dur,torch.zeros_like(dur))
             streak=torch.zeros(n,dtype=torch.long,device=device)
             for k in range(int(dur.max())+80):
@@ -527,14 +527,18 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
                 solution,info=torch.linalg.solve_ex(
                     jac@jt+.05**2*ctl.eye,
                     torch.cat((ep*.20,er*.15),1).unsqueeze(-1))
-                dq=(jt@solution).squeeze(-1)
-                solve_ok=(info==0)&torch.isfinite(dq).all(1)
+                dq_raw=(jt@solution).squeeze(-1)
+                dq_clamped=torch.nan_to_num(dq_raw,nan=0.,posinf=0.,neginf=0.).clamp(-.008,.008)
+                solve_ok=(info==0)&torch.isfinite(dq_raw).all(1)
                 correction_live&=(~pending|solve_ok)
                 pending=correction_live&(correction_streak<3)
-                cur=robot.data.joint_pos[:,ctl.arm_ids]
-                proposed=cur+torch.nan_to_num(dq,nan=0.,posinf=0.,neginf=0.).clamp(-.008,.008)
+                cur=robot.data.joint_pos[:,ctl.arm_ids].clone()
+                pre_tcp=now.clone();pre_tcp_quat=rot.clone()
+                pre_position_error=pe.clone();pre_rotation_error=ae.clone()
+                proposed=cur+dq_clamped
                 proposed=torch.maximum(torch.minimum(proposed,lim[...,1]),lim[...,0])
                 commanded=torch.where(pending[:,None],proposed,cur)
+                commanded_delta=commanded-cur
                 targets=commanded
                 robot.set_joint_position_target(commanded,joint_ids=ctl.arm_ids)
                 physics();steps+=1;correction_steps+=1;endpoint_servo_steps+=1
@@ -547,14 +551,50 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
                 correction_live&=torch.isfinite(now).all(1)&torch.isfinite(rot).all(1)&(post_z>=-.001)&(post_path_error<.012)
                 pe=(now-pp).norm(dim=1);ae=orientation_error(qq,rot).norm(dim=1)
                 if correction_steps%16==0 or c==95:
+                    actual_q=robot.data.joint_pos[:,ctl.arm_ids].clone()
+                    actual_joint_delta=actual_q-cur
+                    actual_tcp_delta=now-pre_tcp
+                    actual_tcp_rotation_delta=orientation_error(rot,pre_tcp_quat)
+                    jacobian_actual_delta=(jac@actual_joint_delta.unsqueeze(-1)).squeeze(-1)
+                    jacobian_command_delta=(jac@commanded_delta.unsqueeze(-1)).squeeze(-1)
+                    servo_diag=dict(
+                        pre_position_error_m=cpu(pre_position_error),
+                        post_position_error_m=cpu(pe),
+                        actual_position_progress_m=cpu(pre_position_error-pe),
+                        pre_rotation_error_rad=cpu(pre_rotation_error),
+                        post_rotation_error_rad=cpu(ae),
+                        actual_rotation_progress_rad=cpu(pre_rotation_error-ae),
+                        dls_raw_joint_delta_rad=cpu(dq_raw),
+                        commanded_joint_delta_rad=cpu(commanded_delta),
+                        actual_joint_delta_rad=cpu(actual_joint_delta),
+                        predicted_tcp_delta_from_command=cpu(jacobian_command_delta),
+                        predicted_tcp_delta_from_actual=cpu(jacobian_actual_delta),
+                        actual_tcp_delta_world_m=cpu(actual_tcp_delta),
+                        actual_tcp_rotation_delta_world_rad=cpu(actual_tcp_rotation_delta),
+                        jacobian_prediction_position_residual_m=cpu(actual_tcp_delta-jacobian_actual_delta[:,:3]),
+                        jacobian_prediction_rotation_residual_rad=cpu(actual_tcp_rotation_delta-jacobian_actual_delta[:,3:]))
+                    if joint_ik is not None:
+                        model_p_before,model_q_before,model_jac=joint_ik.fk(cur,ids)
+                        model_p_after,model_q_after,_=joint_ik.fk(cur+commanded_delta,ids)
+                        singular=torch.linalg.svdvals(jac)
+                        servo_diag.update(dict(
+                            physx_vs_model_jacobian_relative_error=cpu(
+                                (jac-model_jac).norm(dim=(1,2))/model_jac.norm(dim=(1,2)).clamp_min(1e-9)),
+                            jacobian_singular_values=cpu(singular),
+                            jacobian_condition_number=cpu(singular[:,0]/singular[:,-1].clamp_min(1e-9)),
+                            model_position_error_before_m=cpu((pp-(model_p_before+o)).norm(dim=1)),
+                            model_position_error_after_command_m=cpu((pp-(model_p_after+o)).norm(dim=1)),
+                            model_rotation_error_before_rad=cpu(orientation_error(qq,model_q_before).norm(dim=1)),
+                            model_rotation_error_after_command_rad=cpu(orientation_error(qq,model_q_after).norm(dim=1))))
                     samples.append(dict(segment=j+1,step=steps,controller="damped_least_squares_endpoint_correction",
                         position_error_m=cpu(pe),rotation_error_rad=cpu(ae),
                         path_error_m=cpu(peak_path_error),reference=cpu(pp),
-                        actual=cpu(robot.data.joint_pos[:,ctl.arm_ids]),command=cpu(commanded),
-                        joint_position_error_rad=cpu(commanded-robot.data.joint_pos[:,ctl.arm_ids]),
+                        actual=cpu(actual_q),command=cpu(commanded),
+                        joint_position_error_rad=cpu(commanded-actual_q),
                         velocity_radps=cpu(robot.data.joint_vel[:,ctl.arm_ids]),
                         estimated_computed_effort_nm=cpu(robot.data.computed_torque[:,ctl.arm_ids]),
-                        estimated_applied_effort_nm=cpu(robot.data.applied_torque[:,ctl.arm_ids])))
+                        estimated_applied_effort_nm=cpu(robot.data.applied_torque[:,ctl.arm_ids]),
+                        servo_diagnostics=servo_diag))
                 object_now=world_pose()
                 obj_disp=(object_now[:,:3]-object_start[:,:3]).norm(dim=1)
                 obj_rot=orientation_error(object_now[:,3:7],object_start[:,3:7]).norm(dim=1)
@@ -593,6 +633,7 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
         return result,dict(phase=name,controller="cartesian_joint",steps=steps,success=cpu(result),plan_success=cpu(planned),
             planned_segments=segments,plan_attempts=plan_attempts,plan_records=plan_records,
             endpoint_servo_steps=endpoint_servo_steps,tracking_samples=samples,min_finger_z_m=cpu(min_z),
+            cartesian_speed_scale=float(a.cartesian_speed_scale),
             final_position_error_m=cpu(pe),final_rotation_error_rad=cpu(ae),target_local=cpu(gp-o),actual_local=cpu(pp-o),
             peak_sampled_target_contact_n=cpu(peak_contact),peak_target_contact_forces_n=cpu(peak_contact_sides),
             first_target_contact_step=cpu(first_contact_step),contact_samples=contact_samples,
@@ -716,9 +757,11 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
                 label_definition="positive=physical lift+bilateral hold; hard=bounded eligible candidates tried with physical failure only; unknown separate",
                 coordinate="local environment XYZ, WXYZ quaternion",formal_ready=False)
     if a.cartesian_plan:
-        config["grasp_controller_revision"]="joint_cartesian_path_v3_adaptive_servo"
+        config["grasp_controller_revision"]="joint_cartesian_path_v4_runtime_audit"
         config["cartesian_plan"]=True
+        config["cartesian_speed_scale"]=float(a.cartesian_speed_scale)
         config["cartesian_plan_refinement"]="adaptive_doubling_initial48_max96_v2"
+        config["cartesian_runtime_servo_audit"]="physx_vs_model_jacobian_and_predicted_actual_delta_v1"
         config["cartesian_plan_initial_segments"]=48
         config["cartesian_plan_max_segments"]=96
         config["cartesian_plan_max_attempts"]=8
