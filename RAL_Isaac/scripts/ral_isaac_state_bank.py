@@ -1526,7 +1526,7 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
                 geometry_proxy="asset oriented-box corners; not a mesh collision checker",
                 joint_ik=dict(model="calibrated JointIK + continuous Cartesian waypoint checks",**ik_report),
                 worlds=worlds,
-                physical_action_started=False,
+                physical_action_started_at_preflight=False,
             )
             write(a.out/"action_transfer_preflight.json",transfer_preflight)
             progress("action_transfer_preflight",ready=int(preflight_ok.sum()),requested=n)
@@ -1559,8 +1559,11 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
             case.close(states)
             trace=read(folder/"physical_transition_trace.json")
             if transfer_preflight is not None:
+                transfer_preflight["physical_action_started_after_preflight"]=bool(trace["motion_completed"] and any(trace["motion_completed"]))
                 trace["action_transfer_preflight"]=transfer_preflight
+                trace["physical_action_started"]=trace["motion_completed"]
                 write(folder/"physical_transition_trace.json",trace)
+                write(a.out/"action_transfer_preflight.json",transfer_preflight)
             by={b["env"]:b for b in states}
             transitions=[]
             for i,e in enumerate(envs):
@@ -1593,7 +1596,9 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
             write(done_dir/f"round_{r+1:07d}.json",dict(
                 round=r+1,states=states,transitions=transitions,
                 random_requested=0,stable_random=0,
-                physical_reverse_requested=n,physical_reverse_accepted=int(valid.sum()),
+                physical_reverse_requested=(int(preflight_ok.sum()) if transfer_preflight is not None else n),
+                transfer_preflight_rejected=(int((~preflight_ok).sum()) if transfer_preflight is not None else 0),
+                physical_reverse_accepted=int(valid.sum()),
                 online_update=None,wall_seconds=time.time()-start,stage="physical_reverse_probe"
             ))
             if a.action_spec:
@@ -1681,7 +1686,9 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
             if a.action_spec:
                 report=aggregate()
                 report.update(status="AMPLITUDE_SWEEP_COMPLETE",reference_positive_count=1,
-                    changed_rounds_completed=1,physical_transition=True,
+                    changed_rounds_completed=1,physical_transition=bool(valid.any()),
+                    transfer_preflight_ready=int(preflight_ok.sum()) if transfer_preflight is not None else n,
+                    transfer_preflight_rejected=int((~preflight_ok).sum()) if transfer_preflight is not None else 0,
                     amplitude_sweep_summary="amplitude_sweep_summary.json",
                     amplitude_scales=action_scales.tolist(),source_action_spec_sha256=sha(a.action_spec),
                     hard_pair_specs=pair_specs)
