@@ -181,7 +181,7 @@ for case in result["cases"]:
                     "predicted_tcp_delta_from_actual",
                     "jacobian_prediction_position_residual_m",
                 )
-                assert all(k in track for k in required_tracking), \\
+                assert all(k in track for k in required_tracking), \
                     f"{case['case_id']}: incomplete interpolation diagnostics"
                 tracking_records.append({
                     "phase": stage["phase"], "step": sample["step"],
