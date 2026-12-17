@@ -1338,6 +1338,12 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
                     ],dtype=np.float64)
                 R_template=quat_wxyz_to_matrix(template_pose[3:7])
                 R_target=quat_wxyz_to_matrix(target_pose[3:7])
+                relative_rotation=R_template.T@R_target
+                relative_cos=float(np.clip((np.trace(relative_rotation)-1.)*.5,-1.,1.))
+                parent_rotation_delta_deg=float(math.degrees(math.acos(relative_cos)))
+                parent_translation_delta_m=float(np.linalg.norm(target_pose[:3]-template_pose[:3]))
+                if parent_translation_delta_m<.01 and parent_rotation_delta_deg<5.:
+                    raise ValueError("Target Positive is not geometrically distinct enough from the action-template parent")
                 start_object=R_template.T@(start_template-template_pose[:3])
                 end_object=R_template.T@(end_template-template_pose[:3])
                 start=target_pose[:3]+R_target@start_object
@@ -1350,6 +1356,8 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
                     target_parent_state_id=parent["state_id"],
                     template_parent_pose_local=template_pose.tolist(),
                     target_parent_pose_local=target_pose.tolist(),
+                    parent_translation_delta_m=parent_translation_delta_m,
+                    parent_rotation_delta_deg=parent_rotation_delta_deg,
                     template_start_tcp_local=start_template.tolist(),
                     template_end_tcp_local=end_template.tolist(),
                     transformed_start_tcp_local=start.tolist(),
