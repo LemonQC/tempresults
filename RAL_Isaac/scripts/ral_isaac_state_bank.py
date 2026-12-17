@@ -445,7 +445,7 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
             dur=torch.where(live,dur,torch.zeros_like(dur))
             streak=torch.zeros(n,dtype=torch.long,device=device)
             for k in range(int(dur.max())+80):
-                now,rot,_=ctl.tcp_pose();z=clearance(now,rot);min_z=torch.minimum(min_z,z)
+                now,rot,offset=ctl.tcp_pose();z=clearance(now,rot);min_z=torch.minimum(min_z,z)
                 along=((now-seg_start)*seg_vector).sum(1)/seg_sq
                 nearest=seg_start+along.clamp(0.,1.)[:,None]*seg_vector
                 path_error=(now-nearest).norm(dim=1);peak_path_error=torch.maximum(peak_path_error,path_error)
@@ -453,6 +453,13 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
                 f=((k+1)/dur.clamp_min(1)).clamp(0.,1.)[:,None];f=f*f*(3-2*f)
                 ref=cur+f*delta
                 targets=torch.where(live[:,None],ref,robot.data.joint_pos[:,ctl.arm_ids])
+                tracking_probe=(k%16==0 and joint_ik is not None)
+                if tracking_probe:
+                    pre_tcp=now.clone();pre_tcp_quat=rot.clone()
+                    pre_q=robot.data.joint_pos[:,ctl.arm_ids].clone()
+                    pre_position_error=(pp-now).norm(dim=1)
+                    pre_rotation_error=orientation_error(qq,rot).norm(dim=1)
+                    pre_jac=ctl.jacobian(offset)
                 robot.set_joint_position_target(targets,joint_ids=ctl.arm_ids);physics();steps+=1
                 now,rot,_=ctl.tcp_pose()
                 post_z=clearance(now,rot);min_z=torch.minimum(min_z,post_z)
@@ -486,10 +493,45 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
                     peak_contact=torch.maximum(peak_contact,sampled_forces.amax(1))
                     trace.append(dict(phase=name,step=steps,tcp_local=cpu(now-o),tcp_quat=cpu(rot),object_pose_local=cpu(local_pose()),valid=cpu(live)))
                 if k%16==0:
+                    actual_q=robot.data.joint_pos[:,ctl.arm_ids].clone()
+                    tracking_diag=None
+                    if tracking_probe:
+                        actual_joint_delta=actual_q-pre_q
+                        actual_tcp_delta=now-pre_tcp
+                        actual_tcp_rotation_delta=orientation_error(rot,pre_tcp_quat)
+                        jacobian_actual_delta=(pre_jac@actual_joint_delta.unsqueeze(-1)).squeeze(-1)
+                        jacobian_command_delta=(pre_jac@(targets-pre_q).unsqueeze(-1)).squeeze(-1)
+                        model_p_before,model_q_before,model_jac=joint_ik.fk(pre_q,ids)
+                        model_p_after,model_q_after,_=joint_ik.fk(actual_q,ids)
+                        singular=torch.linalg.svdvals(pre_jac)
+                        tracking_diag=dict(
+                            pre_position_error_m=cpu(pre_position_error),
+                            post_position_error_m=cpu(pe),
+                            actual_position_progress_m=cpu(pre_position_error-pe),
+                            pre_rotation_error_rad=cpu(pre_rotation_error),
+                            post_rotation_error_rad=cpu(ae),
+                            actual_rotation_progress_rad=cpu(pre_rotation_error-ae),
+                            commanded_joint_delta_rad=cpu(targets-pre_q),
+                            actual_joint_delta_rad=cpu(actual_joint_delta),
+                            predicted_tcp_delta_from_command=cpu(jacobian_command_delta),
+                            predicted_tcp_delta_from_actual=cpu(jacobian_actual_delta),
+                            actual_tcp_delta_world_m=cpu(actual_tcp_delta),
+                            actual_tcp_rotation_delta_world_rad=cpu(actual_tcp_rotation_delta),
+                            jacobian_prediction_position_residual_m=cpu(actual_tcp_delta-jacobian_actual_delta[:,:3]),
+                            jacobian_prediction_rotation_residual_rad=cpu(actual_tcp_rotation_delta-jacobian_actual_delta[:,3:]),
+                            physx_vs_model_jacobian_relative_error=cpu(
+                                (pre_jac-model_jac).norm(dim=(1,2))/model_jac.norm(dim=(1,2)).clamp_min(1e-9)),
+                            jacobian_singular_values=cpu(singular),
+                            jacobian_condition_number=cpu(singular[:,0]/singular[:,-1].clamp_min(1e-9)),
+                            model_position_error_before_m=cpu((pp-(model_p_before+o)).norm(dim=1)),
+                            model_position_error_after_actual_m=cpu((pp-(model_p_after+o)).norm(dim=1)),
+                            model_rotation_error_before_rad=cpu(orientation_error(qq,model_q_before).norm(dim=1)),
+                            model_rotation_error_after_actual_rad=cpu(orientation_error(qq,model_q_after).norm(dim=1)))
                     samples.append(dict(segment=j+1,step=steps,controller="joint_position_interpolation",
                         position_error_m=cpu(pe),rotation_error_rad=cpu(ae),path_error_m=cpu(peak_path_error),
-                        reference=cpu(ref),actual=cpu(robot.data.joint_pos[:,ctl.arm_ids]),
-                        joint_position_error_rad=cpu(ref-robot.data.joint_pos[:,ctl.arm_ids]),
+                        reference=cpu(ref),actual=cpu(actual_q),
+                        joint_position_error_rad=cpu(ref-actual_q),
+                        tracking_diagnostics=tracking_diag,
                         velocity_radps=cpu(robot.data.joint_vel[:,ctl.arm_ids]),
                         estimated_computed_effort_nm=cpu(robot.data.computed_torque[:,ctl.arm_ids]),
                         estimated_applied_effort_nm=cpu(robot.data.applied_torque[:,ctl.arm_ids])))
