@@ -1,0 +1,211 @@
+RAL_REPLAY_INPUT_OK reports/fexec_candidate_replay_audit_seen002_v1_20261217_1517/candidate_replay_input.json cases 15
+Robot URDF: /home/soft/cipan/lemon/RAL_MuJoCo/RobotSR5/source/assembled_portable.urdf
+Candidate input: reports/fexec_candidate_replay_audit_seen002_v1_20261217_1517/candidate_replay_input.json
+Output root: reports/fexec_candidate_replay_repair_seen002_v3_20261217_183658
+Controller: joint + GOMP dynamics + adaptive Cartesian plan v3
+GraspNet inference: disabled (recorded candidates only)
+Training/pushing: disabled
+[INFO][AppLauncher]: The argument 'width' will be used to configure the SimulationApp.
+[INFO][AppLauncher]: The argument 'height' will be used to configure the SimulationApp.
+[INFO][AppLauncher]: Using device: cuda:0
+[INFO][AppLauncher]: Loading experience file: /home/soft/cipan/xlb/IsaacLab/apps/isaaclab.python.headless.rendering.kit
+Loading user config located at: '/home/soft/cipan/xlb/isaacsim/kit/data/Kit/Isaac-Sim/4.5/user.config.json'
+[Info] [carb] Logging to file: /home/soft/cipan/xlb/isaacsim/kit/logs/Kit/Isaac-Sim/4.5/kit_20261217_183658.log
+2026-12-17 10:36:58 [0ms] [Warning] [omni.kit.app.plugin] No crash reporter present, dumps uploading isn't available.
+2026-12-17 10:36:58 [1ms] [Warning] [omni.ext.plugin] [ext: rendering_modes] Extensions config 'extension.toml' doesn't exist '/home/soft/cipan/xlb/IsaacLab/apps/rendering_modes' or '/home/soft/cipan/xlb/IsaacLab/apps/rendering_modes/config'
+2026-12-17 10:36:58 [245ms] [Warning] [omni.datastore] OmniHub is inaccessible
+2026-12-17 10:36:58 [326ms] [Warning] [carb.windowing-glfw.plugin] GLFW initialization failed.
+2026-12-17 10:36:58 [326ms] [Warning] [carb] Failed to startup plugin carb.windowing-glfw.plugin (interfaces: [carb::windowing::IGLContext v1.0],[carb::windowing::IWindowing v1.5]) (impl: carb.windowing-glfw.plugin)
+2026-12-17 10:36:58 [426ms] [Warning] [omni.platforminfo.plugin] failed to open the default display.  Can't verify X Server version.
+2026-12-17 10:36:58 [621ms] [Warning] [carb.cudainterop.plugin] CUDA_VISIBLE_DEVICES environment variable is set.
+2026-12-17 10:36:58 [621ms] [Warning] [carb.cudainterop.plugin] Note CUDA device enumeration and Omniverse device enumeration are different.
+2026-12-17 10:36:58 [621ms] [Warning] [carb.cudainterop.plugin] Setting CUDA_VISIBLE_DEVICES can lead to undesired behavior or crashes.
+
+|---------------------------------------------------------------------------------------------|
+| Driver Version: 570.133.07    | Graphics API: Vulkan
+|=============================================================================================|
+| GPU | Name                             | Active | LDA | GPU Memory | Vendor-ID | LUID       |
+|     |                                  |        |     |            | Device-ID | UUID       |
+|     |                                  |        |     |            | Bus-ID    |            |
+|---------------------------------------------------------------------------------------------|
+| 0   | NVIDIA GeForce RTX 4090          | Yes: 0 |     | 24564   MB | 10de      | 0          |
+|     |                                  |        |     |            | 2684      | 8bb6801e.. |
+|     |                                  |        |     |            | 1         |            |
+|=============================================================================================|
+| OS: 20.04.6 LTS (Focal Fossa) ubuntu, Version: 20.04.6, Kernel: 5.15.0-139-generic
+| Processor: Intel(R) Core(TM) i9-14900K
+| Cores: 24 | Logical Cores: 32
+|---------------------------------------------------------------------------------------------|
+| Total Memory (MB): 64012 | Free Memory: 9677
+| Total Page/Swap (MB): 61966 | Free Page/Swap: 17592186044413
+|---------------------------------------------------------------------------------------------|
+2026-12-17 10:36:59 [1,497ms] [Warning] [carb.windowing-glfw.plugin] GLFW initialization failed.
+2026-12-17 10:36:59 [1,497ms] [Warning] [carb] Failed to startup plugin carb.windowing-glfw.plugin (interfaces: [carb::windowing::IGLContext v1.0],[carb::windowing::IWindowing v1.5]) (impl: carb.windowing-glfw.plugin)
+2026-12-17 10:36:59 [1,592ms] [Warning] [carb.windowing-glfw.plugin] GLFW initialization failed.
+2026-12-17 10:36:59 [1,592ms] [Warning] [carb] Failed to startup plugin carb.windowing-glfw.plugin (interfaces: [carb::windowing::IGLContext v1.0],[carb::windowing::IWindowing v1.5]) (impl: carb.windowing-glfw.plugin)
+2026-12-17 10:37:00 [1,673ms] [Warning] [carb.windowing-glfw.plugin] GLFW initialization failed.
+2026-12-17 10:37:00 [1,673ms] [Warning] [carb] Failed to startup plugin carb.windowing-glfw.plugin (interfaces: [carb::windowing::IGLContext v1.0],[carb::windowing::IWindowing v1.5]) (impl: carb.windowing-glfw.plugin)
+2026-12-17 10:37:00 [1,782ms] [Warning] [carb.windowing-glfw.plugin] GLFW initialization failed.
+2026-12-17 10:37:00 [1,782ms] [Warning] [carb] Failed to startup plugin carb.windowing-glfw.plugin (interfaces: [carb::windowing::IGLContext v1.0],[carb::windowing::IWindowing v1.5]) (impl: carb.windowing-glfw.plugin)
+2026-12-17 10:37:00 [1,857ms] [Warning] [carb.windowing-glfw.plugin] GLFW initialization failed.
+2026-12-17 10:37:00 [1,857ms] [Warning] [carb] Failed to startup plugin carb.windowing-glfw.plugin (interfaces: [carb::windowing::IGLContext v1.0],[carb::windowing::IWindowing v1.5]) (impl: carb.windowing-glfw.plugin)
+2026-12-17 10:37:00 [1,936ms] [Warning] [carb.windowing-glfw.plugin] GLFW initialization failed.
+2026-12-17 10:37:00 [1,936ms] [Warning] [carb] Failed to startup plugin carb.windowing-glfw.plugin (interfaces: [carb::windowing::IGLContext v1.0],[carb::windowing::IWindowing v1.5]) (impl: carb.windowing-glfw.plugin)
+2026-12-17 10:37:00 [2,169ms] [Warning] [omni.isaac.dynamic_control] omni.isaac.dynamic_control is deprecated as of Isaac Sim 4.5. No action is needed from end-users.
+xcb_connection_has_error() returned true
+2026-12-17 10:37:01 [3,115ms] [Warning] [omni.log] Source: omni.hydra was already registered.
+2026-12-17 10:37:01 [3,402ms] [Warning] [omni.replicator.core.scripts.extension] No material configuration file, adding configuration to material settings directly.
+2026-12-17 10:37:02 [4,616ms] [Warning] [omni.usd-abi.plugin] No setting was found for '/rtx-defaults/ambientOcclusion/enabled'
+2026-12-17 10:37:02 [4,616ms] [Warning] [omni.usd-abi.plugin] No setting was found for '/rtx-defaults/directLighting/sampledLighting/enabled'
+2026-12-17 10:37:02 [4,616ms] [Warning] [omni.usd-abi.plugin] No setting was found for '/rtx-defaults/indirectDiffuse/enabled'
+2026-12-17 10:37:02 [4,616ms] [Warning] [omni.usd-abi.plugin] No setting was found for '/rtx-defaults/raytracing/cached/enabled'
+2026-12-17 10:37:02 [4,616ms] [Warning] [omni.usd-abi.plugin] No setting was found for '/rtx-defaults/reflections/enabled'
+2026-12-17 10:37:02 [4,616ms] [Warning] [omni.usd-abi.plugin] No setting was found for '/rtx-defaults/sceneDb/ambientLightIntensity'
+2026-12-17 10:37:02 [4,616ms] [Warning] [omni.usd-abi.plugin] No setting was found for '/rtx-defaults/translucency/enabled'
+2026-12-17 10:37:02 [4,616ms] [Warning] [omni.usd-abi.plugin] No setting was found for '/rtx-defaults/viewTile/limit'
+2026-12-17 10:37:03 [4,710ms] [Warning] [rtx.scenedb.plugin] SceneDbContext : TLAS limit buffer size 2908577024
+2026-12-17 10:37:03 [4,711ms] [Warning] [rtx.scenedb.plugin] SceneDbContext : TLAS limit : valid true, within: false
+2026-12-17 10:37:03 [4,797ms] [Warning] [omni.usd-abi.plugin] No setting was found for '/rtx-defaults/directLighting/sampledLighting/samplesPerPixel'
+2026-12-17 10:37:03 [4,797ms] [Warning] [omni.usd-abi.plugin] No setting was found for '/rtx-defaults/pathtracing/maxSamplesPerLaunch'
+2026-12-17 10:37:03 [4,797ms] [Warning] [omni.usd-abi.plugin] No setting was found for '/rtx-defaults-transient/meshlights/forceDisable'
+2026-12-17 10:37:03 [4,860ms] [Warning] [omni.usd-abi.plugin] No setting was found for '/rtx-defaults/post/dlss/execMode'
+2026-12-17 10:37:05 [7,086ms] [Warning] [isaacsim.asset.importer.urdf] No mass specified for link world
+2026-12-17 10:37:05 [7,088ms] [Warning] [isaacsim.asset.importer.urdf] Link world has no colliders, and no inertia was imported; assigning a small isotropic inertia matrix
+2026-12-17 10:37:10 [11,707ms] [Warning] [omni.hydra.scene_delegate.plugin] Calling getBypassRenderSkelMeshProcessing for prim /World/envs/env_000000/Robot/ral_right_finger/visuals.proto_box_id0 that has not been populated
+2026-12-17 10:37:10 [11,761ms] [Warning] [rtx.postprocessing.plugin] DLSS increasing input dimensions: Render resolution of (371, 278) is below minimal input resolution of 300.
+2026-12-17 10:37:10 [11,929ms] [Warning] [isaaclab.assets.articulation.articulation] The function 'write_joint_friction_to_sim' will be deprecated in a future release. Please use 'write_joint_friction_coefficient_to_sim' instead.
+RAL_LIVE {"round": null, "batch": "audit_00", "stage": "observe", "physics_world_steps": 160, "candidate_attempts": 0, "wall_time": 1797503830.95315, "stable_worlds": 1}
+RAL_LIVE {"round": null, "batch": "audit_00", "stage": "recorded_candidate_replay", "physics_world_steps": 160, "candidate_attempts": 0, "wall_time": 1797503831.015363, "wrist_eligible": 1}
+RAL_LIVE {"round": null, "batch": "audit_00", "stage": "graspnet_complete", "physics_world_steps": 160, "candidate_attempts": 0, "wall_time": 1797503831.015493, "inference_seconds": 0.0}
+RAL_LIVE {"round": null, "batch": "audit_00", "stage": "candidate_restore", "physics_world_steps": 160, "candidate_attempts": 0, "wall_time": 1797503831.0167837, "candidate": 1, "max_candidates": 10, "worlds": 1, "positive_so_far": 0}
+RAL_LIVE {"round": null, "batch": "audit_00", "stage": "pregrasp", "physics_world_steps": 320, "candidate_attempts": 0, "wall_time": 1797503831.635236, "controller": "cartesian_joint", "active": 1, "planned": 1, "segments": 3}
+RAL_LIVE {"round": null, "batch": "audit_00", "stage": "approach", "physics_world_steps": 388, "candidate_attempts": 0, "wall_time": 1797503831.9842403, "controller": "cartesian_joint", "active": 1, "planned": 1, "segments": 5}
+RAL_LIVE {"round": null, "batch": "audit_00", "stage": "lift", "physics_world_steps": 618, "candidate_attempts": 0, "wall_time": 1797503832.8705404, "controller": "cartesian_joint", "active": 1, "planned": 1, "segments": 4}
+RAL_LIVE {"round": null, "batch": "audit_00", "stage": "candidate_complete", "physics_world_steps": 770, "candidate_attempts": 1, "wall_time": 1797503833.5760245, "candidate": 1, "seconds": 2.56, "positive_so_far": 1}
+RAL_BANK_BATCH audit_00 positive 1 hard 0 states 1
+RAL_LIVE {"round": null, "batch": "audit_01", "stage": "observe", "physics_world_steps": 930, "candidate_attempts": 1, "wall_time": 1797503834.2078316, "stable_worlds": 1}
+RAL_LIVE {"round": null, "batch": "audit_01", "stage": "recorded_candidate_replay", "physics_world_steps": 930, "candidate_attempts": 1, "wall_time": 1797503834.2682455, "wrist_eligible": 1}
+RAL_LIVE {"round": null, "batch": "audit_01", "stage": "graspnet_complete", "physics_world_steps": 930, "candidate_attempts": 1, "wall_time": 1797503834.2683787, "inference_seconds": 0.0}
+RAL_LIVE {"round": null, "batch": "audit_01", "stage": "candidate_restore", "physics_world_steps": 930, "candidate_attempts": 1, "wall_time": 1797503834.269157, "candidate": 1, "max_candidates": 10, "worlds": 1, "positive_so_far": 0}
+RAL_LIVE {"round": null, "batch": "audit_01", "stage": "pregrasp", "physics_world_steps": 1090, "candidate_attempts": 1, "wall_time": 1797503834.9512057, "controller": "cartesian_joint", "active": 1, "planned": 1, "segments": 7}
+RAL_LIVE {"round": null, "batch": "audit_01", "stage": "approach", "physics_world_steps": 1214, "candidate_attempts": 1, "wall_time": 1797503835.5113418, "controller": "cartesian_joint", "active": 1, "planned": 1, "segments": 5}
+RAL_LIVE {"round": null, "batch": "audit_01", "stage": "candidate_complete", "physics_world_steps": 1424, "candidate_attempts": 2, "wall_time": 1797503836.490016, "candidate": 1, "seconds": 2.22, "positive_so_far": 0}
+RAL_BANK_BATCH audit_01 positive 0 hard 0 states 1
+RAL_LIVE {"round": null, "batch": "audit_02", "stage": "observe", "physics_world_steps": 1592, "candidate_attempts": 2, "wall_time": 1797503837.1367185, "stable_worlds": 1}
+RAL_LIVE {"round": null, "batch": "audit_02", "stage": "recorded_candidate_replay", "physics_world_steps": 1592, "candidate_attempts": 2, "wall_time": 1797503837.212302, "wrist_eligible": 1}
+RAL_LIVE {"round": null, "batch": "audit_02", "stage": "graspnet_complete", "physics_world_steps": 1592, "candidate_attempts": 2, "wall_time": 1797503837.21245, "inference_seconds": 0.0}
+RAL_LIVE {"round": null, "batch": "audit_02", "stage": "candidate_restore", "physics_world_steps": 1592, "candidate_attempts": 2, "wall_time": 1797503837.21675, "candidate": 1, "max_candidates": 10, "worlds": 1, "positive_so_far": 0}
+RAL_LIVE {"round": null, "batch": "audit_02", "stage": "pregrasp", "physics_world_steps": 1752, "candidate_attempts": 2, "wall_time": 1797503838.2117596, "controller": "cartesian_joint", "active": 1, "planned": 1, "segments": 24}
+RAL_LIVE {"round": null, "batch": "audit_02", "stage": "approach", "physics_world_steps": 2601, "candidate_attempts": 2, "wall_time": 1797503841.6450496, "controller": "cartesian_joint", "active": 0, "planned": 0, "segments": 1}
+RAL_LIVE {"round": null, "batch": "audit_02", "stage": "candidate_complete", "physics_world_steps": 2601, "candidate_attempts": 3, "wall_time": 1797503841.6607409, "candidate": 1, "seconds": 4.44, "positive_so_far": 0}
+RAL_BANK_BATCH audit_02 positive 0 hard 0 states 1
+RAL_LIVE {"round": null, "batch": "audit_03", "stage": "observe", "physics_world_steps": 2761, "candidate_attempts": 3, "wall_time": 1797503842.254887, "stable_worlds": 1}
+RAL_LIVE {"round": null, "batch": "audit_03", "stage": "recorded_candidate_replay", "physics_world_steps": 2761, "candidate_attempts": 3, "wall_time": 1797503842.3535836, "wrist_eligible": 1}
+RAL_LIVE {"round": null, "batch": "audit_03", "stage": "graspnet_complete", "physics_world_steps": 2761, "candidate_attempts": 3, "wall_time": 1797503842.3537264, "inference_seconds": 0.0}
+RAL_LIVE {"round": null, "batch": "audit_03", "stage": "candidate_restore", "physics_world_steps": 2761, "candidate_attempts": 3, "wall_time": 1797503842.3546154, "candidate": 1, "max_candidates": 10, "worlds": 1, "positive_so_far": 0}
+RAL_LIVE {"round": null, "batch": "audit_03", "stage": "pregrasp", "physics_world_steps": 2921, "candidate_attempts": 3, "wall_time": 1797503843.0646055, "controller": "cartesian_joint", "active": 1, "planned": 1, "segments": 11}
+RAL_LIVE {"round": null, "batch": "audit_03", "stage": "approach", "physics_world_steps": 3220, "candidate_attempts": 3, "wall_time": 1797503844.190055, "controller": "cartesian_joint", "active": 1, "planned": 1, "segments": 5}
+RAL_LIVE {"round": null, "batch": "audit_03", "stage": "candidate_complete", "physics_world_steps": 3451, "candidate_attempts": 4, "wall_time": 1797503845.0458512, "candidate": 1, "seconds": 2.69, "positive_so_far": 0}
+RAL_BANK_BATCH audit_03 positive 0 hard 0 states 1
+RAL_LIVE {"round": null, "batch": "audit_04", "stage": "observe", "physics_world_steps": 3611, "candidate_attempts": 4, "wall_time": 1797503845.5888925, "stable_worlds": 1}
+RAL_LIVE {"round": null, "batch": "audit_04", "stage": "recorded_candidate_replay", "physics_world_steps": 3611, "candidate_attempts": 4, "wall_time": 1797503845.6583095, "wrist_eligible": 1}
+RAL_LIVE {"round": null, "batch": "audit_04", "stage": "graspnet_complete", "physics_world_steps": 3611, "candidate_attempts": 4, "wall_time": 1797503845.6584365, "inference_seconds": 0.0}
+RAL_LIVE {"round": null, "batch": "audit_04", "stage": "candidate_restore", "physics_world_steps": 3611, "candidate_attempts": 4, "wall_time": 1797503845.660039, "candidate": 1, "max_candidates": 10, "worlds": 1, "positive_so_far": 0}
+RAL_LIVE {"round": null, "batch": "audit_04", "stage": "pregrasp", "physics_world_steps": 3771, "candidate_attempts": 4, "wall_time": 1797503846.5468764, "controller": "cartesian_joint", "active": 1, "planned": 1, "segments": 20}
+RAL_LIVE {"round": null, "batch": "audit_04", "stage": "approach", "physics_world_steps": 4293, "candidate_attempts": 4, "wall_time": 1797503848.4835405, "controller": "cartesian_joint", "active": 1, "planned": 1, "segments": 5}
+RAL_LIVE {"round": null, "batch": "audit_04", "stage": "candidate_complete", "physics_world_steps": 4374, "candidate_attempts": 5, "wall_time": 1797503848.8624678, "candidate": 1, "seconds": 3.2, "positive_so_far": 0}
+RAL_BANK_BATCH audit_04 positive 0 hard 0 states 1
+RAL_LIVE {"round": null, "batch": "audit_05", "stage": "observe", "physics_world_steps": 4542, "candidate_attempts": 5, "wall_time": 1797503849.4348257, "stable_worlds": 1}
+RAL_LIVE {"round": null, "batch": "audit_05", "stage": "recorded_candidate_replay", "physics_world_steps": 4542, "candidate_attempts": 5, "wall_time": 1797503849.4914837, "wrist_eligible": 1}
+RAL_LIVE {"round": null, "batch": "audit_05", "stage": "graspnet_complete", "physics_world_steps": 4542, "candidate_attempts": 5, "wall_time": 1797503849.491623, "inference_seconds": 0.0}
+RAL_LIVE {"round": null, "batch": "audit_05", "stage": "candidate_restore", "physics_world_steps": 4542, "candidate_attempts": 5, "wall_time": 1797503849.4930618, "candidate": 1, "max_candidates": 10, "worlds": 1, "positive_so_far": 0}
+RAL_LIVE {"round": null, "batch": "audit_05", "stage": "pregrasp", "physics_world_steps": 4702, "candidate_attempts": 5, "wall_time": 1797503850.1727047, "controller": "cartesian_joint", "active": 1, "planned": 1, "segments": 12}
+RAL_LIVE {"round": null, "batch": "audit_05", "stage": "approach", "physics_world_steps": 4897, "candidate_attempts": 5, "wall_time": 1797503850.960101, "controller": "cartesian_joint", "active": 1, "planned": 1, "segments": 5}
+RAL_LIVE {"round": null, "batch": "audit_05", "stage": "candidate_complete", "physics_world_steps": 5009, "candidate_attempts": 6, "wall_time": 1797503851.4129004, "candidate": 1, "seconds": 1.92, "positive_so_far": 0}
+RAL_BANK_BATCH audit_05 positive 0 hard 0 states 1
+RAL_LIVE {"round": null, "batch": "audit_06", "stage": "observe", "physics_world_steps": 5193, "candidate_attempts": 6, "wall_time": 1797503852.037413, "stable_worlds": 1}
+RAL_LIVE {"round": null, "batch": "audit_06", "stage": "recorded_candidate_replay", "physics_world_steps": 5193, "candidate_attempts": 6, "wall_time": 1797503852.1007314, "wrist_eligible": 1}
+RAL_LIVE {"round": null, "batch": "audit_06", "stage": "graspnet_complete", "physics_world_steps": 5193, "candidate_attempts": 6, "wall_time": 1797503852.1008728, "inference_seconds": 0.0}
+RAL_LIVE {"round": null, "batch": "audit_06", "stage": "candidate_restore", "physics_world_steps": 5193, "candidate_attempts": 6, "wall_time": 1797503852.101623, "candidate": 1, "max_candidates": 10, "worlds": 1, "positive_so_far": 0}
+RAL_LIVE {"round": null, "batch": "audit_06", "stage": "pregrasp", "physics_world_steps": 5353, "candidate_attempts": 6, "wall_time": 1797503853.0460186, "controller": "cartesian_joint", "active": 1, "planned": 1, "segments": 24}
+RAL_LIVE {"round": null, "batch": "audit_06", "stage": "approach", "physics_world_steps": 5996, "candidate_attempts": 6, "wall_time": 1797503855.4736986, "controller": "cartesian_joint", "active": 1, "planned": 1, "segments": 5}
+RAL_LIVE {"round": null, "batch": "audit_06", "stage": "candidate_complete", "physics_world_steps": 6016, "candidate_attempts": 7, "wall_time": 1797503855.5903187, "candidate": 1, "seconds": 3.49, "positive_so_far": 0}
+RAL_BANK_BATCH audit_06 positive 0 hard 0 states 1
+RAL_LIVE {"round": null, "batch": "audit_07", "stage": "observe", "physics_world_steps": 6184, "candidate_attempts": 7, "wall_time": 1797503856.2043533, "stable_worlds": 1}
+RAL_LIVE {"round": null, "batch": "audit_07", "stage": "recorded_candidate_replay", "physics_world_steps": 6184, "candidate_attempts": 7, "wall_time": 1797503856.270048, "wrist_eligible": 1}
+RAL_LIVE {"round": null, "batch": "audit_07", "stage": "graspnet_complete", "physics_world_steps": 6184, "candidate_attempts": 7, "wall_time": 1797503856.2701883, "inference_seconds": 0.0}
+RAL_LIVE {"round": null, "batch": "audit_07", "stage": "candidate_restore", "physics_world_steps": 6184, "candidate_attempts": 7, "wall_time": 1797503856.271226, "candidate": 1, "max_candidates": 10, "worlds": 1, "positive_so_far": 0}
+RAL_LIVE {"round": null, "batch": "audit_07", "stage": "pregrasp", "physics_world_steps": 6344, "candidate_attempts": 7, "wall_time": 1797503856.9659917, "controller": "cartesian_joint", "active": 1, "planned": 1, "segments": 8}
+RAL_LIVE {"round": null, "batch": "audit_07", "stage": "approach", "physics_world_steps": 6495, "candidate_attempts": 7, "wall_time": 1797503857.611435, "controller": "cartesian_joint", "active": 1, "planned": 1, "segments": 5}
+RAL_LIVE {"round": null, "batch": "audit_07", "stage": "candidate_complete", "physics_world_steps": 6726, "candidate_attempts": 8, "wall_time": 1797503858.6893415, "candidate": 1, "seconds": 2.42, "positive_so_far": 0}
+RAL_BANK_BATCH audit_07 positive 0 hard 0 states 1
+RAL_LIVE {"round": null, "batch": "audit_08", "stage": "observe", "physics_world_steps": 6894, "candidate_attempts": 8, "wall_time": 1797503859.3093712, "stable_worlds": 1}
+RAL_LIVE {"round": null, "batch": "audit_08", "stage": "recorded_candidate_replay", "physics_world_steps": 6894, "candidate_attempts": 8, "wall_time": 1797503859.3883383, "wrist_eligible": 1}
+RAL_LIVE {"round": null, "batch": "audit_08", "stage": "graspnet_complete", "physics_world_steps": 6894, "candidate_attempts": 8, "wall_time": 1797503859.3884635, "inference_seconds": 0.0}
+RAL_LIVE {"round": null, "batch": "audit_08", "stage": "candidate_restore", "physics_world_steps": 6894, "candidate_attempts": 8, "wall_time": 1797503859.3893185, "candidate": 1, "max_candidates": 10, "worlds": 1, "positive_so_far": 0}
+RAL_LIVE {"round": null, "batch": "audit_08", "stage": "pregrasp", "physics_world_steps": 7054, "candidate_attempts": 8, "wall_time": 1797503860.3417268, "controller": "cartesian_joint", "active": 1, "planned": 1, "segments": 20}
+RAL_LIVE {"round": null, "batch": "audit_08", "stage": "approach", "physics_world_steps": 7663, "candidate_attempts": 8, "wall_time": 1797503862.6632633, "controller": "cartesian_joint", "active": 1, "planned": 1, "segments": 4}
+RAL_LIVE {"round": null, "batch": "audit_08", "stage": "candidate_complete", "physics_world_steps": 7759, "candidate_attempts": 9, "wall_time": 1797503863.073201, "candidate": 1, "seconds": 3.68, "positive_so_far": 0}
+RAL_BANK_BATCH audit_08 positive 0 hard 0 states 1
+RAL_LIVE {"round": null, "batch": "audit_09", "stage": "observe", "physics_world_steps": 7927, "candidate_attempts": 9, "wall_time": 1797503863.6567812, "stable_worlds": 1}
+RAL_LIVE {"round": null, "batch": "audit_09", "stage": "recorded_candidate_replay", "physics_world_steps": 7927, "candidate_attempts": 9, "wall_time": 1797503863.7277792, "wrist_eligible": 1}
+RAL_LIVE {"round": null, "batch": "audit_09", "stage": "graspnet_complete", "physics_world_steps": 7927, "candidate_attempts": 9, "wall_time": 1797503863.7279124, "inference_seconds": 0.0}
+RAL_LIVE {"round": null, "batch": "audit_09", "stage": "candidate_restore", "physics_world_steps": 7927, "candidate_attempts": 9, "wall_time": 1797503863.8049488, "candidate": 1, "max_candidates": 10, "worlds": 1, "positive_so_far": 0}
+RAL_LIVE {"round": null, "batch": "audit_09", "stage": "pregrasp", "physics_world_steps": 8087, "candidate_attempts": 9, "wall_time": 1797503864.504698, "controller": "cartesian_joint", "active": 1, "planned": 1, "segments": 8}
+RAL_LIVE {"round": null, "batch": "audit_09", "stage": "approach", "physics_world_steps": 8200, "candidate_attempts": 9, "wall_time": 1797503864.9801018, "controller": "cartesian_joint", "active": 1, "planned": 1, "segments": 4}
+RAL_LIVE {"round": null, "batch": "audit_09", "stage": "lift", "physics_world_steps": 8427, "candidate_attempts": 9, "wall_time": 1797503865.8915436, "controller": "cartesian_joint", "active": 1, "planned": 1, "segments": 4}
+RAL_LIVE {"round": null, "batch": "audit_09", "stage": "candidate_complete", "physics_world_steps": 8567, "candidate_attempts": 10, "wall_time": 1797503866.418247, "candidate": 1, "seconds": 2.61, "positive_so_far": 0}
+RAL_BANK_BATCH audit_09 positive 0 hard 0 states 1
+RAL_LIVE {"round": null, "batch": "audit_10", "stage": "observe", "physics_world_steps": 8735, "candidate_attempts": 10, "wall_time": 1797503867.0021389, "stable_worlds": 1}
+RAL_LIVE {"round": null, "batch": "audit_10", "stage": "recorded_candidate_replay", "physics_world_steps": 8735, "candidate_attempts": 10, "wall_time": 1797503867.0606494, "wrist_eligible": 1}
+RAL_LIVE {"round": null, "batch": "audit_10", "stage": "graspnet_complete", "physics_world_steps": 8735, "candidate_attempts": 10, "wall_time": 1797503867.060793, "inference_seconds": 0.0}
+RAL_LIVE {"round": null, "batch": "audit_10", "stage": "candidate_restore", "physics_world_steps": 8735, "candidate_attempts": 10, "wall_time": 1797503867.0662832, "candidate": 1, "max_candidates": 10, "worlds": 1, "positive_so_far": 0}
+RAL_LIVE {"round": null, "batch": "audit_10", "stage": "pregrasp", "physics_world_steps": 8895, "candidate_attempts": 10, "wall_time": 1797503867.835454, "controller": "cartesian_joint", "active": 1, "planned": 1, "segments": 11}
+RAL_LIVE {"round": null, "batch": "audit_10", "stage": "approach", "physics_world_steps": 9345, "candidate_attempts": 10, "wall_time": 1797503869.5997057, "controller": "cartesian_joint", "active": 1, "planned": 1, "segments": 4}
+RAL_LIVE {"round": null, "batch": "audit_10", "stage": "candidate_complete", "physics_world_steps": 9601, "candidate_attempts": 11, "wall_time": 1797503870.7523773, "candidate": 1, "seconds": 3.69, "positive_so_far": 0}
+RAL_BANK_BATCH audit_10 positive 0 hard 0 states 1
+RAL_LIVE {"round": null, "batch": "audit_11", "stage": "observe", "physics_world_steps": 9769, "candidate_attempts": 11, "wall_time": 1797503871.3757691, "stable_worlds": 1}
+RAL_LIVE {"round": null, "batch": "audit_11", "stage": "recorded_candidate_replay", "physics_world_steps": 9769, "candidate_attempts": 11, "wall_time": 1797503871.4337497, "wrist_eligible": 1}
+RAL_LIVE {"round": null, "batch": "audit_11", "stage": "graspnet_complete", "physics_world_steps": 9769, "candidate_attempts": 11, "wall_time": 1797503871.433883, "inference_seconds": 0.0}
+RAL_LIVE {"round": null, "batch": "audit_11", "stage": "candidate_restore", "physics_world_steps": 9769, "candidate_attempts": 11, "wall_time": 1797503871.4347963, "candidate": 1, "max_candidates": 10, "worlds": 1, "positive_so_far": 0}
+RAL_LIVE {"round": null, "batch": "audit_11", "stage": "pregrasp", "physics_world_steps": 9929, "candidate_attempts": 11, "wall_time": 1797503872.4010344, "controller": "cartesian_joint", "active": 1, "planned": 1, "segments": 20}
+RAL_LIVE {"round": null, "batch": "audit_11", "stage": "approach", "physics_world_steps": 10554, "candidate_attempts": 11, "wall_time": 1797503874.809098, "controller": "cartesian_joint", "active": 1, "planned": 1, "segments": 4}
+RAL_LIVE {"round": null, "batch": "audit_11", "stage": "candidate_complete", "physics_world_steps": 10769, "candidate_attempts": 12, "wall_time": 1797503875.808883, "candidate": 1, "seconds": 4.37, "positive_so_far": 0}
+RAL_BANK_BATCH audit_11 positive 0 hard 0 states 1
+RAL_LIVE {"round": null, "batch": "audit_12", "stage": "observe", "physics_world_steps": 10937, "candidate_attempts": 12, "wall_time": 1797503876.4384832, "stable_worlds": 1}
+RAL_LIVE {"round": null, "batch": "audit_12", "stage": "recorded_candidate_replay", "physics_world_steps": 10937, "candidate_attempts": 12, "wall_time": 1797503876.496428, "wrist_eligible": 1}
+RAL_LIVE {"round": null, "batch": "audit_12", "stage": "graspnet_complete", "physics_world_steps": 10937, "candidate_attempts": 12, "wall_time": 1797503876.4965732, "inference_seconds": 0.0}
+RAL_LIVE {"round": null, "batch": "audit_12", "stage": "candidate_restore", "physics_world_steps": 10937, "candidate_attempts": 12, "wall_time": 1797503876.4973123, "candidate": 1, "max_candidates": 10, "worlds": 1, "positive_so_far": 0}
+RAL_LIVE {"round": null, "batch": "audit_12", "stage": "pregrasp", "physics_world_steps": 11097, "candidate_attempts": 12, "wall_time": 1797503877.2009661, "controller": "cartesian_joint", "active": 1, "planned": 1, "segments": 7}
+RAL_LIVE {"round": null, "batch": "audit_12", "stage": "approach", "physics_world_steps": 11313, "candidate_attempts": 12, "wall_time": 1797503878.0655804, "controller": "cartesian_joint", "active": 1, "planned": 1, "segments": 4}
+RAL_LIVE {"round": null, "batch": "audit_12", "stage": "candidate_complete", "physics_world_steps": 11551, "candidate_attempts": 13, "wall_time": 1797503879.1250937, "candidate": 1, "seconds": 2.63, "positive_so_far": 0}
+RAL_BANK_BATCH audit_12 positive 0 hard 0 states 1
+RAL_LIVE {"round": null, "batch": "audit_13", "stage": "observe", "physics_world_steps": 11719, "candidate_attempts": 13, "wall_time": 1797503879.7703836, "stable_worlds": 1}
+RAL_LIVE {"round": null, "batch": "audit_13", "stage": "recorded_candidate_replay", "physics_world_steps": 11719, "candidate_attempts": 13, "wall_time": 1797503879.8382053, "wrist_eligible": 1}
+RAL_LIVE {"round": null, "batch": "audit_13", "stage": "graspnet_complete", "physics_world_steps": 11719, "candidate_attempts": 13, "wall_time": 1797503879.8383927, "inference_seconds": 0.0}
+RAL_LIVE {"round": null, "batch": "audit_13", "stage": "candidate_restore", "physics_world_steps": 11719, "candidate_attempts": 13, "wall_time": 1797503879.878449, "candidate": 1, "max_candidates": 10, "worlds": 1, "positive_so_far": 0}
+RAL_LIVE {"round": null, "batch": "audit_13", "stage": "pregrasp", "physics_world_steps": 11879, "candidate_attempts": 13, "wall_time": 1797503880.6578326, "controller": "cartesian_joint", "active": 1, "planned": 1, "segments": 9}
+RAL_LIVE {"round": null, "batch": "audit_13", "stage": "approach", "physics_world_steps": 12335, "candidate_attempts": 13, "wall_time": 1797503882.4847386, "controller": "cartesian_joint", "active": 1, "planned": 1, "segments": 4}
+RAL_LIVE {"round": null, "batch": "audit_13", "stage": "lift", "physics_world_steps": 12633, "candidate_attempts": 13, "wall_time": 1797503883.7273173, "controller": "cartesian_joint", "active": 1, "planned": 1, "segments": 4}
+RAL_LIVE {"round": null, "batch": "audit_13", "stage": "candidate_complete", "physics_world_steps": 12843, "candidate_attempts": 14, "wall_time": 1797503884.5204546, "candidate": 1, "seconds": 4.62, "positive_so_far": 0}
+RAL_BANK_BATCH audit_13 positive 0 hard 0 states 1
+RAL_LIVE {"round": null, "batch": "audit_14", "stage": "observe", "physics_world_steps": 13011, "candidate_attempts": 14, "wall_time": 1797503885.1661804, "stable_worlds": 1}
+RAL_LIVE {"round": null, "batch": "audit_14", "stage": "recorded_candidate_replay", "physics_world_steps": 13011, "candidate_attempts": 14, "wall_time": 1797503885.23559, "wrist_eligible": 1}
+RAL_LIVE {"round": null, "batch": "audit_14", "stage": "graspnet_complete", "physics_world_steps": 13011, "candidate_attempts": 14, "wall_time": 1797503885.2357435, "inference_seconds": 0.0}
+RAL_LIVE {"round": null, "batch": "audit_14", "stage": "candidate_restore", "physics_world_steps": 13011, "candidate_attempts": 14, "wall_time": 1797503885.2372377, "candidate": 1, "max_candidates": 10, "worlds": 1, "positive_so_far": 0}
+RAL_LIVE {"round": null, "batch": "audit_14", "stage": "pregrasp", "physics_world_steps": 13171, "candidate_attempts": 14, "wall_time": 1797503885.9889946, "controller": "cartesian_joint", "active": 1, "planned": 1, "segments": 9}
+RAL_LIVE {"round": null, "batch": "audit_14", "stage": "approach", "physics_world_steps": 13531, "candidate_attempts": 14, "wall_time": 1797503887.4028735, "controller": "cartesian_joint", "active": 1, "planned": 1, "segments": 4}
+RAL_LIVE {"round": null, "batch": "audit_14", "stage": "candidate_complete", "physics_world_steps": 13779, "candidate_attempts": 15, "wall_time": 1797503888.533386, "candidate": 1, "seconds": 3.3, "positive_so_far": 0}
+RAL_BANK_BATCH audit_14 positive 0 hard 0 states 1
+RAL_CANDIDATE_REPLAY_SUMMARY {"status": "COMPLETE", "case_count": 15, "completed_cases": 15, "control_gate_passed": true, "remaining_cases_not_run": 0, "physical_success_count": 1, "status_counts": {"PHYSICAL_GRASP_SUCCESS": 1, "TRACKING_FAILED_APPROACH": 9, "TRACKING_FAILED_PREGRASP": 1, "NO_BILATERAL_CONTACT": 1, "APPROACH_DISPLACED": 1, "LIFT_OR_HOLD_FAILED": 2}, "failure_class_counts": {"SUCCESS": 1, "EXECUTION": 10, "PHYSICAL_CONTACT": 1, "PHYSICAL_INTERACTION": 1, "PHYSICAL_HOLD": 2}, "graspnet_daemon_started": false, "no_graspnet_inference": true, "no_pushing": true, "training": false, "exit_reason": "REPLAY_COMPLETED"}
+RAL_BANK_VIDEO_FINALIZE_BEGIN
+RAL_BANK_VIDEO_FINALIZE_END
+RAL_BANK_CLEANUP_COMPLETE
+RAL_SR5_MAIN_RETURNED {"return_code": 0}
+RAL_SR5_EXIT {"return_code": 0, "mode": "headless_forced"}
+RAL_REPLAY_REPAIR_V3_PASS
+{"status": "COMPLETE", "control_gate_passed": true, "case_count": 15, "physical_success_count": 1, "status_counts": {"PHYSICAL_GRASP_SUCCESS": 1, "TRACKING_FAILED_APPROACH": 9, "TRACKING_FAILED_PREGRASP": 1, "NO_BILATERAL_CONTACT": 1, "APPROACH_DISPLACED": 1, "LIFT_OR_HOLD_FAILED": 2}, "positive_close_forces_n": [21.067766189575195, 20.27263641357422], "positive_lift_m": 0.09352991729974747, "positive_hold_steps": 80, "pregrasp_plan_attempts": [{"attempt": 1, "segments": 3, "active_worlds": 1, "planned_worlds": 1, "failed_worlds": 0, "max_plan_segments": 96}], "approach_plan_attempts": [{"attempt": 1, "segments": 5, "active_worlds": 1, "planned_worlds": 1, "failed_worlds": 0, "max_plan_segments": 96}], "pregrasp_endpoint_servo_steps": 0, "approach_endpoint_servo_steps": 0}
+
+Candidate replay repair v3 completed.
+Full evidence: reports/fexec_candidate_replay_repair_seen002_v3_20261217_183658
+No PPO training, pushing, or new GraspNet inference was run.
