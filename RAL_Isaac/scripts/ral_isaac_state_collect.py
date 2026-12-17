@@ -62,7 +62,7 @@ p.add_argument("--first-positive",action="store_true",help="Random stable pose p
 p.add_argument("--positive-replay",type=Path,help="Replay one saved first_positive.json with its exact candidate and stable pose")
 p.add_argument("--from-positive",type=Path,help="Start from a verified positive and collect bounded physical contact-sweep transitions for the same object")
 p.add_argument("--action-spec",type=Path,help="Use the verified parent and recorded physical action from a ral_collection_pair_v1 pair_spec as a fixed-direction amplitude-sweep reference")
-p.add_argument("--amplitude-scales",type=float,nargs="+",default=[.55,.65,.75,.85,.95,1.0],help="Strictly increasing fractions of the recorded TCP sweep displacement; action-spec mode only")
+p.add_argument("--amplitude-scales",type=float,nargs="+",default=[.5,.6,.7,.8,.9,1.0],help="Strictly increasing fractions of the recorded TCP sweep displacement; action-spec mode only")
 p.add_argument("--seed-search-rounds",type=int,default=3,help="Maximum batches of geometry-prior seed placements")
 p.add_argument("--horizon",type=int,default=24)
 p.add_argument("--substeps",type=int,default=32)
