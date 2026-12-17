@@ -5,13 +5,13 @@
 # - runtime PhysX-vs-model Jacobian and predicted-vs-actual DLS telemetry
 # No new GraspNet inference, pushing, or training.
 set -euo pipefail
-cd "$(dirname -- "\${BASH_SOURCE[0]}")/.."
+cd "$(dirname -- "${BASH_SOURCE[0]}")/.."
 
-PY="\${PYTHON_BIN:-python}"
-SOURCE_INPUT="\${CANDIDATE_REPLAY:-reports/fexec_candidate_replay_audit_seen002_v1_20261217_1517/candidate_replay_input.json}"
-OUT_ROOT="\${OUT_ROOT:-reports/fexec_candidate_replay_servo_audit_seen002_v4_$(date +%Y%m%d_%H%M%S)}"
-CARTESIAN_SPEED_SCALE="\${CARTESIAN_SPEED_SCALE:-0.5}"
-MIN_FREE_GPU_MB="\${MIN_FREE_GPU_MB:-8000}"
+PY="${PYTHON_BIN:-python}"
+SOURCE_INPUT="${CANDIDATE_REPLAY:-reports/fexec_candidate_replay_audit_seen002_v1_20261217_1517/candidate_replay_input.json}"
+OUT_ROOT="${OUT_ROOT:-reports/fexec_candidate_replay_servo_audit_seen002_v4_$(date +%Y%m%d_%H%M%S)}"
+CARTESIAN_SPEED_SCALE="${CARTESIAN_SPEED_SCALE:-0.5}"
+MIN_FREE_GPU_MB="${MIN_FREE_GPU_MB:-8000}"
 NUM_ENVS=1
 SELECTED_CASES="positive_control,candidate_0001,candidate_0006,candidate_0008,candidate_0012"
 
@@ -32,8 +32,8 @@ x=float(sys.argv[1])
 assert 0.1 <= x <= 1.0, "CARTESIAN_SPEED_SCALE must be within [0.1, 1.0]"
 PY
 
-RAL_MUJOCO_ROOT="\${RAL_MUJOCO_ROOT:-}"
-ROBOT_URDF="\${ROBOT_URDF:-}"
+RAL_MUJOCO_ROOT="${RAL_MUJOCO_ROOT:-}"
+ROBOT_URDF="${ROBOT_URDF:-}"
 if [[ -z "$RAL_MUJOCO_ROOT" ]]; then
   for root in ../RAL_MuJoCo ../../RAL_MuJoCo; do
     if [[ -f "$root/RobotSR5/source/assembled_portable.urdf" ]]; then
@@ -91,7 +91,7 @@ PY
 if command -v nvidia-smi >/dev/null 2>&1; then
   FREE_GPU_MB="$(nvidia-smi --id=0 --query-gpu=memory.free --format=csv,noheader,nounits | head -n1 | tr -d ' ')"
   if [[ "$FREE_GPU_MB" =~ ^[0-9]+$ ]] && (( FREE_GPU_MB < MIN_FREE_GPU_MB )); then
-    echo "GPU 0 has only \${FREE_GPU_MB} MiB free; need at least $MIN_FREE_GPU_MB MiB."
+    echo "GPU 0 has only ${FREE_GPU_MB} MiB free; need at least $MIN_FREE_GPU_MB MiB."
     echo "Wait for the current GPU workload to finish; do not terminate it blindly."
     exit 3
   fi
