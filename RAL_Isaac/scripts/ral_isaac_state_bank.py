@@ -830,17 +830,80 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
                         good=live&(x[:,2]-before[:,2]>=.06)&((rel-rel0).norm(dim=1)<.012)&(forces(live)>.1).all(1)
                         run=torch.where(good,run+1,torch.zeros_like(run))
             final=world_pose();success=live&(run>=40)
+            def phase_flag(phase_name, env_index, *field_names):
+                stage=next((d for d in stages if d.get("phase")==phase_name),None)
+                if stage is None:return None
+                for field_name in field_names:
+                    values=stage.get(field_name)
+                    if values is not None and env_index<len(values):
+                        return bool(values[env_index])
+                return None
             for i in torch.where(want)[0].cpu().tolist():
-                status=("RESET_MISMATCH" if not bool(replay[i]) else "PLAN_REJECTED_PREGRASP" if a.tensor_executor and (not bool(preflight[i]) or not stages[0].get("plan_success",[False]*n)[i]) else "TRACKING_FAILED_PREGRASP" if not bool(pre_ok[i]) else
-                    "TRACKING_FAILED_APPROACH" if not bool(approach_ok[i]) else "APPROACH_DISPLACED" if float(moved[i])>.025 else
-                    "NO_BILATERAL_CONTACT" if not bool(close_ok[i]) else "TRACKING_FAILED_LIFT" if not bool(lift_ok[i]) else
-                    "PHYSICAL_GRASP_SUCCESS" if bool(success[i]) else "LIFT_OR_HOLD_FAILED")
+                # Planning and physical execution are separate failure domains.
+                # Cartesian plans expose plan_success; joint IK exposes ik_solved.
+                pre_plan=phase_flag("pregrasp",i,"plan_success","ik_solved")
+                approach_plan=phase_flag("approach",i,"plan_success","ik_solved")
+                lift_plan=phase_flag("lift",i,"plan_success","ik_solved")
+                if not bool(replay[i]):
+                    status="RESET_MISMATCH"
+                elif a.tensor_executor and not bool(preflight[i]):
+                    status="PLAN_REJECTED_PREGRASP"
+                elif pre_plan is False:
+                    status="PLAN_REJECTED_PREGRASP"
+                elif not bool(pre_ok[i]):
+                    status="TRACKING_FAILED_PREGRASP"
+                elif approach_plan is False:
+                    status="PLAN_REJECTED_APPROACH"
+                elif not bool(approach_ok[i]):
+                    status="TRACKING_FAILED_APPROACH"
+                elif float(moved[i])>.025:
+                    status="APPROACH_DISPLACED"
+                elif not bool(close_ok[i]):
+                    status="NO_BILATERAL_CONTACT"
+                elif lift_plan is False:
+                    status="PLAN_REJECTED_LIFT"
+                elif not bool(lift_ok[i]):
+                    status="TRACKING_FAILED_LIFT"
+                elif bool(success[i]):
+                    status="PHYSICAL_GRASP_SUCCESS"
+                else:
+                    status="LIFT_OR_HOLD_FAILED"
                 rec=dict(candidate=options[i][k],status=status,physical_success=bool(success[i]),reset_position_error_m=float(dp[i]),
                     reset_rotation_error_rad=float(dr[i]),approach_displacement_m=float(moved[i]),close_forces_n=cpu(close_f[i]),
                     lift_m=float(final[i,2]-before[i,2]),hold_steps=int(run[i]))
-                if a.cartesian_plan:
-                    rec["phase_plan_results"]={d["phase"]:bool(d.get("plan_success",[False]*n)[i]) for d in stages}
-                    rec["phase_execution_results"]={d["phase"]:bool(d["success"][i]) for d in stages}
+                plan_results={};execution_results={}
+                for stage in stages:
+                    phase_name=stage.get("phase")
+                    if not phase_name:continue
+                    plan_values=stage.get("plan_success",stage.get("ik_solved"))
+                    execution_values=stage.get("success")
+                    if plan_values is not None and i<len(plan_values):
+                        plan_results[phase_name]=bool(plan_values[i])
+                    if execution_values is not None and i<len(execution_values):
+                        execution_results[phase_name]=bool(execution_values[i])
+                if plan_results:rec["phase_plan_results"]=plan_results
+                if execution_results:rec["phase_execution_results"]=execution_results
+                failure_stage={
+                    "RESET_MISMATCH":"reset",
+                    "PLAN_REJECTED_PREGRASP":"pregrasp",
+                    "TRACKING_FAILED_PREGRASP":"pregrasp",
+                    "PLAN_REJECTED_APPROACH":"approach",
+                    "TRACKING_FAILED_APPROACH":"approach",
+                    "APPROACH_DISPLACED":"approach_object_motion",
+                    "NO_BILATERAL_CONTACT":"close",
+                    "PLAN_REJECTED_LIFT":"lift",
+                    "TRACKING_FAILED_LIFT":"lift",
+                    "LIFT_OR_HOLD_FAILED":"hold",
+                }.get(status)
+                failure_class=("RESET" if status=="RESET_MISMATCH" else
+                    "PLANNING" if status.startswith("PLAN_REJECTED_") else
+                    "EXECUTION" if status.startswith("TRACKING_FAILED_") else
+                    "PHYSICAL_CONTACT" if status=="NO_BILATERAL_CONTACT" else
+                    "PHYSICAL_INTERACTION" if status=="APPROACH_DISPLACED" else
+                    "PHYSICAL_HOLD" if status=="LIFT_OR_HOLD_FAILED" else
+                    "SUCCESS" if status=="PHYSICAL_GRASP_SUCCESS" else "UNKNOWN")
+                rec["failure_stage"]=failure_stage
+                rec["failure_class"]=failure_class
                 trials[i].append(rec)
                 if status!="RESET_MISMATCH":stats["candidate_attempts"]+=1
                 if bool(success[i]):wins[i]=rec
