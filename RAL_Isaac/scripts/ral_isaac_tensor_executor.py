@@ -18,8 +18,9 @@ class TensorExecutor:
         self.ids=torch.arange(self.n,device=self.device)
         self.lim=robot.data.soft_joint_pos_limits[:,ctl.arm_ids]
         self.finger=origins.new_tensor([[x,y,z] for x in (-.052,.052) for y in (-.012,.012) for z in (-.0385,.0165)])
-        self.max_plan_segments=48
-        self.max_plan_attempts=7
+        self.initial_plan_segments=48
+        self.max_plan_segments=96
+        self.max_plan_attempts=8
         self.endpoint_servo_steps=96
         self.contact_sample_stride=16
         self.object_motion_abort_m=.025
@@ -61,7 +62,7 @@ class TensorExecutor:
         qg=torch.where((q0*gq).sum(1,keepdim=True)<0,-gq,gq)
         distance=(gp-p0).norm(dim=1);angle=orientation_error(qg,q0).norm(dim=1)
         need=torch.maximum((distance/.025).ceil(),(angle/.15).ceil())
-        segments=max(1,min(self.max_plan_segments,int(need[active].max()))) if linear and bool(active.any()) else 1
+        segments=max(1,min(self.initial_plan_segments,int(need[active].max()))) if linear and bool(active.any()) else 1
         plan_attempts=[];records=[];goals=[];planned=active.clone();attempt=0
         while True:
             attempt+=1
@@ -97,7 +98,8 @@ class TensorExecutor:
                 if not bool(planned.any()):break
             records.extend(attempt_records)
             plan_attempts.append(dict(attempt=attempt,segments=segments,
-                active_worlds=int(active.sum()),planned_worlds=int(planned.sum())))
+                active_worlds=int(active.sum()),planned_worlds=int(planned.sum()),
+                failed_worlds=int((active&~planned).sum()),max_plan_segments=self.max_plan_segments))
             if (not linear or bool((~active|planned).all()) or
                 segments>=self.max_plan_segments or attempt>=self.max_plan_attempts):
                 break
@@ -189,6 +191,7 @@ class TensorExecutor:
                     tracking_samples.append(dict(segment=j+1,step=steps,controller="tensor_joint_interpolation",
                         position_error_m=cpu(pe),rotation_error_rad=cpu(ae),path_error_m=cpu(peak_segment_path),
                         reference=cpu(reference),actual=cpu(self.joints()),
+                        joint_position_error_rad=cpu(reference-self.joints()),
                         velocity_radps=cpu(self.robot.data.joint_vel[:,self.ctl.arm_ids]),
                         estimated_computed_effort_nm=cpu(self.robot.data.computed_torque[:,self.ctl.arm_ids]),
                         estimated_applied_effort_nm=cpu(self.robot.data.applied_torque[:,self.ctl.arm_ids])))
@@ -232,7 +235,8 @@ class TensorExecutor:
                 current=self.joints()
                 proposed=current+torch.nan_to_num(dq,nan=0.,posinf=0.,neginf=0.).clamp(-.008,.008)
                 proposed=torch.maximum(torch.minimum(proposed,self.lim[...,1]),self.lim[...,0])
-                self.robot.set_joint_position_target(torch.where(pending[:,None],proposed,current),joint_ids=self.ctl.arm_ids)
+                commanded=torch.where(pending[:,None],proposed,current)
+                self.robot.set_joint_position_target(commanded,joint_ids=self.ctl.arm_ids)
                 self.step();steps+=1;correction_steps+=1;endpoint_servo_steps+=1
                 p1,q1,_=self.ctl.tcp_pose();post_z=self.clearance(p1,q1)
                 minimum=torch.minimum(minimum,post_z)
@@ -247,6 +251,7 @@ class TensorExecutor:
                     tracking_samples.append(dict(segment=j+1,step=steps,controller="tensor_damped_least_squares_endpoint_correction",
                         position_error_m=cpu((p1-pp).norm(dim=1)),
                         rotation_error_rad=cpu(orientation_error(qq,q1).norm(dim=1)),
+                        command=cpu(commanded),joint_position_error_rad=cpu(commanded-self.joints()),
                         path_error_m=cpu(max_path),reference=cpu(pp),actual=cpu(self.joints()),
                         velocity_radps=cpu(self.robot.data.joint_vel[:,self.ctl.arm_ids]),
                         estimated_computed_effort_nm=cpu(self.robot.data.computed_torque[:,self.ctl.arm_ids]),

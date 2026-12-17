@@ -371,7 +371,7 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
         needed=torch.maximum((distance/.025).ceil(),(angle/.15).ceil())
         segments=max(1,min(48,int(needed[active].max().item()))) if bool(active.any()) else 1
         ids=torch.arange(n,device=device)
-        max_plan_segments=48
+        max_plan_segments=96
         plan_attempts=[]
         plan_records=[]
         goals=[]
@@ -417,8 +417,9 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
                 if not bool(planned.any()):break
             plan_records.extend(attempt_records)
             plan_attempts.append(dict(attempt=attempt,segments=segments,
-                active_worlds=int(active.sum()),planned_worlds=int(planned.sum())))
-            if bool((~active|planned).all()) or segments>=max_plan_segments or attempt>=7:
+                active_worlds=int(active.sum()),planned_worlds=int(planned.sum()),
+                failed_worlds=int((active&~planned).sum()),max_plan_segments=max_plan_segments))
+            if bool((~active|planned).all()) or segments>=max_plan_segments or attempt>=8:
                 break
             segments=min(max_plan_segments,segments*2)
         progress(name,controller="cartesian_joint",active=int(active.sum()),planned=int(planned.sum()),segments=segments)
@@ -488,6 +489,7 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
                     samples.append(dict(segment=j+1,step=steps,controller="joint_position_interpolation",
                         position_error_m=cpu(pe),rotation_error_rad=cpu(ae),path_error_m=cpu(peak_path_error),
                         reference=cpu(ref),actual=cpu(robot.data.joint_pos[:,ctl.arm_ids]),
+                        joint_position_error_rad=cpu(ref-robot.data.joint_pos[:,ctl.arm_ids]),
                         velocity_radps=cpu(robot.data.joint_vel[:,ctl.arm_ids]),
                         estimated_computed_effort_nm=cpu(robot.data.computed_torque[:,ctl.arm_ids]),
                         estimated_applied_effort_nm=cpu(robot.data.applied_torque[:,ctl.arm_ids])))
@@ -532,8 +534,9 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
                 cur=robot.data.joint_pos[:,ctl.arm_ids]
                 proposed=cur+torch.nan_to_num(dq,nan=0.,posinf=0.,neginf=0.).clamp(-.008,.008)
                 proposed=torch.maximum(torch.minimum(proposed,lim[...,1]),lim[...,0])
-                targets=torch.where(pending[:,None],proposed,cur)
-                robot.set_joint_position_target(targets,joint_ids=ctl.arm_ids)
+                commanded=torch.where(pending[:,None],proposed,cur)
+                targets=commanded
+                robot.set_joint_position_target(commanded,joint_ids=ctl.arm_ids)
                 physics();steps+=1;correction_steps+=1;endpoint_servo_steps+=1
                 now,rot,_=ctl.tcp_pose()
                 post_z=clearance(now,rot);min_z=torch.minimum(min_z,post_z)
@@ -547,7 +550,8 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
                     samples.append(dict(segment=j+1,step=steps,controller="damped_least_squares_endpoint_correction",
                         position_error_m=cpu(pe),rotation_error_rad=cpu(ae),
                         path_error_m=cpu(peak_path_error),reference=cpu(pp),
-                        actual=cpu(robot.data.joint_pos[:,ctl.arm_ids]),
+                        actual=cpu(robot.data.joint_pos[:,ctl.arm_ids]),command=cpu(commanded),
+                        joint_position_error_rad=cpu(commanded-robot.data.joint_pos[:,ctl.arm_ids]),
                         velocity_radps=cpu(robot.data.joint_vel[:,ctl.arm_ids]),
                         estimated_computed_effort_nm=cpu(robot.data.computed_torque[:,ctl.arm_ids]),
                         estimated_applied_effort_nm=cpu(robot.data.applied_torque[:,ctl.arm_ids])))
@@ -578,7 +582,9 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
                 endpoint_correction_success=cpu(corrected),
                 endpoint_error_before_correction_m=cpu(before_correction),
                 endpoint_error_after_correction_m=cpu(endpoint_error_after),
-                endpoint_rotation_error_after_correction_rad=cpu(endpoint_rotation_after)))
+                endpoint_rotation_error_after_correction_rad=cpu(endpoint_rotation_after),
+                endpoint_correction_progress_m=cpu(before_correction-endpoint_error_after),
+                endpoint_correction_stagnated=cpu(correction_live&~corrected&(correction_steps>=96)&((before_correction-endpoint_error_after)<.001))))
         pp,qq,_=ctl.tcp_pose();pe=(pp-gp).norm(dim=1);ae=orientation_error(gq,qq).norm(dim=1)
         result=live&(pe<.006)&(ae<.05)&(clearance(pp,qq)>=-.001)
         final_object_pose=world_pose()
@@ -710,9 +716,12 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
                 label_definition="positive=physical lift+bilateral hold; hard=bounded eligible candidates tried with physical failure only; unknown separate",
                 coordinate="local environment XYZ, WXYZ quaternion",formal_ready=False)
     if a.cartesian_plan:
-        config["grasp_controller_revision"]="joint_cartesian_path_v2_adaptive_servo"
+        config["grasp_controller_revision"]="joint_cartesian_path_v3_adaptive_servo"
         config["cartesian_plan"]=True
-        config["cartesian_plan_refinement"]="adaptive_doubling_max48_v1"
+        config["cartesian_plan_refinement"]="adaptive_doubling_initial48_max96_v2"
+        config["cartesian_plan_initial_segments"]=48
+        config["cartesian_plan_max_segments"]=96
+        config["cartesian_plan_max_attempts"]=8
         config["cartesian_endpoint_servo_steps"]=96
         config["cartesian_contact_sample_stride"]=16
         config["cartesian_object_motion_abort_m"]=.025
@@ -723,9 +732,12 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
         config["action_sweep_frame"]="support_tangent_object_frame_v1" if a.from_positive is not None else "source_environment_local"
         if a.from_positive is not None:config["action_transfer_preflight"]="asset_support_corridor_plus_continuous_joint_ik_v1"
     if a.tensor_executor:
-        config["grasp_controller_revision"]="tensor_free_transit_cartesian_v2_adaptive_servo_contact"
+        config["grasp_controller_revision"]="tensor_free_transit_cartesian_v3_adaptive_servo_contact"
         config["proposal_repeats"]=a.proposal_repeats
-        config["tensor_plan_refinement"]="adaptive_doubling_max48_v1"
+        config["tensor_plan_refinement"]="adaptive_doubling_initial48_max96_v2"
+        config["tensor_plan_initial_segments"]=48
+        config["tensor_plan_max_segments"]=96
+        config["tensor_plan_max_attempts"]=8
         config["tensor_endpoint_servo_steps"]=96
         config["tensor_contact_sample_stride"]=16
         config["tensor_object_motion_abort_m"]=.025
