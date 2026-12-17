@@ -1961,10 +1961,17 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
             return 0 if ok else 2
         if a.candidate_replay:
             source=read(a.candidate_replay)
-            if source.get("protocol")!="ral_audited_candidate_replay_v1" or n!=1 or source["object_id"]!=rows[0]["object_id"] or source["asset_sha256"]!=rows[0]["source_sha256"] or source["manifest_sha256"]!=manifest_hash or source["contract_sha256"]!=contract_hash:
-                raise ValueError("Audited candidate reference identity mismatch")
+            cases=source.get("cases")
+            if (source.get("protocol")!="ral_audited_candidate_replay_v1" or n!=1
+                or source["object_id"]!=rows[0]["object_id"]
+                or source["asset_sha256"]!=rows[0]["source_sha256"]
+                or source["manifest_sha256"]!=manifest_hash
+                or source["contract_sha256"]!=contract_hash
+                or not isinstance(cases,list) or not cases
+                or source.get("case_count",len(cases))!=len(cases)):
+                raise ValueError("Audited candidate reference identity or case-count mismatch")
             reports=[]
-            for k,rec in enumerate(source["cases"]):
+            for k,rec in enumerate(cases):
                 name=f"audit_{k:02d}";folder=a.out/"batches"/name;folder.mkdir(parents=True,exist_ok=True)
                 case.start(name,[0])
                 pose=t(rec["pose_local"]).reshape(1,7);pose[:,:3]+=o
@@ -1976,8 +1983,38 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
                 states,_=evaluate(folder,matched,"audit_candidate_replay",[None],a.seed,settle,regression_candidate=candidate)
                 case.close(states)
                 trial=states[0]["trials"][0] if states and states[0]["trials"] else None
-                reports.append(dict(case=k,source=rec["source"],matched_pose=bool(matched[0]),old_status=rec["old_status"],trial=trial))
-                write(a.out/"candidate_replay_result.json",dict(controller=a.grasp_controller,formal_ready=False,cases=reports))
+                reports.append(dict(case=k,case_id=rec.get("case_id",f"case_{k:04d}"),
+                    source=rec.get("source"),matched_pose=bool(matched[0]),
+                    reset_position_error_m=float(dp[0]),reset_rotation_error_rad=float(dr[0]),
+                    old_status=rec.get("old_status"),trial=trial,
+                    settling=states[0].get("settling") if states else settle,
+                    detail_file=str((folder/"trial_00.json").relative_to(a.out)) if trial else None))
+                status_counts={};failure_class_counts={};old_status_counts={}
+                for report in reports:
+                    observed=report.get("trial") or {}
+                    status=observed.get("status") or ("RESET_MISMATCH" if not report["matched_pose"] else "NO_TRIAL_RESULT")
+                    status_counts[status]=status_counts.get(status,0)+1
+                    failure_class=observed.get("failure_class") or ("RESET" if not report["matched_pose"] else "UNKNOWN")
+                    failure_class_counts[failure_class]=failure_class_counts.get(failure_class,0)+1
+                    old=report.get("old_status") or "UNKNOWN_OLD_STATUS"
+                    old_status_counts[old]=old_status_counts.get(old,0)+1
+                write(a.out/"candidate_replay_result.json",dict(
+                    protocol="ral_candidate_replay_audit_result_v1",
+                    status="COMPLETE" if len(reports)==len(cases) else "RUNNING",
+                    controller=a.grasp_controller,
+                    controller_revision=config.get("grasp_controller_revision"),
+                    robot_dynamics=a.robot_dynamics,
+                    object_id=source["object_id"],
+                    input_protocol=source["protocol"],
+                    input_file=str(a.candidate_replay.resolve()),
+                    input_sha256=sha(a.candidate_replay),
+                    case_count=len(cases),completed_cases=len(reports),
+                    matched_pose_count=sum(bool(x["matched_pose"]) for x in reports),
+                    physical_success_count=sum(bool((x.get("trial") or {}).get("physical_success")) for x in reports),
+                    status_counts=status_counts,failure_class_counts=failure_class_counts,
+                    old_status_counts=old_status_counts,
+                    no_graspnet_inference=True,no_pushing=True,training=False,
+                    formal_ready=False,cases=reports))
             return 0
         if a.replay_spec:
             spec=read(a.replay_spec)
