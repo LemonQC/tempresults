@@ -15,6 +15,7 @@ p.add_argument("--experience-audit",type=Path,help="Prior transition bank JSON: 
 p.add_argument("--hard-audit-repeats",type=int,default=0,help="Revalidate every original bounded-hard state using this many independent inference seeds")
 p.add_argument("--foundation-test",action="store_true",help="Physical motion and grasp tests with a simple dimensioned cuboid instead of YCB asset")
 p.add_argument("--cartesian-plan",action="store_true",help="Preplan Cartesian waypoints and joint continuity before physical execution")
+p.add_argument("--cartesian-speed-scale",type=float,default=1.0,help="Scale joint interpolation speed for the custom Cartesian controller (0.1..1.0)")
 p.add_argument("--tensor-executor",action="store_true",help="Shared batched executor with free-space transit and linear approach/lift")
 p.add_argument("--tensor-ycb-test",action="store_true",help="Matched recorded positive-state grasp replay and fresh vision grasp on actual YCB assets")
 p.add_argument("--proposal-repeats",type=int,default=1,help="Independent GraspNet sampling passes over the same observation, merge before top-k")
@@ -126,6 +127,8 @@ try:
         raise ValueError("Presentation styles are restricted to recorded-state video replays")
     if a.online and (min(a.horizon,a.substeps,a.min_positive,a.visual_points,a.easy_screen_count,a.easy_recheck_every)<1 or not 0<a.hard_separation_deg<=90 or a.policy_lr<=0):raise ValueError("Invalid online settings")
     if not 1<=a.grasp_control_stride<=4:raise ValueError("Invalid grasp control stride")
+    if not .1<=a.cartesian_speed_scale<=1.0:raise ValueError("Cartesian speed scale must be within [0.1, 1.0]")
+    if a.cartesian_speed_scale!=1.0 and (not a.cartesian_plan or a.tensor_executor):raise ValueError("Cartesian speed scale currently applies only to the custom joint Cartesian planner")
     if a.candidate_replay and (a.num_envs!=1 or not a.candidate_replay.is_file() or a.online or a.resume or a.replay_spec or a.regression_file or a.positive_replay or a.from_positive or a.first_positive or a.seed_first):
         raise ValueError("Candidate replay requires one world and an independent recorded reference")
     joint_collection_pilot=(a.grasp_controller=="joint" and a.robot_dynamics=="gomp" and not any((a.replay_spec,a.candidate_replay,a.regression_file,a.positive_replay,a.from_positive,a.action_spec,a.first_positive,a.seed_first,a.online,a.collection_reset)) and a.num_envs<=(512 if a.batch_foundation else 8) and a.rounds<=240 and a.reverse_per_positive==0 and a.drop_mode in ("so3","support") and a.archive_mode=="labeled")
