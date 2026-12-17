@@ -129,7 +129,7 @@ try:
     joint_collection_pilot=(a.grasp_controller=="joint" and a.robot_dynamics=="gomp" and not any((a.replay_spec,a.candidate_replay,a.regression_file,a.positive_replay,a.from_positive,a.first_positive,a.seed_first,a.online,a.collection_reset)) and a.num_envs<=(512 if a.batch_foundation else 8) and a.rounds<=240 and a.reverse_per_positive==0 and a.drop_mode in ("so3","support") and a.archive_mode=="labeled")
     joint_from_positive_pilot=(a.grasp_controller=="joint" and a.robot_dynamics=="gomp" and a.cartesian_plan and a.from_positive is not None and not any((a.replay_spec,a.candidate_replay,a.regression_file,a.positive_replay,a.first_positive,a.seed_first,a.online,a.collection_reset)) and a.num_envs<=6 and a.rounds<=4 and a.reverse_per_positive==0 and a.archive_mode=="labeled")
     if a.robot_dynamics=="gomp" and (a.grasp_controller!="joint" or not (a.replay_spec or a.candidate_replay or joint_collection_pilot or joint_from_positive_pilot) or a.joint_gravity_comp or source.suffix.lower()!=".urdf"):
-        raise ValueError("GOMP dynamics requires URDF and joint replay or bounded offline labeled support/SO3 campaign (<=8 worlds, <=240 rounds, no reverse), without gravity feedforward")
+        raise ValueError("GOMP dynamics requires URDF and joint replay, bounded random-state collection, or the bounded verified-positive physical-reverse pilot; gravity feedforward is disabled")
     if a.joint_gravity_comp and a.grasp_controller!="joint":raise ValueError("Gravity compensation pilot requires joint controller")
     if a.hard_audit_repeats and (a.experience_bank is None or a.experience_audit is not None or not 2<=a.hard_audit_repeats<=8):
         raise ValueError("Hard audit requires experience bank and 2..8 repeats, without paired audit")
