@@ -7,7 +7,7 @@ set -euo pipefail
 cd "$(dirname -- "${BASH_SOURCE[0]}")/.."
 
 PY="${PYTHON_BIN:-python}"
-OUT_ROOT="${OUT_ROOT:-reports/fexec_support_transfer_seen002_v1}"
+OUT_ROOT="${OUT_ROOT:-reports/fexec_support_transfer_seen002_v1_$(date +%Y%m%d_%H%M%S)}"
 ACTION_SPEC="${ACTION_SPEC:-reports/fexec_reverse_seen002_v1/pair_spec.json}"
 FIRST_POSITIVE_ROUNDS="${FIRST_POSITIVE_ROUNDS:-60}"
 POSITIVE_REFERENCE="${POSITIVE_REFERENCE:-reports/fexec_transfer_audit_seen002_v1/first_positive.json}"
