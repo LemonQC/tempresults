@@ -718,7 +718,10 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
     if a.cartesian_plan:
         config["grasp_controller_revision"]="joint_cartesian_path_v3_adaptive_servo"
         config["cartesian_plan"]=True
-        config["cartesian_plan_refinement"]="adaptive_doubling_max96_v2"
+        config["cartesian_plan_refinement"]="adaptive_doubling_initial48_max96_v2"
+        config["cartesian_plan_initial_segments"]=48
+        config["cartesian_plan_max_segments"]=96
+        config["cartesian_plan_max_attempts"]=8
         config["cartesian_endpoint_servo_steps"]=96
         config["cartesian_contact_sample_stride"]=16
         config["cartesian_object_motion_abort_m"]=.025
@@ -731,7 +734,10 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
     if a.tensor_executor:
         config["grasp_controller_revision"]="tensor_free_transit_cartesian_v3_adaptive_servo_contact"
         config["proposal_repeats"]=a.proposal_repeats
-        config["tensor_plan_refinement"]="adaptive_doubling_max96_v2"
+        config["tensor_plan_refinement"]="adaptive_doubling_initial48_max96_v2"
+        config["tensor_plan_initial_segments"]=48
+        config["tensor_plan_max_segments"]=96
+        config["tensor_plan_max_attempts"]=8
         config["tensor_endpoint_servo_steps"]=96
         config["tensor_contact_sample_stride"]=16
         config["tensor_object_motion_abort_m"]=.025
