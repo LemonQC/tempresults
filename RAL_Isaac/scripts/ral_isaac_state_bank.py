@@ -368,32 +368,69 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
         distance=(gp-p0).norm(dim=1);angle=orientation_error(qg,q0).norm(dim=1)
         needed=torch.maximum((distance/.025).ceil(),(angle/.15).ceil())
         segments=max(1,min(48,int(needed[active].max().item()))) if bool(active.any()) else 1
-        ids=torch.arange(n,device=device);planned=active.clone();prev=current.clone()
-        goals=[];plan_records=[];p_prev=p0.clone()
-        for j in range(1,segments+1):
-            f=j/segments
-            pp=p0+f*(gp-p0);qq=(1-f)*q0+f*qg;qq=qq/qq.norm(dim=1,keepdim=True).clamp_min(1e-9)
-            goal,ok,pe,ae,it=joint_ik.solve_near(pp-o,qq,prev,planned)
-            wrapped=goal+torch.round((prev-goal)/(2*math.pi))*(2*math.pi)
-            within=(wrapped>=lim[...,0])&(wrapped<=lim[...,1])
-            goal=torch.where(within,wrapped,goal)
-            branch=(goal-prev).abs().amax(1)
-            clear=torch.full((n,),float("inf"),device=device)
-            line_error=torch.zeros(n,device=device)
-            for u in (.2,.4,.6,.8,1.):
-                qp=prev+u*(goal-prev)
-                fp,fq,_=joint_ik.fk(qp,ids)
-                clear=torch.minimum(clear,clearance(fp+o,fq))
-                line_error=torch.maximum(line_error,((fp+o)-(p_prev+u*(pp-p_prev))).norm(dim=1))
-            good=planned&ok&(branch<.45)&(clear>=.002)&(line_error<.012)
-            plan_records.append(dict(segment=j,ik_solved=cpu(ok),joint_step_rad=cpu(branch),planned_min_finger_z_m=cpu(clear),planned_line_error_m=cpu(line_error),ik_position_error_m=cpu(pe),ik_rotation_error_rad=cpu(ae),accepted=cpu(good)))
-            planned=good
-            goals.append((goal.clone(),pp.clone(),qq.clone()))
-            prev=torch.where(planned[:,None],goal,prev);p_prev=pp
-            if not bool(planned.any()):break
+        ids=torch.arange(n,device=device)
+        max_plan_segments=48
+        plan_attempts=[]
+        plan_records=[]
+        goals=[]
+        planned=active.clone()
+        attempt=0
+        while True:
+            attempt+=1
+            planned=active.clone()
+            prev=current.clone()
+            p_prev=p0.clone()
+            goals=[]
+            attempt_records=[]
+            for j in range(1,segments+1):
+                f=j/segments
+                pp=p0+f*(gp-p0);qq=(1-f)*q0+f*qg;qq=qq/qq.norm(dim=1,keepdim=True).clamp_min(1e-9)
+                goal,ok,pe,ae,it=joint_ik.solve_near(pp-o,qq,prev,planned)
+                wrapped=goal+torch.round((prev-goal)/(2*math.pi))*(2*math.pi)
+                within=(wrapped>=lim[...,0])&(wrapped<=lim[...,1])
+                goal=torch.where(within,wrapped,goal)
+                branch=(goal-prev).abs().amax(1)
+                clear=torch.full((n,),float("inf"),device=device)
+                line_error=torch.zeros(n,device=device)
+                for u in (.2,.4,.6,.8,1.):
+                    qp=prev+u*(goal-prev)
+                    fp,fq,_=joint_ik.fk(qp,ids)
+                    clear=torch.minimum(clear,clearance(fp+o,fq))
+                    line_error=torch.maximum(line_error,((fp+o)-(p_prev+u*(pp-p_prev))).norm(dim=1))
+                prior=planned.clone()
+                ik_fail=prior&~ok
+                branch_fail=prior&ok&(branch>=.45)
+                clearance_fail=prior&ok&(clear<.002)
+                line_fail=prior&ok&(line_error>=.012)
+                good=prior&ok&(branch<.45)&(clear>=.002)&(line_error<.012)
+                attempt_records.append(dict(
+                    attempt=attempt,segment=j,ik_solved=cpu(ok),joint_step_rad=cpu(branch),
+                    planned_min_finger_z_m=cpu(clear),planned_line_error_m=cpu(line_error),
+                    ik_position_error_m=cpu(pe),ik_rotation_error_rad=cpu(ae),accepted=cpu(good),
+                    reject_ik=cpu(ik_fail),reject_joint_branch=cpu(branch_fail),
+                    reject_finger_clearance=cpu(clearance_fail),reject_cartesian_line=cpu(line_fail)))
+                planned=good
+                goals.append((goal.clone(),pp.clone(),qq.clone()))
+                prev=torch.where(planned[:,None],goal,prev);p_prev=pp
+                if not bool(planned.any()):break
+            plan_records.extend(attempt_records)
+            plan_attempts.append(dict(attempt=attempt,segments=segments,
+                active_worlds=int(active.sum()),planned_worlds=int(planned.sum())))
+            if bool((~active|planned).all()) or segments>=max_plan_segments or attempt>=4:
+                break
+            segments=min(max_plan_segments,segments*2)
         progress(name,controller="cartesian_joint",active=int(active.sum()),planned=int(planned.sum()),segments=segments)
-        live=planned.clone();min_z=torch.full((n,),float("inf"),device=device)
-        peak_contact=torch.zeros(n,device=device);samples=[];steps=0
+        live=planned.clone()
+        min_z=torch.full((n,),float("inf"),device=device)
+        peak_contact=torch.zeros(n,device=device)
+        peak_contact_sides=torch.zeros((n,2),device=device)
+        first_contact_step=torch.full((n,),-1,dtype=torch.long,device=device)
+        contact_samples=[]
+        samples=[]
+        steps=0
+        endpoint_servo_steps=0
+        object_start=world_pose()[:,:3].clone()
+        max_object_displacement=torch.zeros(n,device=device)
         for j,(goal,pp,qq) in enumerate(goals):
             if not bool(live.any()):break
             cur=robot.data.joint_pos[:,ctl.arm_ids].clone();delta=goal-cur
@@ -417,19 +454,110 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
                 pe=(now-pp).norm(dim=1);ae=orientation_error(qq,rot).norm(dim=1)
                 hit=live&(k+1>=dur)&(pe<.004)&(ae<.04)
                 streak=torch.where(hit,streak+1,torch.zeros_like(streak))
+                obj_disp=(world_pose()[:,:3]-object_start).norm(dim=1)
+                max_object_displacement=torch.maximum(max_object_displacement,obj_disp)
+                if name in ("pregrasp","approach"):
+                    live&=obj_disp<=.025
+                if steps%16==0 and bool(live.any()):
+                    sampled_forces=forces(live)
+                    peak_contact_sides=torch.maximum(peak_contact_sides,sampled_forces)
+                    peak_contact=torch.maximum(peak_contact,sampled_forces.amax(1))
+                    contacted=(sampled_forces>.1).any(1)
+                    first_contact_step=torch.where((first_contact_step<0)&contacted,
+                        torch.full_like(first_contact_step,steps),first_contact_step)
+                    contact_samples.append(dict(step=steps,forces_n=cpu(sampled_forces),
+                        object_displacement_m=cpu(obj_disp)))
                 if trace is not None and k%4==0:
-                    peak_contact=torch.maximum(peak_contact,forces(live).amax(1))
+                    sampled_forces=forces(live)
+                    peak_contact_sides=torch.maximum(peak_contact_sides,sampled_forces)
+                    peak_contact=torch.maximum(peak_contact,sampled_forces.amax(1))
                     trace.append(dict(phase=name,step=steps,tcp_local=cpu(now-o),tcp_quat=cpu(rot),object_pose_local=cpu(local_pose()),valid=cpu(live)))
-                if k%16==0:samples.append(dict(segment=j+1,step=steps,position_error_m=cpu(pe),rotation_error_rad=cpu(ae),path_error_m=cpu(peak_path_error),reference=cpu(ref),actual=cpu(robot.data.joint_pos[:,ctl.arm_ids])))
+                if k%16==0:
+                    samples.append(dict(segment=j+1,step=steps,controller="joint_position_interpolation",
+                        position_error_m=cpu(pe),rotation_error_rad=cpu(ae),path_error_m=cpu(peak_path_error),
+                        reference=cpu(ref),actual=cpu(robot.data.joint_pos[:,ctl.arm_ids]),
+                        velocity_radps=cpu(robot.data.joint_vel[:,ctl.arm_ids]),
+                        estimated_computed_effort_nm=cpu(robot.data.computed_torque[:,ctl.arm_ids]),
+                        estimated_applied_effort_nm=cpu(robot.data.applied_torque[:,ctl.arm_ids])))
                 if bool((~live|(streak>=3)).all()):break
-            live&=streak>=3
-            samples.append(dict(segment=j+1,step=steps,segment_complete=True,success=cpu(live),peak_path_error_m=cpu(peak_path_error)))
+
+            reached_initial=live&(streak>=3)
+            correction_live=live&~reached_initial
+            correction_streak=torch.zeros(n,dtype=torch.long,device=device)
+            correction_steps=0
+            before_correction=(ctl.tcp_pose()[0]-pp).norm(dim=1)
+            for c in range(96):
+                if not bool(correction_live.any()):break
+                now,rot,offset=ctl.tcp_pose()
+                ep=pp-now;er=orientation_error(qq,rot)
+                pe=ep.norm(dim=1);ae=er.norm(dim=1);z=clearance(now,rot)
+                along=((now-seg_start)*seg_vector).sum(1)/seg_sq
+                nearest=seg_start+along.clamp(0.,1.)[:,None]*seg_vector
+                path_error=(now-nearest).norm(dim=1)
+                peak_path_error=torch.maximum(peak_path_error,path_error)
+                valid=(torch.isfinite(now).all(1)&torch.isfinite(rot).all(1)&
+                    torch.isfinite(pe)&torch.isfinite(ae)&(z>=-.001)&(path_error<.012))
+                correction_live&=valid
+                obj_disp=(world_pose()[:,:3]-object_start).norm(dim=1)
+                max_object_displacement=torch.maximum(max_object_displacement,obj_disp)
+                if name in ("pregrasp","approach"):
+                    correction_live&=obj_disp<=.025
+                hit=correction_live&(pe<.004)&(ae<.04)
+                correction_streak=torch.where(hit,correction_streak+1,torch.zeros_like(correction_streak))
+                pending=correction_live&(correction_streak<3)
+                if not bool(pending.any()):break
+                jac=ctl.jacobian(offset);jt=jac.transpose(1,2)
+                solution,info=torch.linalg.solve_ex(
+                    jac@jt+.05**2*ctl.eye,
+                    torch.cat((ep*.20,er*.15),1).unsqueeze(-1))
+                dq=(jt@solution).squeeze(-1)
+                solve_ok=(info==0)&torch.isfinite(dq).all(1)
+                correction_live&=(~pending|solve_ok)
+                pending=correction_live&(correction_streak<3)
+                cur=robot.data.joint_pos[:,ctl.arm_ids]
+                proposed=cur+torch.nan_to_num(dq,nan=0.,posinf=0.,neginf=0.).clamp(-.008,.008)
+                proposed=torch.maximum(torch.minimum(proposed,lim[...,1]),lim[...,0])
+                targets=torch.where(pending[:,None],proposed,cur)
+                robot.set_joint_position_target(targets,joint_ids=ctl.arm_ids)
+                physics();steps+=1;correction_steps+=1;endpoint_servo_steps+=1
+                now,rot,_=ctl.tcp_pose()
+                pe=(now-pp).norm(dim=1);ae=orientation_error(qq,rot).norm(dim=1)
+                if correction_steps%16==0 or c==95:
+                    samples.append(dict(segment=j+1,step=steps,controller="damped_least_squares_endpoint_correction",
+                        position_error_m=cpu(pe),rotation_error_rad=cpu(ae),
+                        path_error_m=cpu(peak_path_error),reference=cpu(pp),
+                        actual=cpu(robot.data.joint_pos[:,ctl.arm_ids]),
+                        velocity_radps=cpu(robot.data.joint_vel[:,ctl.arm_ids]),
+                        estimated_computed_effort_nm=cpu(robot.data.computed_torque[:,ctl.arm_ids]),
+                        estimated_applied_effort_nm=cpu(robot.data.applied_torque[:,ctl.arm_ids])))
+                if steps%16==0 and bool(correction_live.any()):
+                    sampled_forces=forces(correction_live)
+                    peak_contact_sides=torch.maximum(peak_contact_sides,sampled_forces)
+                    peak_contact=torch.maximum(peak_contact,sampled_forces.amax(1))
+                    contacted=(sampled_forces>.1).any(1)
+                    first_contact_step=torch.where((first_contact_step<0)&contacted,
+                        torch.full_like(first_contact_step,steps),first_contact_step)
+                    contact_samples.append(dict(step=steps,forces_n=cpu(sampled_forces),
+                        object_displacement_m=cpu(obj_disp)))
+            corrected=correction_live&(correction_streak>=3)
+            segment_success=reached_initial|corrected
+            live&=segment_success
+            samples.append(dict(segment=j+1,step=steps,segment_complete=True,success=cpu(live),
+                peak_path_error_m=cpu(peak_path_error),endpoint_correction_steps=correction_steps,
+                endpoint_correction_success=cpu(corrected),
+                endpoint_error_before_correction_m=cpu(before_correction)))
         pp,qq,_=ctl.tcp_pose();pe=(pp-gp).norm(dim=1);ae=orientation_error(gq,qq).norm(dim=1)
         result=live&(pe<.006)&(ae<.05)&(clearance(pp,qq)>=-.001)
+        final_object_displacement=(world_pose()[:,:3]-object_start).norm(dim=1)
         return result,dict(phase=name,controller="cartesian_joint",steps=steps,success=cpu(result),plan_success=cpu(planned),
-            planned_segments=segments,plan_records=plan_records,tracking_samples=samples,min_finger_z_m=cpu(min_z),
+            planned_segments=segments,plan_attempts=plan_attempts,plan_records=plan_records,
+            endpoint_servo_steps=endpoint_servo_steps,tracking_samples=samples,min_finger_z_m=cpu(min_z),
             final_position_error_m=cpu(pe),final_rotation_error_rad=cpu(ae),target_local=cpu(gp-o),actual_local=cpu(pp-o),
-            peak_sampled_target_contact_n=cpu(peak_contact),wall_seconds=time.monotonic()-start)
+            peak_sampled_target_contact_n=cpu(peak_contact),peak_target_contact_forces_n=cpu(peak_contact_sides),
+            first_target_contact_step=cpu(first_contact_step),contact_samples=contact_samples,
+            object_displacement_m=cpu(final_object_displacement),
+            max_object_displacement_m=cpu(max_object_displacement),
+            object_motion_abort_threshold_m=.025,wall_seconds=time.monotonic()-start)
     def joint_grasp_phase(name,gp,gq,active,trace=None):
         if a.tensor_executor:
             from ral_isaac_tensor_executor import TensorExecutor
@@ -545,8 +673,12 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
                 label_definition="positive=physical lift+bilateral hold; hard=bounded eligible candidates tried with physical failure only; unknown separate",
                 coordinate="local environment XYZ, WXYZ quaternion",formal_ready=False)
     if a.cartesian_plan:
-        config["grasp_controller_revision"]="joint_cartesian_path_v1"
+        config["grasp_controller_revision"]="joint_cartesian_path_v2_adaptive_servo"
         config["cartesian_plan"]=True
+        config["cartesian_plan_refinement"]="adaptive_doubling_max48_v1"
+        config["cartesian_endpoint_servo_steps"]=96
+        config["cartesian_contact_sample_stride"]=16
+        config["cartesian_object_motion_abort_m"]=.025
     if a.from_positive or a.action_spec:
         config["physical_transition_protocol"]="joint_cartesian_contact_sweep_v1" if a.grasp_controller=="joint" else "cartesian_contact_sweep_v1"
     if a.action_spec:
@@ -821,10 +953,22 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
             live&=moved<=.025
             close_ok=torch.zeros_like(live);lift_ok=torch.zeros_like(live);run=torch.zeros(n,dtype=torch.long,device=device)
             close_f=torch.zeros((n,2),device=device)
+            close_force_trace=[]
+            peak_close_forces=torch.zeros((n,2),device=device)
+            first_close_contact_step=torch.full((n,),-1,dtype=torch.long,device=device)
             if bool(live.any()):
                 case.mark(f"candidate {k+1}: close fingers")
                 for j in range(160):
                     jaw(.04*max(0.,1.-(j+1)/80.),live);physics()
+                    if j%16==15 or j==159:
+                        sampled_close_forces=forces(live)
+                        peak_close_forces=torch.maximum(peak_close_forces,sampled_close_forces)
+                        contacted=(sampled_close_forces>.1).any(1)
+                        first_close_contact_step=torch.where(
+                            (first_close_contact_step<0)&contacted,
+                            torch.full_like(first_close_contact_step,j+1),first_close_contact_step)
+                        close_force_trace.append(dict(step=j+1,forces_n=cpu(sampled_close_forces),
+                            object_displacement_m=cpu((world_pose()[:,:3]-before[:,:3]).norm(dim=1))))
                 close_f=forces(live);live&=(close_f>.1).all(1);close_ok=live.clone()
                 if bool(live.any()):
                     lift=gp.clone();lift[:,2]+=.10
@@ -863,10 +1007,10 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
                     status="TRACKING_FAILED_PREGRASP"
                 elif approach_plan is False:
                     status="PLAN_REJECTED_APPROACH"
-                elif not bool(approach_ok[i]):
-                    status="TRACKING_FAILED_APPROACH"
                 elif float(moved[i])>.025:
                     status="APPROACH_DISPLACED"
+                elif not bool(approach_ok[i]):
+                    status="TRACKING_FAILED_APPROACH"
                 elif not bool(close_ok[i]):
                     status="NO_BILATERAL_CONTACT"
                 elif lift_plan is False:
@@ -879,6 +1023,10 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
                     status="LIFT_OR_HOLD_FAILED"
                 rec=dict(candidate=options[i][k],status=status,physical_success=bool(success[i]),reset_position_error_m=float(dp[i]),
                     reset_rotation_error_rad=float(dr[i]),approach_displacement_m=float(moved[i]),close_forces_n=cpu(close_f[i]),
+                    peak_close_forces_n=cpu(peak_close_forces[i]),
+                    first_close_contact_step=int(first_close_contact_step[i]),
+                    close_force_trace=[dict(step=x["step"],forces_n=x["forces_n"][i],
+                        object_displacement_m=x["object_displacement_m"][i]) for x in close_force_trace],
                     lift_m=float(final[i,2]-before[i,2]),hold_steps=int(run[i]))
                 plan_results={};execution_results={}
                 for stage in stages:
