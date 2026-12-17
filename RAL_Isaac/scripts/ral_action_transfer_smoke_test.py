@@ -45,7 +45,7 @@ def main():
     # target Positive resting on that face. These are a regression fixture;
     # runtime preflight uses the exact USD-derived corners instead.
     corners = np.asarray(list(itertools.product(
-        (-0.025, 0.025), (-0.0925, 0.0925), (-0.047, 0.047)
+        (-0.046, 0.046), (-0.0925, 0.0925), (-0.025, 0.025)
     )))
     scales = (0.5, 0.6, 0.7, 0.8, 0.9, 1.0)
     reports = []
