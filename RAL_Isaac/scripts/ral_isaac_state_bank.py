@@ -1376,6 +1376,35 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
                 physical_reverse_requested=n,physical_reverse_accepted=int(valid.sum()),
                 online_update=None,wall_seconds=time.time()-start,stage="physical_reverse_probe"
             ))
+            if a.action_spec:
+                state_by_env={b["env"]:b for b in states}
+                sweep_results=[]
+                for i,e in enumerate(envs):
+                    tr=transitions[i];child=state_by_env.get(e)
+                    sweep_results.append(dict(
+                        amplitude_scale=float(action_scales[i]),env=e,accepted=bool(tr["accepted"]),
+                        action_distance_m=float(np.linalg.norm(np.asarray(tr["end_tcp_local"])-np.asarray(tr["start_tcp_local"]))),
+                        start_tcp_local=tr["start_tcp_local"],end_tcp_local=tr["end_tcp_local"],direction=tr["direction"],
+                        shift_m=tr["shift_m"],rotation_rad=tr["rotation_rad"],support_change_deg=tr["support_change_deg"],
+                        sampled_target_contact_peak_n=tr["sampled_target_contact_peak_n"],
+                        child_state_id=child["state_id"] if child else None,
+                        child_label=child["label"] if child else "NOT_ACCEPTED_PHYSICAL_TRANSITION",
+                        eligible_count=child["eligible_count"] if child else None,
+                        trials=child["trials"] if child else [],
+                        cloud=child.get("cloud") if child else None,views=child.get("views") if child else None,
+                    ))
+                label_counts={}
+                for item in sweep_results:label_counts[item["child_label"]]=label_counts.get(item["child_label"],0)+1
+                source_action=action_reference["physical_action"]
+                write(a.out/"amplitude_sweep_summary.json",dict(
+                    protocol="ral_fixed_action_amplitude_sweep_v1",status="COMPLETE",formal_ready=False,
+                    source_pair_spec=str(a.action_spec),source_pair_spec_sha256=sha(a.action_spec),
+                    parent_state_id=parent["state_id"],object_id=parent["object_id"],
+                    baseline_start_tcp_local=source_action["start_tcp_local"],baseline_end_tcp_local=source_action["end_tcp_local"],
+                    baseline_direction=source_action["direction"],baseline_distance_m=float(np.linalg.norm(np.asarray(source_action["end_tcp_local"])-np.asarray(source_action["start_tcp_local"]))),
+                    amplitude_scales=action_scales.tolist(),label_counts=label_counts,results=sweep_results,
+                    note="All worlds replay the same verified positive parent and fixed TCP start/direction. Scale multiplies only the recorded endpoint displacement. NOT_ACCEPTED_PHYSICAL_TRANSITION is not a graspability label; no grasp evaluation was run for that world."
+                ))
             report=aggregate()
             print("RAL_REVERSE_PROGRESS",json.dumps(dict(
                 round=r,physical_reverse_accepted=int(valid.sum()),
@@ -1383,9 +1412,15 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
                 hard=sum(b["label"]=="HARD_BOUNDED" for b in states),
                 unknown=sum(b["label"] not in ("POSITIVE","HARD_BOUNDED") for b in states),
             )),flush=True)
+            pair_specs=[]
             for child in states:
                 if child["label"]!="HARD_BOUNDED":continue
                 tr=next(tr for tr in transitions if tr["child_state_id"]==child["state_id"])
+                physical_action={k:tr[k] for k in (
+                    "direction","start_tcp_local","end_tcp_local",
+                    "shift_m","rotation_rad","sampled_target_contact_peak_n"
+                )}
+                if tr.get("action_scale") is not None:physical_action["action_scale"]=tr["action_scale"]
                 spec=dict(
                     protocol="ral_collection_pair_v1",
                     manifest_sha256=manifest_hash,contract_sha256=contract_hash,seed=a.seed,
@@ -1395,20 +1430,35 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
                     parent_replay="recorded_candidate",
                     controller_revision=config["grasp_controller_revision"],
                     grasp_control_stride=a.grasp_control_stride,
-                    config=config,physical_transition=True,
-                    physical_action={k:tr[k] for k in (
-                        "direction","start_tcp_local","end_tcp_local",
-                        "shift_m","rotation_rad","sampled_target_contact_peak_n"
-                    )},
+                    config=config,physical_transition=True,physical_action=physical_action,
                     transition_trace=tr["trace"],formal_ready=False,
                 )
-                write(a.out/"pair_spec.json",spec)
-                report.update(status="FIRST_PHYSICAL_HARD_PAIR_FOUND",reference_positive_count=1,
-                    changed_rounds_completed=r+1,first_hard_state_id=child["state_id"],
-                    support_change_deg=tr["support_change_deg"],pair_spec="pair_spec.json",
-                    physical_transition=True)
+                if a.action_spec:
+                    spec["action_sweep_source"]={"pair_spec":str(a.action_spec),"sha256":sha(a.action_spec)}
+                    pair_name=f"pair_spec_scale_{tr['action_scale']:.3f}.json"
+                    write(a.out/pair_name,spec);pair_specs.append(pair_name)
+                    if len(pair_specs)==1:write(a.out/"pair_spec.json",spec)
+                else:
+                    write(a.out/"pair_spec.json",spec)
+                    report.update(status="FIRST_PHYSICAL_HARD_PAIR_FOUND",reference_positive_count=1,
+                        changed_rounds_completed=r+1,first_hard_state_id=child["state_id"],
+                        support_change_deg=tr["support_change_deg"],pair_spec="pair_spec.json",
+                        physical_transition=True)
+                    write(a.out/"summary.json",report)
+                    print("RAL_FIRST_PHYSICAL_HARD_PAIR",child["object_id"],child["state_id"],flush=True)
+                    return 0
+            if a.action_spec:
+                report=aggregate()
+                report.update(status="AMPLITUDE_SWEEP_COMPLETE",reference_positive_count=1,
+                    changed_rounds_completed=1,physical_transition=True,
+                    amplitude_sweep_summary="amplitude_sweep_summary.json",
+                    amplitude_scales=action_scales.tolist(),source_action_spec_sha256=sha(a.action_spec),
+                    hard_pair_specs=pair_specs)
+                if pair_specs:
+                    report["first_hard_state_id"]=next(b["state_id"] for b in states if b["label"]=="HARD_BOUNDED")
+                    report["first_hard_pair_spec"]=pair_specs[0]
                 write(a.out/"summary.json",report)
-                print("RAL_FIRST_PHYSICAL_HARD_PAIR",child["object_id"],child["state_id"],flush=True)
+                print("RAL_AMPLITUDE_SWEEP_COMPLETE",json.dumps({k:v for k,v in report.items() if k not in ("object_counts",)}),flush=True)
                 return 0
         report=aggregate();report.update(status="PHYSICAL_HARD_PAIR_NOT_FOUND",
             reference_positive_count=1,changed_rounds_completed=a.rounds,physical_transition=True)
@@ -1553,7 +1603,7 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
         if a.tensor_ycb_test:return tensor_ycb_test()
         if a.foundation_test:return foundation_test()
         if a.experience_bank is not None:return experience_collect()
-        if a.from_positive:return from_positive_collect()
+        if a.from_positive or a.action_spec:return from_positive_collect()
         if a.seed_first:return seed_first_collect()
         if a.positive_replay:
             src=read(a.positive_replay)
