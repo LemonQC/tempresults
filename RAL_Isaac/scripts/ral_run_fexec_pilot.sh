@@ -11,6 +11,8 @@ PY="${PYTHON_BIN:-python}"
 EPOCHS="${FEXEC_EPOCHS:-60}"
 POINTS="${FEXEC_POINTS:-512}"
 MIN_PER_CLASS="${FEXEC_MIN_PER_CLASS:-8}"
+COLLECTION_MODE="${COLLECTION_MODE:-seed_first}"
+SEED_SEARCH_ROUNDS="${SEED_SEARCH_ROUNDS:-6}"
 
 if [[ -e "$OUT/collection_config.json" || -e "$OUT/launch.json" || -e "$OUT/run.log" ]]; then
   echo "Output already exists: $OUT"
@@ -70,6 +72,19 @@ fi
 test -f assets/gomp_manifest.json || { echo "Missing official GOMP manifest: $PWD/assets/gomp_manifest.json"; exit 2; }
 mkdir -p "$OUT" "$CKPT"
 
+case "$COLLECTION_MODE" in
+  seed_first)
+    COLLECTION_ARGS=(--seed-first --seed-search-rounds "$SEED_SEARCH_ROUNDS")
+    ;;
+  random)
+    COLLECTION_ARGS=()
+    ;;
+  *)
+    echo "COLLECTION_MODE must be seed_first or random"
+    exit 2
+    ;;
+esac
+
 bash -n "$0"
 "$PY" -m py_compile \
   scripts/ral_isaac_state_collect.py \
@@ -115,6 +130,7 @@ echo "GraspNet root: $GRASPNET_ROOT"
 echo "GraspNet checkpoint: $GRASPNET_CHECKPOINT"
 echo "=== F_exec v1 collection ==="
 echo "Objects: six official GOMP Seen assets (can, box, bottle)"
+echo "Collection mode: $COLLECTION_MODE | seed search rounds: $SEED_SEARCH_ROUNDS"
 echo "Worlds: 6 | rounds: $ROUNDS | controller: joint_cartesian_path_v1"
 "$PY" -u scripts/ral_isaac_state_collect.py \
   --robot-urdf "$ROBOT_URDF" \
@@ -124,6 +140,7 @@ echo "Worlds: 6 | rounds: $ROUNDS | controller: joint_cartesian_path_v1"
   --objects gomp_seen_000 gomp_seen_001 gomp_seen_002 gomp_seen_003 gomp_seen_004 gomp_seen_005 \
   --num-envs 6 --rounds "$ROUNDS" --seed 12173 \
   --drop-mode support --reverse-per-positive 0 --min-hard-attempts 2 \
+  "${COLLECTION_ARGS[@]}" \
   --grasp-controller joint --robot-dynamics gomp --cartesian-plan \
   --graspnet-collision-thresh .01 --top-k 10 --grasp-budget 30 \
   --archive-mode labeled --points-only --width 640 --height 480 \
