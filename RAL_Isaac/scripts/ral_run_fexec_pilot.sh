@@ -26,18 +26,17 @@ fi
 # Override ROBOT_URDF or RAL_MUJOCO_ROOT when the workstation uses another layout.
 RAL_MUJOCO_ROOT="${RAL_MUJOCO_ROOT:-}"
 ROBOT_URDF="${ROBOT_URDF:-}"
-if [[ -z "$ROBOT_URDF" ]]; then
-  if [[ -n "$RAL_MUJOCO_ROOT" ]]; then
-    ROBOT_URDF="$RAL_MUJOCO_ROOT/RobotSR5/source/assembled_portable.urdf"
-  else
-    for root in ../RAL_MuJoCo ../../RAL_MuJoCo; do
-      candidate="$root/RobotSR5/source/assembled_portable.urdf"
-      if [[ -f "$candidate" ]]; then
-        ROBOT_URDF="$candidate"
-        break
-      fi
-    done
-  fi
+# Resolve the external checkout once, then use it consistently for robot and GraspNet assets.
+if [[ -z "$RAL_MUJOCO_ROOT" ]]; then
+  for root in ../RAL_MuJoCo ../../RAL_MuJoCo; do
+    if [[ -f "$root/RobotSR5/source/assembled_portable.urdf" ]]; then
+      RAL_MUJOCO_ROOT="$(readlink -f "$root")"
+      break
+    fi
+  done
+fi
+if [[ -z "$ROBOT_URDF" && -n "$RAL_MUJOCO_ROOT" ]]; then
+  ROBOT_URDF="$RAL_MUJOCO_ROOT/RobotSR5/source/assembled_portable.urdf"
 fi
 if [[ -z "$ROBOT_URDF" || ! -f "$ROBOT_URDF" ]]; then
   echo "Cannot find SR5 URDF. Checked ../RAL_MuJoCo and ../../RAL_MuJoCo."
@@ -45,6 +44,29 @@ if [[ -z "$ROBOT_URDF" || ! -f "$ROBOT_URDF" ]]; then
   exit 2
 fi
 ROBOT_URDF="$(readlink -f "$ROBOT_URDF")"
+if [[ -z "$RAL_MUJOCO_ROOT" ]]; then
+  echo "Cannot resolve RAL_MUJOCO_ROOT for GraspNet assets."
+  echo "Set RAL_MUJOCO_ROOT=/absolute/path/to/RAL_MuJoCo and retry."
+  exit 2
+fi
+GRASPNET_PYTHON="${GRASPNET_PYTHON:-$HOME/miniconda3/envs/ral/bin/python}"
+GRASPNET_ROOT="${GRASPNET_ROOT:-$RAL_MUJOCO_ROOT/third_party/graspnet-baseline}"
+GRASPNET_CHECKPOINT="${GRASPNET_CHECKPOINT:-$GRASPNET_ROOT/checkpoint-rs.tar}"
+if [[ ! -x "$GRASPNET_PYTHON" ]]; then
+  echo "GraspNet Python is missing or not executable: $GRASPNET_PYTHON"
+  echo "Set GRASPNET_PYTHON=/absolute/path/to/GraspNet/environment/bin/python."
+  exit 2
+fi
+if [[ ! -d "$GRASPNET_ROOT" ]]; then
+  echo "GraspNet source directory is missing: $GRASPNET_ROOT"
+  echo "Set GRASPNET_ROOT=/absolute/path/to/graspnet-baseline."
+  exit 2
+fi
+if [[ ! -f "$GRASPNET_CHECKPOINT" ]]; then
+  echo "GraspNet checkpoint is missing: $GRASPNET_CHECKPOINT"
+  echo "Set GRASPNET_CHECKPOINT=/absolute/path/to/checkpoint-rs.tar."
+  exit 2
+fi
 test -f assets/gomp_manifest.json || { echo "Missing official GOMP manifest: $PWD/assets/gomp_manifest.json"; exit 2; }
 mkdir -p "$OUT" "$CKPT"
 
@@ -69,11 +91,18 @@ if command -v nvidia-smi >/dev/null 2>&1; then
 fi
 
 echo "SR5 URDF: $ROBOT_URDF"
+echo "RAL_MUJOCO_ROOT: $RAL_MUJOCO_ROOT"
+echo "GraspNet Python: $GRASPNET_PYTHON"
+echo "GraspNet root: $GRASPNET_ROOT"
+echo "GraspNet checkpoint: $GRASPNET_CHECKPOINT"
 echo "=== F_exec v1 collection ==="
 echo "Objects: six official GOMP Seen assets (can, box, bottle)"
 echo "Worlds: 6 | rounds: $ROUNDS | controller: joint_cartesian_path_v1"
 "$PY" -u scripts/ral_isaac_state_collect.py \
   --robot-urdf "$ROBOT_URDF" \
+  --graspnet-python "$GRASPNET_PYTHON" \
+  --graspnet-root "$GRASPNET_ROOT" \
+  --graspnet-checkpoint "$GRASPNET_CHECKPOINT" \
   --objects gomp_seen_000 gomp_seen_001 gomp_seen_002 gomp_seen_003 gomp_seen_004 gomp_seen_005 \
   --num-envs 6 --rounds "$ROUNDS" --seed 12173 \
   --drop-mode support --reverse-per-positive 0 --min-hard-attempts 2 \
