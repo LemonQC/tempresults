@@ -90,6 +90,24 @@ if command -v nvidia-smi >/dev/null 2>&1; then
   fi
 fi
 
+# Load the exact GraspNet provider and checkpoint before launching Isaac Sim.
+# This catches path, Python-package, CUDA-extension and checkpoint errors cheaply.
+echo "=== GraspNet preflight (before Isaac Sim) ==="
+PYTHONPATH="$PWD/scripts${PYTHONPATH:+:$PYTHONPATH}" "$GRASPNET_PYTHON" - "$GRASPNET_ROOT" "$GRASPNET_CHECKPOINT" <<'PY'
+import argparse, sys
+from ral_isaac_graspnet_worker import GraspNetProvider
+args = argparse.Namespace(
+    graspnet_root=sys.argv[1],
+    graspnet_checkpoint=sys.argv[2],
+    graspnet_device="cuda:0",
+    graspnet_points=20000,
+    grasp_budget=30,
+    graspnet_collision_thresh=0.01,
+)
+provider = GraspNetProvider(args)
+print("RAL_GRASPNET_PREFLIGHT_OK", provider.identity, flush=True)
+PY
+
 echo "SR5 URDF: $ROBOT_URDF"
 echo "RAL_MUJOCO_ROOT: $RAL_MUJOCO_ROOT"
 echo "GraspNet Python: $GRASPNET_PYTHON"
