@@ -8,6 +8,11 @@ OUT="${OUT:-datasets/fexec_pilot_v1}"
 CKPT="${CKPT:-checkpoints/fexec_pilot_v1}"
 ROUNDS="${ROUNDS:-12}"
 PY="${PYTHON_BIN:-python}"
+COLLECTION_MODE="${COLLECTION_MODE:-random}"
+POSITIVE_REFERENCE="${POSITIVE_REFERENCE:-}"
+OBJECT_ID="${OBJECT_ID:-}"
+NUM_ENVS="${NUM_ENVS:-6}"
+SKIP_TRAINING="${SKIP_TRAINING:-0}"
 EPOCHS="${FEXEC_EPOCHS:-60}"
 POINTS="${FEXEC_POINTS:-512}"
 MIN_PER_CLASS="${FEXEC_MIN_PER_CLASS:-8}"
@@ -76,7 +81,8 @@ bash -n "$0"
   scripts/ral_isaac_state_bank.py \
   scripts/ral_isaac_joint_ik.py \
   scripts/ral_train_fexec.py \
-  scripts/ral_fexec_smoke_test.py
+  scripts/ral_fexec_smoke_test.py \
+  scripts/ral_make_positive_reference.py
 "$PY" scripts/ral_fexec_smoke_test.py
 
 # Avoid starting Isaac Sim while another job occupies most of the 4090.
@@ -114,21 +120,48 @@ echo "GraspNet Python: $GRASPNET_PYTHON"
 echo "GraspNet root: $GRASPNET_ROOT"
 echo "GraspNet checkpoint: $GRASPNET_CHECKPOINT"
 echo "=== F_exec v1 collection ==="
-echo "Objects: six official GOMP Seen assets (can, box, bottle)"
-echo "Worlds: 6 | rounds: $ROUNDS | controller: joint_cartesian_path_v1"
-"$PY" -u scripts/ral_isaac_state_collect.py \
-  --robot-urdf "$ROBOT_URDF" \
-  --graspnet-python "$GRASPNET_PYTHON" \
-  --graspnet-root "$GRASPNET_ROOT" \
-  --graspnet-checkpoint "$GRASPNET_CHECKPOINT" \
-  --objects gomp_seen_000 gomp_seen_001 gomp_seen_002 gomp_seen_003 gomp_seen_004 gomp_seen_005 \
-  --num-envs 6 --rounds "$ROUNDS" --seed 12173 \
-  --drop-mode support --reverse-per-positive 0 --min-hard-attempts 2 \
-  --grasp-controller joint --robot-dynamics gomp --cartesian-plan \
-  --graspnet-collision-thresh .01 --top-k 10 --grasp-budget 30 \
-  --archive-mode labeled --points-only --width 640 --height 480 \
-  --headless --enable_cameras --device cuda:0 \
-  --out "$OUT" --exit-on-complete 2>&1 | tee "$OUT/run.log"
+
+COLLECT_ARGS=(
+  --robot-urdf "$ROBOT_URDF"
+  --graspnet-python "$GRASPNET_PYTHON"
+  --graspnet-root "$GRASPNET_ROOT"
+  --graspnet-checkpoint "$GRASPNET_CHECKPOINT"
+  --num-envs "$NUM_ENVS" --rounds "$ROUNDS" --seed 12173
+  --drop-mode support --reverse-per-positive 0 --min-hard-attempts 2
+  --grasp-controller joint --robot-dynamics gomp --cartesian-plan
+  --graspnet-collision-thresh .01 --top-k 10 --grasp-budget 30
+  --archive-mode labeled --points-only --width 640 --height 480
+  --headless --enable_cameras --device cuda:0
+  --out "$OUT" --exit-on-complete
+)
+case "$COLLECTION_MODE" in
+  random)
+    COLLECT_ARGS+=(--objects gomp_seen_000 gomp_seen_001 gomp_seen_002 gomp_seen_003 gomp_seen_004 gomp_seen_005)
+    echo "Mode: random-state baseline | worlds: $NUM_ENVS | rounds: $ROUNDS"
+    ;;
+  physical_reverse)
+    if [[ -z "$POSITIVE_REFERENCE" || ! -f "$POSITIVE_REFERENCE" ]]; then
+      echo "Set POSITIVE_REFERENCE to a verified ral_first_positive_v1 JSON file."
+      exit 2
+    fi
+    if [[ -z "$OBJECT_ID" ]]; then
+      echo "Set OBJECT_ID to the object ID in the verified positive reference."
+      exit 2
+    fi
+    if (( NUM_ENVS > 6 || ROUNDS > 4 )); then
+      echo "Physical-reverse pilot is bounded to at most 6 worlds and 4 rounds."
+      exit 2
+    fi
+    COLLECT_ARGS+=(--objects "$OBJECT_ID" --from-positive "$POSITIVE_REFERENCE")
+    echo "Mode: physical reverse from verified positive | object: $OBJECT_ID | worlds: $NUM_ENVS | max rounds: $ROUNDS"
+    ;;
+  *)
+    echo "COLLECTION_MODE must be random or physical_reverse."
+    exit 2
+    ;;
+esac
+
+"$PY" -u scripts/ral_isaac_state_collect.py "${COLLECT_ARGS[@]}" 2>&1 | tee "$OUT/run.log"
 
 if [[ -f "$OUT/fatal.json" ]]; then
   echo "Collection failed; inspect $OUT/fatal.json and $OUT/run.log"
@@ -139,12 +172,16 @@ if [[ ! -f "$OUT/positive_bank.json" || ! -f "$OUT/hard_state_bank.json" ]]; the
   exit 2
 fi
 
-echo "=== F_exec v1 candidate-level training ==="
-"$PY" -u scripts/ral_train_fexec.py \
-  --dataset "$OUT" --out "$CKPT" \
-  --epochs "$EPOCHS" --points "$POINTS" \
-  --min-per-class "$MIN_PER_CLASS" --device cuda:0 --threads 2 \
-  2>&1 | tee "$CKPT/train.log"
+if [[ "$SKIP_TRAINING" == "1" ]]; then
+  echo "F_exec training skipped by request; collection evidence is preserved in $OUT."
+else
+  echo "=== F_exec v1 candidate-level training ==="
+  "$PY" -u scripts/ral_train_fexec.py \
+    --dataset "$OUT" --out "$CKPT" \
+    --epochs "$EPOCHS" --points "$POINTS" \
+    --min-per-class "$MIN_PER_CLASS" --device cuda:0 --threads 2 \
+    2>&1 | tee "$CKPT/train.log"
+fi
 
 echo "Collection summary: $OUT/summary.json"
 echo "F_exec data audit:   $CKPT/data_audit.json"
