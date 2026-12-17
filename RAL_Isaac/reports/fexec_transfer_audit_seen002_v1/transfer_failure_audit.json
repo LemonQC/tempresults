@@ -309,6 +309,42 @@
     "preserve": "2-D support-tangent start coordinates and TCP height relative to object origin",
     "constrain": "Transferred direction remains tangent to environment support plane",
     "preflight": "Asset oriented-box support corridor plus continuous JointIK waypoint planning; no simulator motion during preflight",
-    "note": "The exact USD-derived object corners and live SR5 kinematics are used at runtime. The nominal smoke fixture is only a regression check, not a collision certificate."
+    "note": "The exact USD-derived object corners and live SR5 kinematics are used at runtime. The nominal smoke fixture is only a regression check, not a collision certificate.",
+    "expected_transfer_regression_fixture": {
+      "reference_axis_object_index": 2,
+      "start_tcp_local": [
+        0.7129777430541901,
+        -0.09370828977483414,
+        0.09913724660873413
+      ],
+      "end_tcp_local": [
+        0.44671946870810036,
+        0.025771652391064687,
+        0.09913724660873413
+      ],
+      "direction_environment": [
+        -0.9123522124339154,
+        0.40940620472452527,
+        0
+      ],
+      "action_distance_m": 0.2918371553413378,
+      "target_action_vertical_fraction": 0,
+      "start_height_above_support_m": 0.09913724660873413,
+      "start_height_above_target_object_origin_m": 0.011348813772201538,
+      "nominal_asset_box_metrics": {
+        "support_gap_m": -0.006202671426750572,
+        "start_standoff_m": 0.10437349886111469,
+        "cross_track_outside_m": 0,
+        "entry_depth_by_scale_m": {
+          "0.5": 0.04154507880955416,
+          "0.6": 0.07072879434368806,
+          "0.7": 0.09991250987782185,
+          "0.8": 0.12909622541195553,
+          "0.9": 0.15827994094608933,
+          "1.0": 0.18746365648022323
+        }
+      },
+      "fixture_note": "These metrics use the regression fixture half-extents (46, 92.5, 25) mm inferred from the two stable support heights. The runtime gate uses exact USD-derived corners; this fixture is not a collision certificate."
+    }
   }
 }
