@@ -990,6 +990,10 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
             close_force_trace=[]
             peak_close_forces=torch.zeros((n,2),device=device)
             first_close_contact_step=torch.full((n,),-1,dtype=torch.long,device=device)
+            hold_force_trace=[]
+            peak_hold_forces=torch.zeros((n,2),device=device)
+            hold_relative_drift=torch.zeros(n,device=device)
+            hold_object_lift=torch.zeros(n,device=device)
             if bool(live.any()):
                 case.mark(f"candidate {k+1}: close fingers")
                 for j in range(160):
@@ -1011,10 +1015,6 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
                     live,d=grasp_phase("lift",lift,gq,live,90);stages.append(d);lift_ok=live.clone()
                     case.mark(f"candidate {k+1}: physical hold")
                     rel0=None
-                    hold_force_trace=[]
-                    peak_hold_forces=torch.zeros((n,2),device=device)
-                    hold_relative_drift=torch.zeros(n,device=device)
-                    hold_object_lift=torch.zeros(n,device=device)
                     for j in range(80):
                         physics();p,q,_=ctl.tcp_pose();x=world_pose()
                         from ral_isaac_sr5_control import quat_inv
