@@ -608,18 +608,26 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
         write(a.out/"summary.json",report)
         print("RAL_BANK_PROGRESS",json.dumps({k:v for k,v in report.items() if k!="object_counts"}),flush=True)
         return report
-    # One GraspNet process for the whole session. Existing environment isolation
-    # was verified in M3; no package installs.
-    env=os.environ.copy()
-    for k in ("PYTHONPATH","PYTHONHOME","LD_LIBRARY_PATH","LD_PRELOAD"):env.pop(k,None)
-    env["PATH"]=str(a.graspnet_python.resolve().parent)+":"+env.get("PATH","")
-    worker_lib=a.graspnet_python.absolute().parent.parent/"lib"
-    if worker_lib.is_dir():env["LD_LIBRARY_PATH"]=str(worker_lib)
-    worker=Path(__file__).with_name("ral_isaac_graspnet_daemon.py").resolve()
-    cmd=[str(a.graspnet_python.absolute()),str(worker),"--graspnet-root",str(a.graspnet_root.resolve()),
-         "--graspnet-checkpoint",str(a.graspnet_checkpoint.resolve()),"--graspnet-device",a.device,"--graspnet-collision-thresh",str(a.graspnet_collision_thresh),"--grasp-budget",str(a.grasp_budget),"--infer-batch-size",str(a.infer_batch_size)]
-    log=(a.out/"graspnet_daemon.log").open("a")
-    proc=subprocess.Popen(cmd,env=env,stdin=subprocess.PIPE,stdout=log,stderr=subprocess.STDOUT,text=True)
+    # Start GraspNet only when a path actually requests fresh inference.
+    # Recorded-candidate/positive replay must remain independent of that runtime.
+    proc=None
+    log=None
+    def start_graspnet_daemon():
+        nonlocal proc,log
+        if proc is not None:
+            if proc.poll() is not None:raise daemon_exit_error()
+            return
+        env=os.environ.copy()
+        for k in ("PYTHONPATH","PYTHONHOME","LD_LIBRARY_PATH","LD_PRELOAD"):env.pop(k,None)
+        env["PATH"]=str(a.graspnet_python.resolve().parent)+":"+env.get("PATH","")
+        worker_lib=a.graspnet_python.absolute().parent.parent/"lib"
+        if worker_lib.is_dir():env["LD_LIBRARY_PATH"]=str(worker_lib)
+        worker=Path(__file__).with_name("ral_isaac_graspnet_daemon.py").resolve()
+        cmd=[str(a.graspnet_python.absolute()),str(worker),"--graspnet-root",str(a.graspnet_root.resolve()),
+             "--graspnet-checkpoint",str(a.graspnet_checkpoint.resolve()),"--graspnet-device",a.device,"--graspnet-collision-thresh",str(a.graspnet_collision_thresh),"--grasp-budget",str(a.grasp_budget),"--infer-batch-size",str(a.infer_batch_size)]
+        log=(a.out/"graspnet_daemon.log").open("a")
+        proc=subprocess.Popen(cmd,env=env,stdin=subprocess.PIPE,stdout=log,stderr=subprocess.STDOUT,text=True)
+        print("RAL_GRASPNET_DAEMON_STARTED",flush=True)
     def daemon_exit_error():
         rc=proc.poll()
         try:
@@ -629,6 +637,7 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
             tail="(could not read daemon log: "+repr(exc)+")"
         return RuntimeError("GraspNet daemon exited (returncode="+str(rc)+"); log="+str(log.name)+"; tail:\n"+tail)
     def predict(folder,seed):
+        start_graspnet_daemon()
         output=(folder/"graspnet_candidates.json").resolve()
         if output.exists():output.unlink()
         if proc.poll() is not None:raise daemon_exit_error()
@@ -2005,7 +2014,7 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
                     failure_class_counts[failure_class]=failure_class_counts.get(failure_class,0)+1
                     old=report.get("old_status") or "UNKNOWN_OLD_STATUS"
                     old_status_counts[old]=old_status_counts.get(old,0)+1
-                write(a.out/"candidate_replay_result.json",dict(
+                result=dict(
                     protocol="ral_candidate_replay_audit_result_v1",
                     status="CONTROL_GATE_FAILED" if control_gate_failed else "COMPLETE" if len(reports)==len(cases) else "RUNNING",
                     controller=a.grasp_controller,
@@ -2023,10 +2032,23 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
                     status_counts=status_counts,failure_class_counts=failure_class_counts,
                     old_status_counts=old_status_counts,
                     no_graspnet_inference=True,no_pushing=True,training=False,
-                    formal_ready=False,cases=reports))
+                    graspnet_daemon_started=proc is not None,
+                    formal_ready=False,cases=reports)
+                write(a.out/"candidate_replay_result.json",result)
                 if control_gate_failed:
+                    result["exit_reason"]="CONTROL_GATE_FAILED"
+                    write(a.out/"candidate_replay_result.json",result)
+                    summary={k:result[k] for k in ("status","case_count","completed_cases","control_gate_passed","remaining_cases_not_run","physical_success_count","status_counts","failure_class_counts","graspnet_daemon_started","no_graspnet_inference","no_pushing","training")}
+                    summary["exit_reason"]=result["exit_reason"]
+                    print("RAL_CANDIDATE_REPLAY_SUMMARY "+json.dumps(summary,allow_nan=False),flush=True)
                     print("RAL_CANDIDATE_REPLAY_CONTROL_GATE_FAILED",flush=True)
                     return 3
+            result["exit_reason"]="REPLAY_COMPLETED"
+            result["graspnet_daemon_started"]=proc is not None
+            write(a.out/"candidate_replay_result.json",result)
+            summary={k:result[k] for k in ("status","case_count","completed_cases","control_gate_passed","remaining_cases_not_run","physical_success_count","status_counts","failure_class_counts","graspnet_daemon_started","no_graspnet_inference","no_pushing","training")}
+            summary["exit_reason"]=result["exit_reason"]
+            print("RAL_CANDIDATE_REPLAY_SUMMARY "+json.dumps(summary,allow_nan=False),flush=True)
             return 0
         if a.replay_spec:
             spec=read(a.replay_spec)
@@ -2182,9 +2204,14 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
         report=aggregate();report["status"]="FIRST_POSITIVE_NOT_FOUND" if a.first_positive else "COLLECTION_COMPLETE";write(a.out/"summary.json",report)
         return 0
     finally:
+        print("RAL_BANK_VIDEO_FINALIZE_BEGIN",flush=True)
         try:case.close(reason="interrupted_or_finished")
         finally:
-            if proc.poll() is None:
-                try:proc.stdin.write('{"stop":true}\n');proc.stdin.flush();proc.wait(timeout=10)
-                except Exception:proc.kill();proc.wait()
-            log.close()
+            print("RAL_BANK_VIDEO_FINALIZE_END",flush=True)
+            try:
+                if proc is not None and proc.poll() is None:
+                    try:proc.stdin.write('{"stop":true}\n');proc.stdin.flush();proc.wait(timeout=10)
+                    except Exception:proc.kill();proc.wait()
+            finally:
+                if log is not None:log.close()
+                print("RAL_BANK_CLEANUP_COMPLETE",flush=True)
