@@ -544,6 +544,8 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
     if a.cartesian_plan:
         config["grasp_controller_revision"]="joint_cartesian_path_v1"
         config["cartesian_plan"]=True
+    if a.from_positive:
+        config["physical_transition_protocol"]="joint_cartesian_contact_sweep_v1" if a.grasp_controller=="joint" else "cartesian_contact_sweep_v1"
     if a.tensor_executor:
         config["grasp_controller_revision"]="tensor_free_transit_cartesian_v1"
         config["proposal_repeats"]=a.proposal_repeats
