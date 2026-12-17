@@ -41,9 +41,8 @@ def main():
     if transferred["diagnostics"]["reference_axis_object_index"] != 2:
         raise RuntimeError("Unexpected common support-tangent reference axis")
 
-    # GOMP seen002 sugar-box local dimensions: long axis is local Y, with the
-    # target Positive resting on that face. These are a regression fixture;
-    # runtime preflight uses the exact USD-derived corners instead.
+    # Regression-fixture half-extents inferred from the two stable support
+    # heights (about 46, 92.5, 25 mm); runtime uses exact USD-derived corners.
     corners = np.asarray(list(itertools.product(
         (-0.046, 0.046), (-0.0925, 0.0925), (-0.025, 0.025)
     )))
@@ -61,7 +60,7 @@ def main():
     # Reject a path whose support-plane corridor misses the target footprint.
     miss = assess_support_transfer(
         p0 + np.asarray([0.0, 0.30, 0.0]),
-        p0 + scale * (p1 - p0) + np.asarray([0.0, 0.30, 0.0]),
+        p0 + (p1 - p0) + np.asarray([0.0, 0.30, 0.0]),
         target_pose, corners, finger_clearance_m=0.05,
     )
     if miss["accepted"] or "ACTION_MISSES_OBJECT_FOOTPRINT" not in miss["reasons"]:
