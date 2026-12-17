@@ -1,0 +1,385 @@
+{
+  "stages": [
+    {
+      "phase": "pregrasp",
+      "controller": "cartesian_joint",
+      "steps": 0,
+      "success": [
+        false
+      ],
+      "plan_success": [
+        false
+      ],
+      "planned_segments": 10,
+      "plan_records": [
+        {
+          "segment": 1,
+          "ik_solved": [
+            true
+          ],
+          "joint_step_rad": [
+            0.14261341094970703
+          ],
+          "planned_min_finger_z_m": [
+            0.2673798203468323
+          ],
+          "planned_line_error_m": [
+            0.0006940123275853693
+          ],
+          "ik_position_error_m": [
+            0.0006940123275853693
+          ],
+          "ik_rotation_error_rad": [
+            0.0008654283010400832
+          ],
+          "accepted": [
+            true
+          ]
+        },
+        {
+          "segment": 2,
+          "ik_solved": [
+            true
+          ],
+          "joint_step_rad": [
+            0.1801903247833252
+          ],
+          "planned_min_finger_z_m": [
+            0.25081226229667664
+          ],
+          "planned_line_error_m": [
+            0.00047742747119627893
+          ],
+          "ik_position_error_m": [
+            1.0301995644113049e-05
+          ],
+          "ik_rotation_error_rad": [
+            8.016024366952479e-05
+          ],
+          "accepted": [
+            true
+          ]
+        },
+        {
+          "segment": 3,
+          "ik_solved": [
+            true
+          ],
+          "joint_step_rad": [
+            0.23573613166809082
+          ],
+          "planned_min_finger_z_m": [
+            0.2350662350654602
+          ],
+          "planned_line_error_m": [
+            0.0009643992525525391
+          ],
+          "ik_position_error_m": [
+            4.9829617637442425e-05
+          ],
+          "ik_rotation_error_rad": [
+            0.00035143562126904726
+          ],
+          "accepted": [
+            true
+          ]
+        },
+        {
+          "segment": 4,
+          "ik_solved": [
+            true
+          ],
+          "joint_step_rad": [
+            0.33684444427490234
+          ],
+          "planned_min_finger_z_m": [
+            0.2196996957063675
+          ],
+          "planned_line_error_m": [
+            0.002517176326364279
+          ],
+          "ik_position_error_m": [
+            1.8027183614321984e-05
+          ],
+          "ik_rotation_error_rad": [
+            0.00011567444744287059
+          ],
+          "accepted": [
+            true
+          ]
+        },
+        {
+          "segment": 5,
+          "ik_solved": [
+            true
+          ],
+          "joint_step_rad": [
+            0.5067451000213623
+          ],
+          "planned_min_finger_z_m": [
+            0.20396238565444946
+          ],
+          "planned_line_error_m": [
+            0.00685181375592947
+          ],
+          "ik_position_error_m": [
+            6.591322016902268e-05
+          ],
+          "ik_rotation_error_rad": [
+            0.0003284992999397218
+          ],
+          "accepted": [
+            false
+          ]
+        }
+      ],
+      "tracking_samples": [],
+      "min_finger_z_m": [
+        null
+      ],
+      "final_position_error_m": [
+        0.2383396029472351
+      ],
+      "final_rotation_error_rad": [
+        1.130934238433838
+      ],
+      "target_local": [
+        [
+          0.3826194107532501,
+          -0.046990443021059036,
+          0.14790135622024536
+        ]
+      ],
+      "actual_local": [
+        [
+          0.5599997043609619,
+          1.3581484381575137e-07,
+          0.2999996244907379
+        ]
+      ],
+      "peak_sampled_target_contact_n": [
+        0.0
+      ],
+      "wall_seconds": 0.09301145101198927
+    },
+    {
+      "phase": "approach",
+      "controller": "cartesian_joint",
+      "steps": 0,
+      "success": [
+        false
+      ],
+      "plan_success": [
+        false
+      ],
+      "planned_segments": 1,
+      "plan_records": [
+        {
+          "segment": 1,
+          "ik_solved": [
+            false
+          ],
+          "joint_step_rad": [
+            0.0
+          ],
+          "planned_min_finger_z_m": [
+            0.283499538898468
+          ],
+          "planned_line_error_m": [
+            0.26292040944099426
+          ],
+          "ik_position_error_m": [
+            0.26292040944099426
+          ],
+          "ik_rotation_error_rad": [
+            1.130934476852417
+          ],
+          "accepted": [
+            false
+          ]
+        }
+      ],
+      "tracking_samples": [],
+      "min_finger_z_m": [
+        null
+      ],
+      "final_position_error_m": [
+        0.26292046904563904
+      ],
+      "final_rotation_error_rad": [
+        1.130934238433838
+      ],
+      "target_local": [
+        [
+          0.43244028091430664,
+          -0.008414268493652344,
+          0.07024982571601868
+        ]
+      ],
+      "actual_local": [
+        [
+          0.5599997043609619,
+          1.3581484381575137e-07,
+          0.2999996244907379
+        ]
+      ],
+      "peak_sampled_target_contact_n": [
+        0.0
+      ],
+      "wall_seconds": 0.013728088000789285
+    }
+  ],
+  "replay_settling": {
+    "requested": [
+      true
+    ],
+    "accepted": [
+      true
+    ],
+    "elapsed_physics_steps": 160,
+    "elapsed_sim_seconds": 2.0,
+    "required_steps": 160,
+    "continuous_steps": [
+      160
+    ],
+    "peak_linear_mps": [
+      0.0014380100183188915
+    ],
+    "peak_angular_radps": [
+      0.027227114886045456
+    ],
+    "peak_position_drift_m": [
+      2.5614317564759403e-06
+    ],
+    "peak_rotation_drift_rad": [
+      4.411428380990401e-05
+    ],
+    "window_s": 2.0,
+    "timeout_s": 12.0,
+    "env_ids": [
+      0
+    ],
+    "maximum_continuous_steps": [
+      160
+    ],
+    "gate_violation_steps": {
+      "object_workspace_or_bounds": [
+        0
+      ],
+      "object_linear_velocity": [
+        0
+      ],
+      "object_angular_velocity": [
+        0
+      ],
+      "tcp_home_position": [
+        0
+      ],
+      "tcp_home_orientation": [
+        0
+      ],
+      "arm_velocity": [
+        0
+      ],
+      "jaw_opening": [
+        0
+      ],
+      "window_position_drift": [
+        0
+      ],
+      "window_rotation_drift": [
+        0
+      ]
+    },
+    "final_gate_metrics": {
+      "object_linear_mps": [
+        0.0008612768724560738
+      ],
+      "object_angular_radps": [
+        0.017447100952267647
+      ],
+      "tcp_home_position_error_m": [
+        5.073121656096191e-07
+      ],
+      "tcp_home_rotation_error_rad": [
+        6.381838829838671e-06
+      ],
+      "arm_velocity_radps": [
+        9.684973338153213e-05
+      ],
+      "jaw_open_error_m": [
+        3.3527612686157227e-08
+      ],
+      "window_position_drift_m": [
+        9.532759008834546e-07
+      ],
+      "window_rotation_drift_rad": [
+        2.284610854985658e-05
+      ]
+    },
+    "gate_note": "Overlapping violation counts; original acceptance criteria unchanged."
+  },
+  "trials": {
+    "0": {
+      "candidate": {
+        "rank": 16,
+        "score": 0.19697323441505432,
+        "width_m": 0.07359115779399872,
+        "tcp": [
+          0.43244028091430664,
+          -0.008414268493652344,
+          0.07024982571601868
+        ],
+        "rotation": [
+          [
+            0.750333256555004,
+            -0.4344974660084494,
+            0.49820883355103024
+          ],
+          [
+            -0.6406065118583262,
+            -0.6639360857540241,
+            0.3857617495353216
+          ],
+          [
+            0.1631663345566584,
+            -0.608605704326683,
+            -0.7765152981882364
+          ]
+        ],
+        "approach": [
+          0.49820883355103024,
+          0.3857617495353216,
+          -0.7765152981882364
+        ],
+        "finger_clearance_m": 0.041649404030141925,
+        "tcp_local": [
+          0.43244028091430664,
+          -0.008414268493652344,
+          0.07024982571601868
+        ]
+      },
+      "status": "PLAN_REJECTED_PREGRASP",
+      "physical_success": false,
+      "reset_position_error_m": 2.4092903458949877e-06,
+      "reset_rotation_error_rad": 5.143341331859119e-05,
+      "approach_displacement_m": 0.0,
+      "close_forces_n": [
+        0.0,
+        0.0
+      ],
+      "lift_m": 0.0,
+      "hold_steps": 0,
+      "phase_plan_results": {
+        "pregrasp": false,
+        "approach": false
+      },
+      "phase_execution_results": {
+        "pregrasp": false,
+        "approach": false
+      },
+      "failure_stage": "pregrasp",
+      "failure_class": "PLANNING"
+    }
+  }
+}
