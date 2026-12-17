@@ -84,22 +84,22 @@
   },
   "old_full_se3_transfer": {
     "start_tcp_local": [
-      -0.5553117466693615,
-      0.05069736085536349,
-      -0.17528663645584203
+      0.5753111533553877,
+      -0.08284853094591425,
+      -0.06320393747166708
     ],
     "end_tcp_local": [
-      -0.5510918424185437,
-      0.1500701531380686,
-      0.09907838646030236
+      0.5795310576062054,
+      0.016524261336790934,
+      0.2111610854444772
     ],
     "direction": [
-      0.0144597909264913,
-      0.3405076785595616,
-      0.9401305416208647
+      0.014449427955262925,
+      0.3398358495257413,
+      0.9403737604850974
     ],
-    "action_vertical_fraction": 0.9401305416208647,
-    "start_below_support_plane_m": 0.17528663645584203,
+    "action_vertical_fraction": 0.9403737604850974,
+    "start_below_support_plane_m": 0.06320393747166708,
     "physical_result": "No valid physical transition; all six scales were not accepted."
   },
   "old_execution": {
@@ -301,7 +301,8 @@
       false,
       false,
       false
-    ]
+    ],
+    "report_flag_note": "The old aggregate summary set physical_transition=true despite physical_reverse_accepted=0 and all six transition accepted flags being false. The replacement code derives this flag from accepted physical transitions."
   },
   "replacement": {
     "method": "support_tangent_object_frame_v1",
