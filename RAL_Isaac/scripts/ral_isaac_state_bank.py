@@ -798,6 +798,8 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
                 robot_dynamics=a.robot_dynamics,graspnet_collision_thresh=a.graspnet_collision_thresh,archive_mode=a.archive_mode,keep_rgbd=a.keep_rgbd,checkpoint=str(a.graspnet_checkpoint.resolve()),
                 label_definition="positive=physical lift+bilateral hold; hard=bounded eligible candidates tried with physical failure only; unknown separate",
                 coordinate="local environment XYZ, WXYZ quaternion",formal_ready=False)
+    if getattr(a,"retain_audit_observations",False):
+        config["retain_audit_observations"]=True
     if a.cartesian_plan:
         config["grasp_controller_revision"]="joint_cartesian_path_v4_runtime_audit"
         config["cartesian_plan"]=True
@@ -1210,6 +1212,9 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
                         plan_results[phase_name]=bool(plan_values[i])
                     if execution_values is not None and i<len(execution_values):
                         execution_results[phase_name]=bool(execution_values[i])
+                if getattr(a,"retain_audit_observations",False):
+                    fields=("peak_target_contact_forces_n","first_target_contact_step","max_object_displacement_m","max_object_rotation_displacement_rad","final_position_error_m","final_rotation_error_rad")
+                    rec["phase_diagnostics"]={stage["phase"]:{key:stage[key][i] for key in fields if isinstance(stage.get(key),list) and i<len(stage[key])} for stage in stages if stage.get("phase")}
                 if plan_results:rec["phase_plan_results"]=plan_results
                 if execution_results:rec["phase_execution_results"]=execution_results
                 failure_stage={
@@ -1267,7 +1272,7 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
                 or (b.get("status") in physical_fail and not b.get("physical_success",False))
                 for b in trials[i]
             )
-            retain=a.archive_mode=="full" or (a.archive_mode=="labeled" and candidate_labelled)
+            retain=a.archive_mode=="full" or (a.archive_mode=="labeled" and (candidate_labelled or (getattr(a,"retain_audit_observations",False) and e in refs)))
             if a.archive_mode=="labeled" and not retain:
                 (folder/"clouds"/f"env_{e:06d}.npz").unlink(missing_ok=True)
                 for name in ("external","wrist"):(folder/"rgbd"/f"env_{e:06d}_{name}.npz").unlink(missing_ok=True)
