@@ -75,6 +75,7 @@ p.add_argument("--visual-archive",choices=["all","none"],default="none")
 p.add_argument("--archive-mode",choices=["key","full","labeled"],default="key",help="Key: evidence only; full: all RGB-D/clouds; labeled: retain RGB-D/clouds for states with at least one physically labeled candidate")
 p.add_argument("--replay-spec",type=Path,help="Replay one recorded state or action trace without learning")
 p.add_argument("--candidate-replay",type=Path,help="Replay audited failure candidates for one object without new inference")
+p.add_argument("--contact-counterfactual",action="store_true",help="Diagnostic only: paired recorded motion with target parked outside grasp corridor; no dry-run labels")
 p.add_argument("--regression-file",type=Path,help="Prior M3 successful summary; replay its env-0 pose and candidate without inference or learning")
 p.add_argument("--policy-lr",type=float,default=3e-4)
 p.add_argument("--online-init",type=Path,help="Shared incoming checkpoint from previous group")
@@ -129,6 +130,8 @@ try:
     if not 1<=a.grasp_control_stride<=4:raise ValueError("Invalid grasp control stride")
     if not .1<=a.cartesian_speed_scale<=1.0:raise ValueError("Cartesian speed scale must be within [0.1, 1.0]")
     if a.cartesian_speed_scale!=1.0 and (not a.cartesian_plan or a.tensor_executor):raise ValueError("Cartesian speed scale currently applies only to the custom joint Cartesian planner")
+    if a.contact_counterfactual and (not a.candidate_replay or a.num_envs!=1 or a.grasp_controller!="joint" or not a.cartesian_plan or a.tensor_executor or a.case_envs or (a.objects or [a.object_id])!=["gomp_seen_002"]):
+        raise ValueError("Contact counterfactual is restricted to seen002 single-world custom Cartesian candidate replay without video")
     if a.candidate_replay and (a.num_envs!=1 or not a.candidate_replay.is_file() or a.online or a.resume or a.replay_spec or a.regression_file or a.positive_replay or a.from_positive or a.first_positive or a.seed_first):
         raise ValueError("Candidate replay requires one world and an independent recorded reference")
     joint_collection_pilot=(a.grasp_controller=="joint" and a.robot_dynamics=="gomp" and not any((a.replay_spec,a.candidate_replay,a.regression_file,a.positive_replay,a.from_positive,a.action_spec,a.first_positive,a.seed_first,a.online,a.collection_reset)) and a.num_envs<=(512 if a.batch_foundation else 8) and a.rounds<=240 and a.reverse_per_positive==0 and a.drop_mode in ("so3","support") and a.archive_mode=="labeled")
