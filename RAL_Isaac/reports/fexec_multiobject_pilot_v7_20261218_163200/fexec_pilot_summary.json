@@ -1,0 +1,198 @@
+{
+  "protocol": "ral_fexec_multiobject_pilot_v7",
+  "formal_ready": false,
+  "training": false,
+  "physical_transitions": false,
+  "privileged_segmentation": true,
+  "controller_revision": "joint_cartesian_path_v4_runtime_audit",
+  "collection_config_sha256": "e4244d5c1b010d17dc84db5116a6a3b7712da119dfa789e6f034ffddbb8631a8",
+  "candidate_index_sha256": "3209ff962e4b9d9f488024be0df8023f3932a17f9fe41846da4ac4a1e282dc6b",
+  "rounds": 8,
+  "requested_state_attempts": 48,
+  "states": 28,
+  "object_counts": {
+    "gomp_seen_000": {
+      "states": 6,
+      "states_with_valid_wrist_points": 6,
+      "eligible_candidates": 33,
+      "not_executed_candidates": 0,
+      "states_without_trials": 0,
+      "attempt_records": 33,
+      "unresolved_candidates": 18,
+      "states_with_positive_candidate": 0,
+      "states_with_negative_candidate": 5,
+      "states_with_both_classes": 0,
+      "negative_candidates": 15
+    },
+    "gomp_seen_002": {
+      "states": 6,
+      "states_with_valid_wrist_points": 6,
+      "eligible_candidates": 9,
+      "not_executed_candidates": 5,
+      "states_without_trials": 3,
+      "states_with_positive_candidate": 1,
+      "states_with_negative_candidate": 2,
+      "states_with_both_classes": 0,
+      "attempt_records": 4,
+      "negative_candidates": 3,
+      "positive_candidates": 1
+    },
+    "gomp_seen_004": {
+      "states": 4,
+      "states_with_valid_wrist_points": 4,
+      "eligible_candidates": 9,
+      "not_executed_candidates": 0,
+      "states_without_trials": 1,
+      "attempt_records": 9,
+      "unresolved_candidates": 4,
+      "negative_candidates": 5,
+      "states_with_positive_candidate": 0,
+      "states_with_negative_candidate": 3,
+      "states_with_both_classes": 0
+    },
+    "gomp_seen_005": {
+      "states": 1,
+      "states_with_valid_wrist_points": 1,
+      "eligible_candidates": 0,
+      "not_executed_candidates": 0,
+      "states_without_trials": 1,
+      "states_with_positive_candidate": 0,
+      "states_with_negative_candidate": 0,
+      "states_with_both_classes": 0
+    },
+    "gomp_seen_011": {
+      "states": 4,
+      "states_with_valid_wrist_points": 4,
+      "eligible_candidates": 34,
+      "not_executed_candidates": 22,
+      "states_without_trials": 0,
+      "attempt_records": 12,
+      "positive_candidates": 3,
+      "states_with_positive_candidate": 3,
+      "states_with_negative_candidate": 1,
+      "states_with_both_classes": 0,
+      "negative_candidates": 4,
+      "unresolved_candidates": 5
+    },
+    "gomp_seen_012": {
+      "states": 7,
+      "states_with_valid_wrist_points": 7,
+      "eligible_candidates": 17,
+      "not_executed_candidates": 0,
+      "states_without_trials": 4,
+      "attempt_records": 17,
+      "unresolved_candidates": 9,
+      "negative_candidates": 8,
+      "states_with_positive_candidate": 0,
+      "states_with_negative_candidate": 2,
+      "states_with_both_classes": 0
+    }
+  },
+  "raw_status_counts": {
+    "gomp_seen_000": {
+      "PLAN_REJECTED_PREGRASP": 5,
+      "APPROACH_DISPLACED": 8,
+      "LIFT_OR_HOLD_FAILED": 5,
+      "RESET_MISMATCH": 11,
+      "TRACKING_FAILED_APPROACH": 2,
+      "NO_BILATERAL_CONTACT": 2
+    },
+    "gomp_seen_002": {
+      "LIFT_OR_HOLD_FAILED": 3,
+      "PHYSICAL_GRASP_SUCCESS": 1
+    },
+    "gomp_seen_004": {
+      "PLAN_REJECTED_LIFT": 1,
+      "APPROACH_DISPLACED": 1,
+      "LIFT_OR_HOLD_FAILED": 4,
+      "PLAN_REJECTED_PREGRASP": 3
+    },
+    "gomp_seen_005": {},
+    "gomp_seen_011": {
+      "PHYSICAL_GRASP_SUCCESS": 3,
+      "LIFT_OR_HOLD_FAILED": 4,
+      "TRACKING_FAILED_LIFT": 3,
+      "TRACKING_FAILED_APPROACH": 2
+    },
+    "gomp_seen_012": {
+      "TRACKING_FAILED_PREGRASP": 7,
+      "APPROACH_DISPLACED": 6,
+      "LIFT_OR_HOLD_FAILED": 2,
+      "TRACKING_FAILED_APPROACH": 2
+    }
+  },
+  "evidence_counts": {
+    "gomp_seen_000": {
+      "UNRESOLVED_OR_NOT_EXECUTED": 16,
+      "PHYSICAL_FAILURE_OBSERVED": 15,
+      "CONTACT_OBSERVED_NEEDS_PAIRED_VALIDATION": 2
+    },
+    "gomp_seen_002": {
+      "PHYSICAL_FAILURE_OBSERVED": 3,
+      "PHYSICAL_SUCCESS_OBSERVED": 1
+    },
+    "gomp_seen_004": {
+      "UNRESOLVED_OR_NOT_EXECUTED": 4,
+      "PHYSICAL_FAILURE_OBSERVED": 5
+    },
+    "gomp_seen_005": {},
+    "gomp_seen_011": {
+      "PHYSICAL_SUCCESS_OBSERVED": 3,
+      "PHYSICAL_FAILURE_OBSERVED": 4,
+      "UNRESOLVED_OR_NOT_EXECUTED": 3,
+      "EXECUTION_FAILURE_UNRESOLVED": 1,
+      "CONTACT_OBSERVED_NEEDS_PAIRED_VALIDATION": 1
+    },
+    "gomp_seen_012": {
+      "CONTACT_OBSERVED_NEEDS_PAIRED_VALIDATION": 8,
+      "PHYSICAL_FAILURE_OBSERVED": 8,
+      "EXECUTION_FAILURE_UNRESOLVED": 1
+    }
+  },
+  "state_label_counts": {
+    "gomp_seen_000": {
+      "UNKNOWN_EXECUTION_OR_BUDGET": 6
+    },
+    "gomp_seen_002": {
+      "NO_ELIGIBLE_CANDIDATE": 3,
+      "UNKNOWN_EXECUTION_OR_BUDGET": 1,
+      "POSITIVE": 1,
+      "HARD_BOUNDED": 1
+    },
+    "gomp_seen_004": {
+      "UNKNOWN_EXECUTION_OR_BUDGET": 3,
+      "NO_ELIGIBLE_CANDIDATE": 1
+    },
+    "gomp_seen_005": {
+      "NO_ELIGIBLE_CANDIDATE": 1
+    },
+    "gomp_seen_011": {
+      "POSITIVE": 3,
+      "HARD_BOUNDED": 1
+    },
+    "gomp_seen_012": {
+      "UNKNOWN_EXECUTION_OR_BUDGET": 2,
+      "HARD_BOUNDED": 1,
+      "NO_ELIGIBLE_CANDIDATE": 4
+    }
+  },
+  "positive_state_ids": {
+    "gomp_seen_011": [
+      "gomp_seen_011:reports:fexec_multiobject_pilot_v7_20261218_163200:73107:r0000000_random:env_000004",
+      "gomp_seen_011:reports:fexec_multiobject_pilot_v7_20261218_163200:73107:r0000001_random:env_000004",
+      "gomp_seen_011:reports:fexec_multiobject_pilot_v7_20261218_163200:73107:r0000006_random:env_000004"
+    ],
+    "gomp_seen_002": [
+      "gomp_seen_002:reports:fexec_multiobject_pilot_v7_20261218_163200:73107:r0000002_random:env_000001"
+    ]
+  },
+  "objects_with_positive": 2,
+  "objects_with_both_candidate_classes": 2,
+  "total_candidate_counts": {
+    "attempt_records": 75,
+    "positive_candidates": 4,
+    "negative_candidates": 35,
+    "unresolved_candidates": 36
+  },
+  "note": "Candidate outcomes are conditional on the frozen execution policy; unexecuted and unresolved trials never become negatives. State counts are records, not symmetry-deduplicated poses. Do not train on post-action diagnostics. Wrist segmentation is simulator privileged. No held-out evaluation has been performed."
+}
