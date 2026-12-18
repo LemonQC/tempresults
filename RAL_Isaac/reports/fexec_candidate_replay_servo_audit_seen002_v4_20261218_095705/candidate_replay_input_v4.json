@@ -1,0 +1,366 @@
+{
+  "protocol": "ral_audited_candidate_replay_v1",
+  "formal_ready": false,
+  "object_id": "gomp_seen_002",
+  "asset_sha256": "3ac8dbf6f3aed1b21f5419b0b71374ab4bbb4c75c0f1f1cabc01257dfd2c752a",
+  "manifest_sha256": "1133b92f4f9a2f34de5afff5a71bfe80594de024af99f7f90129eda5fbd307f1",
+  "contract_sha256": "22b45ae2c25d0a64c34cb4a3d344e4324cede6e4745e1b41962b3c9fc2bf7a16",
+  "source_archives": {
+    "positive_reference": "reports/fexec_support_transfer_seen002_v1_20261217_114323/action_sweep/positive_reference.json",
+    "changed_round": "reports/fexec_support_transfer_seen002_v1_20261217_114323/action_sweep/rounds/round_0000001.json"
+  },
+  "case_count": 5,
+  "positive_control_count": 1,
+  "recorded_candidate_count": 4,
+  "case_order": "positive control first, then selected diagnostic cases in explicit v4 order",
+  "replay_policy": "Exact recorded local object pose, 8 joint positions and candidate geometry. No object pushing, no GraspNet inference, no candidate regeneration.",
+  "cases": [
+    {
+      "case_id": "positive_control",
+      "source": {
+        "kind": "verified_positive_control",
+        "archive": "reports/fexec_support_transfer_seen002_v1_20261217_114323/action_sweep/positive_reference.json",
+        "state_id": "gomp_seen_002:fexec_replication_seen002_v1_20261217_111500:positive_search:53173:r0000004_random:env_000002",
+        "env": 2
+      },
+      "old_status": "PHYSICAL_GRASP_SUCCESS",
+      "pose_local": [
+        0.566199779510498,
+        -0.03260742872953415,
+        0.08778843283653259,
+        0.0052259983494877815,
+        0.009314462542533875,
+        0.6879265308380127,
+        0.7257018089294434
+      ],
+      "joint_pos": [
+        -0.24531008303165436,
+        0.3330773413181305,
+        -1.799243450164795,
+        0,
+        -1.0092719793319702,
+        2.89628267288208,
+        0.03999999910593033,
+        0.03999999910593033
+      ],
+      "candidate": {
+        "rank": 1,
+        "score": 0.9283032417297363,
+        "width_m": 0.07244192063808441,
+        "tcp": [
+          5.583432039486692,
+          -0.03801638000072395,
+          0.1812444717799155
+        ],
+        "rotation": [
+          [
+            0.08596890567201744,
+            -0.9961710310826557,
+            -0.015894973027362525
+          ],
+          [
+            -0.9795681821011021,
+            -0.08742598428941124,
+            0.18111590242945427
+          ],
+          [
+            -0.18181204873861406,
+            -1.2675299349085279e-07,
+            -0.9833333160221263
+          ]
+        ],
+        "approach": [
+          -0.015894973027362525,
+          0.18111590242945427,
+          -0.9833333160221263
+        ],
+        "finger_clearance_m": 0.15556524390296025,
+        "tcp_local": [
+          0.5834320394866923,
+          -0.03801638000072395,
+          0.1812444717799155
+        ]
+      }
+    },
+    {
+      "case_id": "candidate_0001",
+      "source": {
+        "kind": "recorded_changed_state_candidate",
+        "archive": "reports/fexec_support_transfer_seen002_v1_20261217_114323/action_sweep/rounds/round_0000001.json",
+        "state_id": "gomp_seen_002:fexec_support_transfer_seen002_v1_20261217_114323:action_sweep:63173:changed_0000000:env_000001",
+        "state_label": "UNKNOWN_EXECUTION_OR_BUDGET",
+        "env": 1,
+        "trial_index": 0,
+        "candidate_rank": 1
+      },
+      "old_status": "TRACKING_FAILED_APPROACH",
+      "pose_local": [
+        0.4334702491760254,
+        -0.019087860360741615,
+        0.04609179124236107,
+        0.5228155851364136,
+        -0.477447509765625,
+        0.5207008719444275,
+        0.477051705121994
+      ],
+      "joint_pos": [
+        -0.24532561004161835,
+        0.33298736810684204,
+        -1.7993942499160767,
+        3.5137651138938963e-05,
+        -1.0091801881790161,
+        2.896226644515991,
+        0.039999932050704956,
+        0.03999994695186615
+      ],
+      "candidate": {
+        "rank": 1,
+        "score": 0.18643109500408173,
+        "width_m": 0.07026766985654831,
+        "tcp": [
+          2.990953605351727,
+          -0.008940464071965753,
+          0.05029486651378028
+        ],
+        "rotation": [
+          [
+            0.2483641969213832,
+            -0.9657093018855442,
+            0.07563531408975223
+          ],
+          [
+            -0.9238680968394309,
+            -0.2596256597433101,
+            -0.2811800312338781
+          ],
+          [
+            0.29117505230488405,
+            -4.199706183825164e-05,
+            -0.956669773440473
+          ]
+        ],
+        "approach": [
+          0.07563531408975223,
+          -0.2811800312338781,
+          -0.956669773440473
+        ],
+        "finger_clearance_m": 0.01936820834054807,
+        "tcp_local": [
+          0.4909536838531494,
+          -0.00894046388566494,
+          0.05029486492276192
+        ]
+      }
+    },
+    {
+      "case_id": "candidate_0006",
+      "source": {
+        "kind": "recorded_changed_state_candidate",
+        "archive": "reports/fexec_support_transfer_seen002_v1_20261217_114323/action_sweep/rounds/round_0000001.json",
+        "state_id": "gomp_seen_002:fexec_support_transfer_seen002_v1_20261217_114323:action_sweep:63173:changed_0000000:env_000005",
+        "state_label": "UNKNOWN_EXECUTION_OR_BUDGET",
+        "env": 5,
+        "trial_index": 1,
+        "candidate_rank": 6
+      },
+      "old_status": "TRACKING_FAILED_PREGRASP",
+      "pose_local": [
+        0.3483285903930664,
+        -0.010344266891479492,
+        0.046103935688734055,
+        0.4587559103965759,
+        -0.5390332937240601,
+        0.45601052045822144,
+        0.5394817590713501
+      ],
+      "joint_pos": [
+        -0.24536985158920288,
+        0.3323758542537689,
+        -1.801436185836792,
+        0.00015907373744994402,
+        -1.0075631141662598,
+        2.8961288928985596,
+        0.03999994695186615,
+        0.03999992832541466
+      ],
+      "candidate": {
+        "rank": 6,
+        "score": 0.4331725239753723,
+        "width_m": 0.07420896738767624,
+        "tcp": [
+          5.393496041562526,
+          2.4810910285759333,
+          0.032528458392676096
+        ],
+        "rotation": [
+          [
+            0.6123101662480472,
+            -0.6138927697998006,
+            0.49820883355103024
+          ],
+          [
+            -0.7906176044457053,
+            -0.47551198673692263,
+            0.3857617495353216
+          ],
+          [
+            8.793243859511789e-05,
+            -0.6300985159138986,
+            -0.7765152981882364
+          ]
+        ],
+        "approach": [
+          0.49820883355103024,
+          0.3857617495353216,
+          -0.7765152981882364
+        ],
+        "finger_clearance_m": 0.012150201298403607,
+        "tcp_local": [
+          0.393496036529541,
+          -0.018908977508544922,
+          0.032528460025787354
+        ]
+      }
+    },
+    {
+      "case_id": "candidate_0008",
+      "source": {
+        "kind": "recorded_changed_state_candidate",
+        "archive": "reports/fexec_support_transfer_seen002_v1_20261217_114323/action_sweep/rounds/round_0000001.json",
+        "state_id": "gomp_seen_002:fexec_support_transfer_seen002_v1_20261217_114323:action_sweep:63173:changed_0000000:env_000005",
+        "state_label": "UNKNOWN_EXECUTION_OR_BUDGET",
+        "env": 5,
+        "trial_index": 3,
+        "candidate_rank": 13
+      },
+      "old_status": "TRACKING_FAILED_PREGRASP",
+      "pose_local": [
+        0.3483285903930664,
+        -0.010344266891479492,
+        0.046103935688734055,
+        0.4587559103965759,
+        -0.5390332937240601,
+        0.45601052045822144,
+        0.5394817590713501
+      ],
+      "joint_pos": [
+        -0.24536985158920288,
+        0.3323758542537689,
+        -1.801436185836792,
+        0.00015907373744994402,
+        -1.0075631141662598,
+        2.8961288928985596,
+        0.03999994695186615,
+        0.03999992832541466
+      ],
+      "candidate": {
+        "rank": 13,
+        "score": 0.21526280045509338,
+        "width_m": 0.06878376007080078,
+        "tcp": [
+          5.426419068041519,
+          2.5241857925698743,
+          0.07865616876372072
+        ],
+        "rotation": [
+          [
+            0.9414334024088061,
+            -0.09503181332778204,
+            0.323530706307564
+          ],
+          [
+            -0.22345505406280472,
+            -0.8943691883974156,
+            0.3875197566135645
+          ],
+          [
+            0.2525292051228702,
+            -0.43711864691106933,
+            -0.8632244099141939
+          ]
+        ],
+        "approach": [
+          0.323530706307564,
+          0.3875197566135645,
+          -0.8632244099141939
+        ],
+        "finger_clearance_m": 0.04603602333146325,
+        "tcp_local": [
+          0.4264192581176758,
+          0.024185895919799805,
+          0.0786561667919159
+        ]
+      }
+    },
+    {
+      "case_id": "candidate_0012",
+      "source": {
+        "kind": "recorded_changed_state_candidate",
+        "archive": "reports/fexec_support_transfer_seen002_v1_20261217_114323/action_sweep/rounds/round_0000001.json",
+        "state_id": "gomp_seen_002:fexec_support_transfer_seen002_v1_20261217_114323:action_sweep:63173:changed_0000000:env_000005",
+        "state_label": "UNKNOWN_EXECUTION_OR_BUDGET",
+        "env": 5,
+        "trial_index": 7,
+        "candidate_rank": 19
+      },
+      "old_status": "TRACKING_FAILED_APPROACH",
+      "pose_local": [
+        0.3483285903930664,
+        -0.010344266891479492,
+        0.046103935688734055,
+        0.4587559103965759,
+        -0.5390332937240601,
+        0.45601052045822144,
+        0.5394817590713501
+      ],
+      "joint_pos": [
+        -0.24536985158920288,
+        0.3323758542537689,
+        -1.801436185836792,
+        0.00015907373744994402,
+        -1.0075631141662598,
+        2.8961288928985596,
+        0.03999994695186615,
+        0.03999992832541466
+      ],
+      "candidate": {
+        "rank": 19,
+        "score": 0.1542569249868393,
+        "width_m": 0.07503977417945862,
+        "tcp": [
+          5.4355933356624,
+          2.491416152990803,
+          0.07257379486045355
+        ],
+        "rotation": [
+          [
+            0.6215299484905984,
+            -0.7053734951048433,
+            -0.34080589474302336
+          ],
+          [
+            -0.6183401456828819,
+            -0.7088357665984508,
+            0.33942207563795046
+          ],
+          [
+            -0.48099473756559863,
+            -0.00022704100132932975,
+            -0.8767234787142795
+          ]
+        ],
+        "approach": [
+          -0.34080589474302336,
+          0.33942207563795046,
+          -0.8767234787142795
+        ],
+        "finger_clearance_m": 0.033093406178551,
+        "tcp_local": [
+          0.4355931282043457,
+          -0.008583784103393555,
+          0.07257379591464996
+        ]
+      }
+    }
+  ]
+}
