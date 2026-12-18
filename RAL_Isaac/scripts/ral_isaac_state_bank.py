@@ -1084,6 +1084,11 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
                     options[i][k]["endpoint_preflight"]=bool(preflight[i])
                 live&=preflight
             before=world_pose()
+            replay_start=None
+            if getattr(a,"contact_counterfactual",False):
+                start_p,start_q,_=ctl.tcp_pose()
+                replay_start=dict(joints=cpu(robot.data.joint_pos.clone()),tcp_local=cpu(start_p-o),
+                    tcp_quat=cpu(start_q),object_pose_local=cpu(local_pose()))
             object_motion_reference=before.clone()
             live,d=grasp_phase("pregrasp",gp-.10*direction,gq,live,100);stages.append(d)
             pre_ok=live.clone()
@@ -1226,6 +1231,7 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
                     "SUCCESS" if status=="PHYSICAL_GRASP_SUCCESS" else "UNKNOWN")
                 rec["failure_stage"]=failure_stage
                 rec["failure_class"]=failure_class
+                if replay_start is not None:rec["counterfactual_replay_start"]=replay_start
                 trials[i].append(rec)
                 if status!="RESET_MISMATCH":stats["candidate_attempts"]+=1
                 if bool(success[i]):wins[i]=rec
@@ -2282,6 +2288,81 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
             print("RAL_CONTROLLER_REGRESSION",a.grasp_controller,"PASS" if ok else "FAIL",flush=True)
             return 0 if ok else 2
         if a.candidate_replay:
+            def parked_motion(trial):
+                # Independent diagnostic episode: same goals/controller, target
+                # relocated on the table before motion. No close, lift or label.
+                nonlocal object_motion_reference
+                start=trial["counterfactual_replay_start"]
+                b=trial["candidate"]
+                gp=t(b["tcp_local"]).reshape(1,3)+o
+                gq=quat_from_matrix(t(b["rotation"])).reshape(1,4)
+                direction=t(b["approach"]).reshape(1,3)
+                pre=gp-.10*direction
+                pose0=t(start["object_pose_local"]).reshape(1,7)
+                qstart=t(start["joints"])
+                home=t(start["tcp_local"]).reshape(1,3)
+                f=torch.linspace(0,1,21,device=device).reshape(-1,1)
+                points=torch.cat((home+f*((pre-o)-home),pre-o+f*(gp-pre)),dim=0)[:,:2]
+                def parking_clearance(local):
+                    lo,hi=bounds(local)
+                    # seen002 table contract: x=[.15,1.15], y=[-.4,.4].
+                    supported=bool((lo[:,0]>=.165).all() and (hi[:,0]<=1.135).all()
+                        and (lo[:,1]>=-.385).all() and (hi[:,1]<=.385).all())
+                    gap=torch.maximum(lo[0,:2]-points,points-hi[0,:2]).clamp(min=0)
+                    return supported,float(gap.norm(dim=1).min())
+                choices=[]
+                for x in (.98,1.03):
+                    for y in (-.25,.25):
+                        parked=pose0.clone();parked[:,0]=x;parked[:,1]=y
+                        supported,gap=parking_clearance(parked)
+                        if supported and gap>=.12:choices.append((gap,parked))
+                if not choices:return dict(status="PARKING_GEOMETRY_REJECTED",diagnostic_only=True)
+                _,parked=max(choices,key=lambda item:item[0])
+                world=parked.clone();world[:,:3]+=o
+                reset(world,qstart,settle=0)
+                ready,settle=wait_settled(allmask)
+                actual=local_pose()
+                p,q,_=ctl.tcp_pose()
+                dq=float((robot.data.joint_pos-qstart).abs().amax())
+                dp=float((p-o-home).norm(dim=1).max())
+                dr=float(orientation_error(q,t(start["tcp_quat"])).norm(dim=1).max())
+                pose_dp=float((actual[:,:3]-parked[:,:3]).norm(dim=1).max())
+                supported,gap=parking_clearance(actual)
+                jaw_error=float((robot.data.joint_pos[:,ctl.jaw_ids]-qstart[:,ctl.jaw_ids]).abs().max())
+                info=dict(diagnostic_only=True,physical_status=trial["status"],
+                    parked_pose_local=cpu(actual),parked_aabb_xy_clearance_m=gap,
+                    parked_pose_error_m=pose_dp,start_joint_error_rad=dq,
+                    start_tcp_error_m=dp,start_tcp_rotation_error_rad=dr,
+                    start_jaw_error_m=jaw_error,settled=bool(ready[0]))
+                if not (bool(ready[0]) and supported and gap>=.12 and pose_dp<=.003
+                        and dq<=.01 and dp<=.003 and dr<=.03 and jaw_error<=.003):
+                    return dict(info,status="COUNTERFACTUAL_START_MISMATCH")
+                object_motion_reference=world_pose().clone()
+                live,d=grasp_phase("pregrasp",pre,gq,allmask.clone(),100)
+                phases=[d]
+                if bool(live[0]):
+                    live,d=grasp_phase("approach",gp,gq,live,80)
+                    phases.append(d)
+                object_motion_reference=None
+                compact=[]
+                for d in phases:
+                    compact.append(dict(phase=d["phase"],success=d["success"],
+                        plan_success=d.get("plan_success"),steps=d["steps"],
+                        planned_segments=d.get("planned_segments"),
+                        endpoint_servo_steps=d.get("endpoint_servo_steps"),
+                        final_position_error_m=d.get("final_position_error_m"),
+                        final_rotation_error_rad=d.get("final_rotation_error_rad"),
+                        peak_target_contact_forces_n=d.get("peak_target_contact_forces_n"),
+                        max_object_displacement_m=d.get("max_object_displacement_m"),
+                        failed_segments=[x for x in d.get("tracking_samples",[])
+                            if x.get("segment_complete") and not x["success"][0]]))
+                # Never call this full-arm collision-free: only target finger
+                # force samples and parked AABB separation were checked.
+                peak=max((max(d["peak_target_contact_forces_n"][0])
+                    for d in compact if d["peak_target_contact_forces_n"] is not None),default=float("inf"))
+                return dict(info,status=("TARGET_CONTACT_OBSERVED" if peak>.1 else
+                    "PARKED_MOTION_COMPLETE" if bool(live[0]) and len(phases)==2 else "PARKED_MOTION_FAILED"),
+                    peak_sampled_target_contact_n=peak,phases=compact)
             source=read(a.candidate_replay)
             cases=source.get("cases")
             if (source.get("protocol")!="ral_audited_candidate_replay_v1" or n!=1
@@ -2318,6 +2399,14 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
                 if k==0:
                     control_gate_passed=bool(matched[0]) and bool(trial) and trial.get("status")=="PHYSICAL_GRASP_SUCCESS" and bool(trial.get("physical_success"))
                     control_gate_failed=not control_gate_passed
+                if getattr(a,"contact_counterfactual",False) and not control_gate_failed:
+                    cf=dict(status="PHYSICAL_REPLAY_NOT_ELIGIBLE",diagnostic_only=True)
+                    if trial and trial.get("counterfactual_replay_start") and trial["status"] in (
+                            "PHYSICAL_GRASP_SUCCESS","TRACKING_FAILED_PREGRASP","TRACKING_FAILED_APPROACH"):
+                        cf=parked_motion(trial)
+                    reports[-1]["contact_counterfactual"]=cf
+                    write(folder/"contact_counterfactual.json",cf)
+                    print("RAL_CONTACT_COUNTERFACTUAL "+json.dumps(dict(case_id=reports[-1]["case_id"],**cf),allow_nan=False),flush=True)
                 status_counts={};failure_class_counts={};old_status_counts={}
                 for report in reports:
                     observed=report.get("trial") or {}
