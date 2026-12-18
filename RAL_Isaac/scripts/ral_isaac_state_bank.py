@@ -804,6 +804,8 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
         config["cartesian_speed_scale"]=float(a.cartesian_speed_scale)
         config["cartesian_plan_refinement"]="adaptive_doubling_initial48_max96_v2"
         config["cartesian_runtime_servo_audit"]="physx_vs_model_jacobian_and_predicted_actual_delta_v1"
+        if getattr(a,"contact_counterfactual",False):
+            config["contact_counterfactual_protocol"]="parked_target_same_candidate_motion_only_v1"
         config["cartesian_plan_initial_segments"]=48
         config["cartesian_plan_max_segments"]=96
         config["cartesian_plan_max_attempts"]=8
@@ -2323,7 +2325,7 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
                 ready,settle=wait_settled(allmask)
                 actual=local_pose()
                 p,q,_=ctl.tcp_pose()
-                dq=float((robot.data.joint_pos-qstart).abs().amax())
+                dq=float((robot.data.joint_pos[:,ctl.arm_ids]-qstart[:,ctl.arm_ids]).abs().amax())
                 dp=float((p-o-home).norm(dim=1).max())
                 dr=float(orientation_error(q,t(start["tcp_quat"])).norm(dim=1).max())
                 pose_dp=float((actual[:,:3]-parked[:,:3]).norm(dim=1).max())
@@ -2359,8 +2361,8 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
                 # Never call this full-arm collision-free: only target finger
                 # force samples and parked AABB separation were checked.
                 peak=max((max(d["peak_target_contact_forces_n"][0])
-                    for d in compact if d["peak_target_contact_forces_n"] is not None),default=float("inf"))
-                return dict(info,status=("TARGET_CONTACT_OBSERVED" if peak>.1 else
+                    for d in compact if d["peak_target_contact_forces_n"] is not None),default=-1.)
+                return dict(info,status=("CONTACT_DIAGNOSTIC_MISSING" if peak<0 else "TARGET_CONTACT_OBSERVED" if peak>.1 else
                     "PARKED_MOTION_COMPLETE" if bool(live[0]) and len(phases)==2 else "PARKED_MOTION_FAILED"),
                     peak_sampled_target_contact_n=peak,phases=compact)
             source=read(a.candidate_replay)
@@ -2406,7 +2408,7 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
                         cf=parked_motion(trial)
                     reports[-1]["contact_counterfactual"]=cf
                     write(folder/"contact_counterfactual.json",cf)
-                    print("RAL_CONTACT_COUNTERFACTUAL "+json.dumps(dict(case_id=reports[-1]["case_id"],**cf),allow_nan=False),flush=True)
+                    print("RAL_CONTACT_COUNTERFACTUAL "+json.dumps(dict(case_id=reports[-1]["case_id"],status=cf["status"]),allow_nan=False),flush=True)
                 status_counts={};failure_class_counts={};old_status_counts={}
                 for report in reports:
                     observed=report.get("trial") or {}
