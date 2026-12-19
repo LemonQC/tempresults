@@ -1,0 +1,240 @@
+{
+  "protocol": "ral_fexec_offline_ablation_v10",
+  "formal_ready": false,
+  "simulation_runs": 0,
+  "candidates": 229,
+  "excluded": {
+    "excluded_candidates": 242,
+    "missing_observation_states": 7
+  },
+  "folds": [
+    {
+      "object": "gomp_seen_000",
+      "status": "SKIPPED_SINGLE_CLASS"
+    },
+    {
+      "object": "gomp_seen_002",
+      "status": "COMPLETE",
+      "graspnet": {
+        "n": 23,
+        "positive": 5,
+        "negative": 18,
+        "auroc": 1.0
+      },
+      "graspnet_ranking": {
+        "mixed_states": 0,
+        "top1_success": null,
+        "within_state_auroc": null
+      },
+      "models": {
+        "target": {
+          "n": 23,
+          "positive": 5,
+          "negative": 18,
+          "auroc": 1.0,
+          "balanced_accuracy": 0.9,
+          "ranking": {
+            "mixed_states": 0,
+            "top1_success": null,
+            "within_state_auroc": null
+          }
+        },
+        "scene": {
+          "n": 23,
+          "positive": 5,
+          "negative": 18,
+          "auroc": 0.9666666666666667,
+          "balanced_accuracy": 0.8,
+          "ranking": {
+            "mixed_states": 0,
+            "top1_success": null,
+            "within_state_auroc": null
+          }
+        },
+        "fusion": {
+          "n": 23,
+          "positive": 5,
+          "negative": 18,
+          "auroc": 1.0,
+          "balanced_accuracy": 0.9,
+          "ranking": {
+            "mixed_states": 0,
+            "top1_success": null,
+            "within_state_auroc": null
+          }
+        }
+      }
+    },
+    {
+      "object": "gomp_seen_004",
+      "status": "COMPLETE",
+      "graspnet": {
+        "n": 38,
+        "positive": 6,
+        "negative": 32,
+        "auroc": 0.6354166666666666
+      },
+      "graspnet_ranking": {
+        "mixed_states": 2,
+        "top1_success": 0.0,
+        "within_state_auroc": 0.0
+      },
+      "models": {
+        "target": {
+          "n": 38,
+          "positive": 6,
+          "negative": 32,
+          "auroc": 0.7135416666666666,
+          "balanced_accuracy": 0.5677083333333334,
+          "ranking": {
+            "mixed_states": 2,
+            "top1_success": 0.5,
+            "within_state_auroc": 0.5
+          }
+        },
+        "scene": {
+          "n": 38,
+          "positive": 6,
+          "negative": 32,
+          "auroc": 0.796875,
+          "balanced_accuracy": 0.6197916666666666,
+          "ranking": {
+            "mixed_states": 2,
+            "top1_success": 0.0,
+            "within_state_auroc": 0.0
+          }
+        },
+        "fusion": {
+          "n": 38,
+          "positive": 6,
+          "negative": 32,
+          "auroc": 0.8020833333333334,
+          "balanced_accuracy": 0.6875,
+          "ranking": {
+            "mixed_states": 2,
+            "top1_success": 0.0,
+            "within_state_auroc": 0.0
+          }
+        }
+      }
+    },
+    {
+      "object": "gomp_seen_005",
+      "status": "COMPLETE",
+      "graspnet": {
+        "n": 4,
+        "positive": 3,
+        "negative": 1,
+        "auroc": 0.6666666666666666
+      },
+      "graspnet_ranking": {
+        "mixed_states": 1,
+        "top1_success": 0.0,
+        "within_state_auroc": 0.0
+      },
+      "models": {
+        "target": {
+          "n": 4,
+          "positive": 3,
+          "negative": 1,
+          "auroc": 1.0,
+          "balanced_accuracy": 0.5,
+          "ranking": {
+            "mixed_states": 1,
+            "top1_success": 1.0,
+            "within_state_auroc": 1.0
+          }
+        },
+        "scene": {
+          "n": 4,
+          "positive": 3,
+          "negative": 1,
+          "auroc": 1.0,
+          "balanced_accuracy": 1.0,
+          "ranking": {
+            "mixed_states": 1,
+            "top1_success": 1.0,
+            "within_state_auroc": 1.0
+          }
+        },
+        "fusion": {
+          "n": 4,
+          "positive": 3,
+          "negative": 1,
+          "auroc": 1.0,
+          "balanced_accuracy": 1.0,
+          "ranking": {
+            "mixed_states": 1,
+            "top1_success": 1.0,
+            "within_state_auroc": 1.0
+          }
+        }
+      }
+    },
+    {
+      "object": "gomp_seen_011",
+      "status": "COMPLETE",
+      "graspnet": {
+        "n": 46,
+        "positive": 13,
+        "negative": 33,
+        "auroc": 0.6060606060606061
+      },
+      "graspnet_ranking": {
+        "mixed_states": 6,
+        "top1_success": 0.0,
+        "within_state_auroc": 0.0
+      },
+      "models": {
+        "target": {
+          "n": 46,
+          "positive": 13,
+          "negative": 33,
+          "auroc": 0.8624708624708625,
+          "balanced_accuracy": 0.6736596736596737,
+          "ranking": {
+            "mixed_states": 6,
+            "top1_success": 0.8333333333333334,
+            "within_state_auroc": 0.9166666666666666
+          }
+        },
+        "scene": {
+          "n": 46,
+          "positive": 13,
+          "negative": 33,
+          "auroc": 0.8578088578088578,
+          "balanced_accuracy": 0.7412587412587412,
+          "ranking": {
+            "mixed_states": 6,
+            "top1_success": 0.6666666666666666,
+            "within_state_auroc": 0.875
+          }
+        },
+        "fusion": {
+          "n": 46,
+          "positive": 13,
+          "negative": 33,
+          "auroc": 0.8554778554778555,
+          "balanced_accuracy": 0.7797202797202798,
+          "ranking": {
+            "mixed_states": 6,
+            "top1_success": 0.6666666666666666,
+            "within_state_auroc": 0.7916666666666666
+          }
+        }
+      }
+    },
+    {
+      "object": "gomp_seen_012",
+      "status": "SKIPPED_SINGLE_CLASS"
+    }
+  ],
+  "note": "Exploratory fixed-seed seen-object holdout. Candidate ranking uses only observed mixed-label states; success-censored candidate lists are not policy rollouts. No calibration or unseen evaluation.",
+  "macro_auroc": {
+    "graspnet": 0.7270359848484848,
+    "target": 0.8940031322843822,
+    "scene": 0.9053376311188812,
+    "fusion": 0.9143902972027973
+  },
+  "status": "COMPLETE"
+}
