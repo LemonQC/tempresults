@@ -1,0 +1,668 @@
+{
+  "protocol": "ral_fexec_transition_validation_v11",
+  "formal_ready": false,
+  "simulation_runs": 0,
+  "candidate_count": 229,
+  "excluded": {
+    "excluded_candidates": 242,
+    "missing_observation_states": 7
+  },
+  "folds": [
+    {
+      "object": "gomp_seen_000",
+      "training_pairs": 17,
+      "models": {
+        "target": {
+          "n": 62,
+          "positive": 0,
+          "negative": 62,
+          "auroc": null,
+          "balanced_accuracy": null,
+          "ranking": {
+            "mixed_states": 0,
+            "top1_success": null,
+            "within_state_auroc": null
+          }
+        },
+        "fusion": {
+          "n": 62,
+          "positive": 0,
+          "negative": 62,
+          "auroc": null,
+          "balanced_accuracy": null,
+          "ranking": {
+            "mixed_states": 0,
+            "top1_success": null,
+            "within_state_auroc": null
+          }
+        }
+      },
+      "graspnet_ranking": {
+        "mixed_states": 0,
+        "top1_success": null,
+        "within_state_auroc": null
+      }
+    },
+    {
+      "object": "gomp_seen_002",
+      "training_pairs": 17,
+      "models": {
+        "target": {
+          "n": 23,
+          "positive": 5,
+          "negative": 18,
+          "auroc": 1.0,
+          "balanced_accuracy": 0.9,
+          "ranking": {
+            "mixed_states": 0,
+            "top1_success": null,
+            "within_state_auroc": null
+          }
+        },
+        "fusion": {
+          "n": 23,
+          "positive": 5,
+          "negative": 18,
+          "auroc": 1.0,
+          "balanced_accuracy": 0.8,
+          "ranking": {
+            "mixed_states": 0,
+            "top1_success": null,
+            "within_state_auroc": null
+          }
+        }
+      },
+      "graspnet_ranking": {
+        "mixed_states": 0,
+        "top1_success": null,
+        "within_state_auroc": null
+      },
+      "graspnet": {
+        "n": 23,
+        "positive": 5,
+        "negative": 18,
+        "auroc": 1.0
+      }
+    },
+    {
+      "object": "gomp_seen_004",
+      "training_pairs": 15,
+      "models": {
+        "target": {
+          "n": 38,
+          "positive": 6,
+          "negative": 32,
+          "auroc": 0.7291666666666666,
+          "balanced_accuracy": 0.5520833333333334,
+          "ranking": {
+            "mixed_states": 2,
+            "top1_success": 0.5,
+            "within_state_auroc": 0.5
+          }
+        },
+        "fusion": {
+          "n": 38,
+          "positive": 6,
+          "negative": 32,
+          "auroc": 0.8020833333333334,
+          "balanced_accuracy": 0.71875,
+          "ranking": {
+            "mixed_states": 2,
+            "top1_success": 0.0,
+            "within_state_auroc": 0.0
+          }
+        }
+      },
+      "graspnet_ranking": {
+        "mixed_states": 2,
+        "top1_success": 0.0,
+        "within_state_auroc": 0.0
+      },
+      "graspnet": {
+        "n": 38,
+        "positive": 6,
+        "negative": 32,
+        "auroc": 0.6354166666666666
+      }
+    },
+    {
+      "object": "gomp_seen_005",
+      "training_pairs": 16,
+      "models": {
+        "target": {
+          "n": 4,
+          "positive": 3,
+          "negative": 1,
+          "auroc": 1.0,
+          "balanced_accuracy": 1.0,
+          "ranking": {
+            "mixed_states": 1,
+            "top1_success": 1.0,
+            "within_state_auroc": 1.0
+          }
+        },
+        "fusion": {
+          "n": 4,
+          "positive": 3,
+          "negative": 1,
+          "auroc": 1.0,
+          "balanced_accuracy": 1.0,
+          "ranking": {
+            "mixed_states": 1,
+            "top1_success": 1.0,
+            "within_state_auroc": 1.0
+          }
+        }
+      },
+      "graspnet_ranking": {
+        "mixed_states": 1,
+        "top1_success": 0.0,
+        "within_state_auroc": 0.0
+      },
+      "graspnet": {
+        "n": 4,
+        "positive": 3,
+        "negative": 1,
+        "auroc": 0.6666666666666666
+      }
+    },
+    {
+      "object": "gomp_seen_011",
+      "training_pairs": 3,
+      "models": {
+        "target": {
+          "n": 46,
+          "positive": 13,
+          "negative": 33,
+          "auroc": 0.8578088578088578,
+          "balanced_accuracy": 0.6585081585081585,
+          "ranking": {
+            "mixed_states": 6,
+            "top1_success": 0.8333333333333334,
+            "within_state_auroc": 0.9166666666666666
+          }
+        },
+        "fusion": {
+          "n": 46,
+          "positive": 13,
+          "negative": 33,
+          "auroc": 0.8624708624708625,
+          "balanced_accuracy": 0.710955710955711,
+          "ranking": {
+            "mixed_states": 6,
+            "top1_success": 0.6666666666666666,
+            "within_state_auroc": 0.7916666666666666
+          }
+        }
+      },
+      "graspnet_ranking": {
+        "mixed_states": 6,
+        "top1_success": 0.0,
+        "within_state_auroc": 0.0
+      },
+      "graspnet": {
+        "n": 46,
+        "positive": 13,
+        "negative": 33,
+        "auroc": 0.6060606060606061
+      }
+    },
+    {
+      "object": "gomp_seen_012",
+      "training_pairs": 17,
+      "models": {
+        "target": {
+          "n": 56,
+          "positive": 0,
+          "negative": 56,
+          "auroc": null,
+          "balanced_accuracy": null,
+          "ranking": {
+            "mixed_states": 0,
+            "top1_success": null,
+            "within_state_auroc": null
+          }
+        },
+        "fusion": {
+          "n": 56,
+          "positive": 0,
+          "negative": 56,
+          "auroc": null,
+          "balanced_accuracy": null,
+          "ranking": {
+            "mixed_states": 0,
+            "top1_success": null,
+            "within_state_auroc": null
+          }
+        }
+      },
+      "graspnet_ranking": {
+        "mixed_states": 0,
+        "top1_success": null,
+        "within_state_auroc": null
+      }
+    }
+  ],
+  "transitions": [
+    {
+      "object_id": "gomp_seen_004",
+      "parent_state_id": "gomp_seen_004:search:gomp_seen_004:86119:r0000001_random:env_000000",
+      "child_state_id": "gomp_seen_004:gomp_seen_004:parent_00:88119:changed_0000000:env_000001",
+      "child_label": "UNKNOWN_EXECUTION_OR_BUDGET",
+      "shift_m": 0.2165774255990982,
+      "rotation_rad": 1.02451753616333,
+      "support_change_deg": 0.0,
+      "states": {
+        "parent": {
+          "status": "OK",
+          "observed_label": "POSITIVE",
+          "eligible_count": 8,
+          "graspnet_max": 0.9183290004730225,
+          "model_max": {
+            "target": 0.9863329529762268,
+            "fusion": 0.9033091068267822
+          }
+        },
+        "child": {
+          "status": "OK",
+          "observed_label": "UNKNOWN_EXECUTION_OR_BUDGET",
+          "eligible_count": 6,
+          "graspnet_max": 0.6324687004089355,
+          "model_max": {
+            "target": 0.27260252833366394,
+            "fusion": 0.8128296732902527
+          }
+        }
+      },
+      "score_delta": {
+        "target": -0.7137304246425629,
+        "fusion": -0.09047943353652954
+      }
+    },
+    {
+      "object_id": "gomp_seen_005",
+      "parent_state_id": "gomp_seen_005:search:gomp_seen_005:87128:r0000000_random:env_000000",
+      "child_state_id": "gomp_seen_005:gomp_seen_005:parent_00:89128:changed_0000000:env_000000",
+      "child_label": "NO_ELIGIBLE_CANDIDATE",
+      "shift_m": 0.09267168492078781,
+      "rotation_rad": 1.6633501052856445,
+      "support_change_deg": 87.19561004638672,
+      "states": {
+        "parent": {
+          "status": "OK",
+          "observed_label": "POSITIVE",
+          "eligible_count": 7,
+          "graspnet_max": 1.3276450634002686,
+          "model_max": {
+            "target": 0.9794476628303528,
+            "fusion": 0.9956592321395874
+          }
+        },
+        "child": {
+          "status": "MISSING_POINTS",
+          "observed_label": "NO_ELIGIBLE_CANDIDATE",
+          "eligible_count": 0
+        }
+      },
+      "score_delta": {}
+    },
+    {
+      "object_id": "gomp_seen_005",
+      "parent_state_id": "gomp_seen_005:search:gomp_seen_005:87128:r0000000_random:env_000000",
+      "child_state_id": "gomp_seen_005:gomp_seen_005:parent_00:89128:changed_0000000:env_000001",
+      "child_label": "NO_ELIGIBLE_CANDIDATE",
+      "shift_m": 0.06533098965883255,
+      "rotation_rad": 1.5335514545440674,
+      "support_change_deg": 87.19575500488281,
+      "states": {
+        "parent": {
+          "status": "OK",
+          "observed_label": "POSITIVE",
+          "eligible_count": 7,
+          "graspnet_max": 1.3276450634002686,
+          "model_max": {
+            "target": 0.9794476628303528,
+            "fusion": 0.9956592321395874
+          }
+        },
+        "child": {
+          "status": "MISSING_POINTS",
+          "observed_label": "NO_ELIGIBLE_CANDIDATE",
+          "eligible_count": 0
+        }
+      },
+      "score_delta": {}
+    },
+    {
+      "object_id": "gomp_seen_005",
+      "parent_state_id": "gomp_seen_005:search:gomp_seen_005:87128:r0000000_random:env_000000",
+      "child_state_id": "gomp_seen_005:gomp_seen_005:parent_00:89128:changed_0000000:env_000002",
+      "child_label": "NO_ELIGIBLE_CANDIDATE",
+      "shift_m": 0.08693980425596237,
+      "rotation_rad": 1.5257701873779297,
+      "support_change_deg": 87.19550323486328,
+      "states": {
+        "parent": {
+          "status": "OK",
+          "observed_label": "POSITIVE",
+          "eligible_count": 7,
+          "graspnet_max": 1.3276450634002686,
+          "model_max": {
+            "target": 0.9794476628303528,
+            "fusion": 0.9956592321395874
+          }
+        },
+        "child": {
+          "status": "MISSING_POINTS",
+          "observed_label": "NO_ELIGIBLE_CANDIDATE",
+          "eligible_count": 0
+        }
+      },
+      "score_delta": {}
+    },
+    {
+      "object_id": "gomp_seen_005",
+      "parent_state_id": "gomp_seen_005:search:gomp_seen_005:87128:r0000000_random:env_000000",
+      "child_state_id": "gomp_seen_005:gomp_seen_005:parent_00:89128:changed_0000001:env_000000",
+      "child_label": "NO_ELIGIBLE_CANDIDATE",
+      "shift_m": 0.07622546702623367,
+      "rotation_rad": 1.6782736778259277,
+      "support_change_deg": 92.2602310180664,
+      "states": {
+        "parent": {
+          "status": "OK",
+          "observed_label": "POSITIVE",
+          "eligible_count": 7,
+          "graspnet_max": 1.3276450634002686,
+          "model_max": {
+            "target": 0.9794476628303528,
+            "fusion": 0.9956592321395874
+          }
+        },
+        "child": {
+          "status": "MISSING_POINTS",
+          "observed_label": "NO_ELIGIBLE_CANDIDATE",
+          "eligible_count": 0
+        }
+      },
+      "score_delta": {}
+    },
+    {
+      "object_id": "gomp_seen_005",
+      "parent_state_id": "gomp_seen_005:search:gomp_seen_005:87128:r0000000_random:env_000000",
+      "child_state_id": "gomp_seen_005:gomp_seen_005:parent_00:89128:changed_0000001:env_000002",
+      "child_label": "NO_ELIGIBLE_CANDIDATE",
+      "shift_m": 0.0721549466252327,
+      "rotation_rad": 1.5382877588272095,
+      "support_change_deg": 87.2020034790039,
+      "states": {
+        "parent": {
+          "status": "OK",
+          "observed_label": "POSITIVE",
+          "eligible_count": 7,
+          "graspnet_max": 1.3276450634002686,
+          "model_max": {
+            "target": 0.9794476628303528,
+            "fusion": 0.9956592321395874
+          }
+        },
+        "child": {
+          "status": "MISSING_POINTS",
+          "observed_label": "NO_ELIGIBLE_CANDIDATE",
+          "eligible_count": 0
+        }
+      },
+      "score_delta": {}
+    },
+    {
+      "object_id": "gomp_seen_005",
+      "parent_state_id": "gomp_seen_005:search:gomp_seen_005:87128:r0000000_random:env_000000",
+      "child_state_id": "gomp_seen_005:gomp_seen_005:parent_00:89128:changed_0000001:env_000003",
+      "child_label": "NO_ELIGIBLE_CANDIDATE",
+      "shift_m": 0.08035716414451599,
+      "rotation_rad": 1.6989691257476807,
+      "support_change_deg": 92.89839935302734,
+      "states": {
+        "parent": {
+          "status": "OK",
+          "observed_label": "POSITIVE",
+          "eligible_count": 7,
+          "graspnet_max": 1.3276450634002686,
+          "model_max": {
+            "target": 0.9794476628303528,
+            "fusion": 0.9956592321395874
+          }
+        },
+        "child": {
+          "status": "MISSING_POINTS",
+          "observed_label": "NO_ELIGIBLE_CANDIDATE",
+          "eligible_count": 0
+        }
+      },
+      "score_delta": {}
+    },
+    {
+      "object_id": "gomp_seen_011",
+      "parent_state_id": "gomp_seen_011:reports:fexec_multiobject_pilot_v7_20261218_163200:73107:r0000000_random:env_000004",
+      "child_state_id": "gomp_seen_011:gomp_seen_011:parent_00:90137:changed_0000000:env_000000",
+      "child_label": "POSITIVE",
+      "shift_m": 0.04173322021961212,
+      "rotation_rad": 1.4162719249725342,
+      "support_change_deg": 0.0,
+      "states": {
+        "parent": {
+          "status": "OK",
+          "observed_label": "POSITIVE",
+          "eligible_count": 10,
+          "graspnet_max": 0.8183210492134094,
+          "model_max": {
+            "target": 0.9424670338630676,
+            "fusion": 0.925736129283905
+          }
+        },
+        "child": {
+          "status": "OK",
+          "observed_label": "POSITIVE",
+          "eligible_count": 10,
+          "graspnet_max": 0.3885318338871002,
+          "model_max": {
+            "target": 0.9494889974594116,
+            "fusion": 0.9362468719482422
+          }
+        }
+      },
+      "score_delta": {
+        "target": 0.007021963596343994,
+        "fusion": 0.010510742664337158
+      }
+    },
+    {
+      "object_id": "gomp_seen_011",
+      "parent_state_id": "gomp_seen_011:reports:fexec_multiobject_pilot_v7_20261218_163200:73107:r0000000_random:env_000004",
+      "child_state_id": "gomp_seen_011:gomp_seen_011:parent_00:90137:changed_0000000:env_000001",
+      "child_label": "POSITIVE",
+      "shift_m": 0.07854780554771423,
+      "rotation_rad": 1.2915199995040894,
+      "support_change_deg": 0.02797645330429077,
+      "states": {
+        "parent": {
+          "status": "OK",
+          "observed_label": "POSITIVE",
+          "eligible_count": 10,
+          "graspnet_max": 0.8183210492134094,
+          "model_max": {
+            "target": 0.9424670338630676,
+            "fusion": 0.925736129283905
+          }
+        },
+        "child": {
+          "status": "OK",
+          "observed_label": "POSITIVE",
+          "eligible_count": 10,
+          "graspnet_max": 0.5450764894485474,
+          "model_max": {
+            "target": 0.9336100816726685,
+            "fusion": 0.9546571969985962
+          }
+        }
+      },
+      "score_delta": {
+        "target": -0.00885695219039917,
+        "fusion": 0.028921067714691162
+      }
+    },
+    {
+      "object_id": "gomp_seen_011",
+      "parent_state_id": "gomp_seen_011:reports:fexec_multiobject_pilot_v7_20261218_163200:73107:r0000000_random:env_000004",
+      "child_state_id": "gomp_seen_011:gomp_seen_011:parent_00:90137:changed_0000000:env_000002",
+      "child_label": "UNKNOWN_EXECUTION_OR_BUDGET",
+      "shift_m": 0.13813480734825134,
+      "rotation_rad": 0.4721759855747223,
+      "support_change_deg": 1.04436457157135,
+      "states": {
+        "parent": {
+          "status": "OK",
+          "observed_label": "POSITIVE",
+          "eligible_count": 10,
+          "graspnet_max": 0.8183210492134094,
+          "model_max": {
+            "target": 0.9424670338630676,
+            "fusion": 0.925736129283905
+          }
+        },
+        "child": {
+          "status": "OK",
+          "observed_label": "UNKNOWN_EXECUTION_OR_BUDGET",
+          "eligible_count": 10,
+          "graspnet_max": 0.41303133964538574,
+          "model_max": {
+            "target": 0.9166373014450073,
+            "fusion": 0.9383625984191895
+          }
+        }
+      },
+      "score_delta": {
+        "target": -0.025829732418060303,
+        "fusion": 0.012626469135284424
+      }
+    },
+    {
+      "object_id": "gomp_seen_011",
+      "parent_state_id": "gomp_seen_011:reports:fexec_multiobject_pilot_v7_20261218_163200:73107:r0000000_random:env_000004",
+      "child_state_id": "gomp_seen_011:gomp_seen_011:parent_00:90137:changed_0000001:env_000000",
+      "child_label": "UNKNOWN_EXECUTION_OR_BUDGET",
+      "shift_m": 0.08839164674282074,
+      "rotation_rad": 0.6896578669548035,
+      "support_change_deg": 0.0,
+      "states": {
+        "parent": {
+          "status": "OK",
+          "observed_label": "POSITIVE",
+          "eligible_count": 10,
+          "graspnet_max": 0.8183210492134094,
+          "model_max": {
+            "target": 0.9424670338630676,
+            "fusion": 0.925736129283905
+          }
+        },
+        "child": {
+          "status": "OK",
+          "observed_label": "UNKNOWN_EXECUTION_OR_BUDGET",
+          "eligible_count": 4,
+          "graspnet_max": 0.24382160604000092,
+          "model_max": {
+            "target": 0.9087865352630615,
+            "fusion": 0.8303678035736084
+          }
+        }
+      },
+      "score_delta": {
+        "target": -0.033680498600006104,
+        "fusion": -0.09536832571029663
+      }
+    },
+    {
+      "object_id": "gomp_seen_011",
+      "parent_state_id": "gomp_seen_011:reports:fexec_multiobject_pilot_v7_20261218_163200:73107:r0000000_random:env_000004",
+      "child_state_id": "gomp_seen_011:gomp_seen_011:parent_00:90137:changed_0000001:env_000001",
+      "child_label": "POSITIVE",
+      "shift_m": 0.04355679079890251,
+      "rotation_rad": 1.2044317722320557,
+      "support_change_deg": 0.21489132940769196,
+      "states": {
+        "parent": {
+          "status": "OK",
+          "observed_label": "POSITIVE",
+          "eligible_count": 10,
+          "graspnet_max": 0.8183210492134094,
+          "model_max": {
+            "target": 0.9424670338630676,
+            "fusion": 0.925736129283905
+          }
+        },
+        "child": {
+          "status": "OK",
+          "observed_label": "POSITIVE",
+          "eligible_count": 10,
+          "graspnet_max": 0.4873904585838318,
+          "model_max": {
+            "target": 0.9674220085144043,
+            "fusion": 0.9076118469238281
+          }
+        }
+      },
+      "score_delta": {
+        "target": 0.02495497465133667,
+        "fusion": -0.018124282360076904
+      }
+    },
+    {
+      "object_id": "gomp_seen_011",
+      "parent_state_id": "gomp_seen_011:reports:fexec_multiobject_pilot_v7_20261218_163200:73107:r0000000_random:env_000004",
+      "child_state_id": "gomp_seen_011:gomp_seen_011:parent_00:90137:changed_0000001:env_000002",
+      "child_label": "UNKNOWN_EXECUTION_OR_BUDGET",
+      "shift_m": 0.11871565878391266,
+      "rotation_rad": 0.6611684560775757,
+      "support_change_deg": 0.0,
+      "states": {
+        "parent": {
+          "status": "OK",
+          "observed_label": "POSITIVE",
+          "eligible_count": 10,
+          "graspnet_max": 0.8183210492134094,
+          "model_max": {
+            "target": 0.9424670338630676,
+            "fusion": 0.925736129283905
+          }
+        },
+        "child": {
+          "status": "OK",
+          "observed_label": "UNKNOWN_EXECUTION_OR_BUDGET",
+          "eligible_count": 10,
+          "graspnet_max": 0.47202232480049133,
+          "model_max": {
+            "target": 0.931976318359375,
+            "fusion": 0.9474546313285828
+          }
+        }
+      },
+      "score_delta": {
+        "target": -0.010490715503692627,
+        "fusion": 0.021718502044677734
+      }
+    }
+  ],
+  "note": "Exploratory seen-object holdout, not unseen evaluation. Ranking uses observed candidates only. Full eligible proposal maxima are uncalibrated policy scores, not graspability probabilities. No observed hard child is inferred from no proposal or unknown.",
+  "incompatible_transition_runs": 0,
+  "accepted_transitions": 13,
+  "observed_child_labels": {
+    "UNKNOWN_EXECUTION_OR_BUDGET": 4,
+    "NO_ELIGIBLE_CANDIDATE": 6,
+    "POSITIVE": 3
+  },
+  "scored_transition_counts": {
+    "target": 7,
+    "fusion": 7
+  },
+  "status": "COMPLETE"
+}
