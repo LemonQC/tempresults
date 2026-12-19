@@ -92,7 +92,7 @@ def fit_action(data):
         training_objects=sorted({r["object"] for r in data}),
         note="Regularized exploratory budgeted-success score, not a calibrated probability or intrinsic graspability.")
 
-def action_training(episodes,out):
+def action_training(episodes,out,selected):
     data=[]
     for ep in episodes:
         for b in ep["branches"]:
@@ -109,6 +109,8 @@ def action_training(episodes,out):
     model=fit_action(data) if push_success else None
     if model is None:
         report["status"]="INSUFFICIENT_ACTION_EVIDENCE";return report
+    model["attempted_state_ids"]=sorted({s["state_id"] for s in selected})
+    model["attempted_lineages"]=sorted({lineage(s) for s in selected})
     write(out/"action_model.json",model)
     for group in model["training_lineages"]:
         tr=[r for r in data if r["lineage"]!=group];te=[r for r in data if r["lineage"]==group]
@@ -153,6 +155,7 @@ def main():
         m=read(action_path)
         if m.get("protocol")!="ral_fexec_action_value_v12":raise ValueError("Wrong action model")
         blocked.update(m["training_lineages"]);blocked.update(m["training_state_ids"])
+        blocked.update(m.get("attempted_lineages",[]));blocked.update(m.get("attempted_state_ids",[]))
     pool=source_states(v7,v8,cfg,blocked)
     selected=[]
     for oid in ORDER:
@@ -201,7 +204,7 @@ def main():
         if valid:report["episodes"].extend(result["episodes"])
         write(out/"v12_summary.json",report)
         print("RAL_V12_RESULT",oid,rc,result.get("status"),flush=True)
-    if a.mode=="collect":report["action_training"]=action_training(report["episodes"],out)
+    if a.mode=="collect":report["action_training"]=action_training(report["episodes"],out,selected)
     else:
         result=defaultdict(Counter)
         for ep in report["episodes"]:
