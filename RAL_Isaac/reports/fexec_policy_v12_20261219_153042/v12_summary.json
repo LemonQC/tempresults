@@ -1,0 +1,1096 @@
+{
+  "protocol": "ral_fexec_policy_campaign_v12",
+  "formal_ready": false,
+  "mode": "collect",
+  "candidates": 229,
+  "excluded": {
+    "excluded_candidates": 242,
+    "missing_observation_states": 7
+  },
+  "planned_parents": 4,
+  "attempt_budget": 3,
+  "planned_branch_upper_bound": 24,
+  "selected": [
+    {
+      "state_id": "gomp_seen_011:reports:fexec_multiobject_pilot_v7_20261218_163200:73107:r0000003_random:env_000004",
+      "object_id": "gomp_seen_011",
+      "label": "HARD_BOUNDED",
+      "lineage": "gomp_seen_011:reports:fexec_multiobject_pilot_v7_20261218_163200:73107:r0000003_random:env_000004"
+    },
+    {
+      "state_id": "gomp_seen_004:search:gomp_seen_004:86119:r0000000_random:env_000000",
+      "object_id": "gomp_seen_004",
+      "label": "HARD_BOUNDED",
+      "lineage": "gomp_seen_004:search:gomp_seen_004:86119:r0000000_random:env_000000"
+    },
+    {
+      "state_id": "gomp_seen_002:reports:fexec_multiobject_pilot_v7_20261218_163200:73107:r0000006_random:env_000001",
+      "object_id": "gomp_seen_002",
+      "label": "HARD_BOUNDED",
+      "lineage": "gomp_seen_002:reports:fexec_multiobject_pilot_v7_20261218_163200:73107:r0000006_random:env_000001"
+    },
+    {
+      "state_id": "gomp_seen_005:reports:fexec_multiobject_pilot_v7_20261218_163200:73107:r0000007_random:env_000003",
+      "object_id": "gomp_seen_005",
+      "label": "NO_ELIGIBLE_CANDIDATE",
+      "lineage": "gomp_seen_005:reports:fexec_multiobject_pilot_v7_20261218_163200:73107:r0000007_random:env_000003"
+    }
+  ],
+  "runs": [
+    {
+      "object_id": "gomp_seen_011",
+      "returncode": 0,
+      "status": "COMPLETE",
+      "ranker": {
+        "excluded_object": "gomp_seen_011",
+        "training_candidates": 183,
+        "training_pairs": 3,
+        "sha256": "64e2a1702deaa97ccfdc30e690ead193bd7070e552f0f79bb60ac46a049be494"
+      }
+    },
+    {
+      "object_id": "gomp_seen_004",
+      "returncode": 0,
+      "status": "COMPLETE",
+      "ranker": {
+        "excluded_object": "gomp_seen_004",
+        "training_candidates": 191,
+        "training_pairs": 15,
+        "sha256": "74fa2c387352703ffe0763857e5fe76a5a9c9fea8c45e567f330e7f817c1bb5a"
+      }
+    },
+    {
+      "object_id": "gomp_seen_002",
+      "returncode": 0,
+      "status": "COMPLETE",
+      "ranker": {
+        "excluded_object": "gomp_seen_002",
+        "training_candidates": 206,
+        "training_pairs": 17,
+        "sha256": "23ec460c7a4f30b61528ddb630281cdeb784a45eed0a785c97aa4878c01d76d4"
+      }
+    },
+    {
+      "object_id": "gomp_seen_005",
+      "returncode": 0,
+      "status": "COMPLETE",
+      "ranker": {
+        "excluded_object": "gomp_seen_005",
+        "training_candidates": 225,
+        "training_pairs": 16,
+        "sha256": "7d8ee1daaeff09235d72e8eeb1689d0dfe1acff5697d679f20b788bc5836a973"
+      }
+    }
+  ],
+  "episodes": [
+    {
+      "source_state_id": "gomp_seen_011:reports:fexec_multiobject_pilot_v7_20261218_163200:73107:r0000003_random:env_000004",
+      "lineage": "gomp_seen_011:reports:fexec_multiobject_pilot_v7_20261218_163200:73107:r0000003_random:env_000004",
+      "source_label": "HARD_BOUNDED",
+      "object_id": "gomp_seen_011",
+      "seed": 121001,
+      "branches": [
+        {
+          "name": "graspnet_direct",
+          "env": 0,
+          "state_id": "gomp_seen_011:gomp_seen_011:sim:121001:direct:env_000000",
+          "observed_label": "UNKNOWN_EXECUTION_OR_BUDGET",
+          "physical_success": false,
+          "grasp_attempts": 3,
+          "trial_statuses": [
+            "TRACKING_FAILED_LIFT",
+            "LIFT_OR_HOLD_FAILED",
+            "LIFT_OR_HOLD_FAILED"
+          ],
+          "feature": null,
+          "action": null,
+          "budget_success": 0
+        },
+        {
+          "name": "fexec_direct",
+          "env": 1,
+          "state_id": "gomp_seen_011:gomp_seen_011:sim:121001:direct:env_000001",
+          "observed_label": "UNKNOWN_EXECUTION_OR_BUDGET",
+          "physical_success": false,
+          "grasp_attempts": 3,
+          "trial_statuses": [
+            "TRACKING_FAILED_LIFT",
+            "LIFT_OR_HOLD_FAILED",
+            "LIFT_OR_HOLD_FAILED"
+          ],
+          "feature": [
+            0.09980994462966919,
+            0.09431058168411255,
+            0.02500462532043457,
+            0.6286954879760742,
+            0.014722388237714767,
+            0.02498987317085266,
+            0.011891225328956288,
+            0.02889768803812047,
+            0.8115792274475098,
+            0.4,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "action": null,
+          "budget_success": 0
+        },
+        {
+          "name": "push_0",
+          "env": 2,
+          "state_id": "gomp_seen_011:gomp_seen_011:sim:121001:after_push:env_000002",
+          "observed_label": "UNKNOWN_EXECUTION_OR_BUDGET",
+          "physical_success": false,
+          "grasp_attempts": 3,
+          "trial_statuses": [
+            "LIFT_OR_HOLD_FAILED",
+            "LIFT_OR_HOLD_FAILED",
+            "TRACKING_FAILED_APPROACH"
+          ],
+          "feature": [
+            0.09980994462966919,
+            0.09431058168411255,
+            0.02500462532043457,
+            0.6286954879760742,
+            0.014722388237714767,
+            0.02498987317085266,
+            0.011891225328956288,
+            0.02889768803812047,
+            0.8115792274475098,
+            0.4,
+            1.0,
+            0.7660417765517561,
+            -0.6427907875642194,
+            0.9999999999999999,
+            0.1904797538847404,
+            0.020010126829147337
+          ],
+          "action": [
+            [
+              0.544247136796294,
+              0.08558356555848354,
+              0.045
+            ],
+            [
+              0.6901625858593018,
+              -0.036855065456127406,
+              0.045
+            ]
+          ],
+          "budget_success": 0,
+          "parent_restored": true,
+          "transition_accepted": true,
+          "motion_completed": true,
+          "settled": true,
+          "shift_m": 0.13634717464447021,
+          "rotation_rad": 0.413608580827713,
+          "peak_contact_n": 9.201460838317871
+        },
+        {
+          "name": "push_1",
+          "env": 3,
+          "state_id": "gomp_seen_011:gomp_seen_011:sim:121001:after_push:env_000003",
+          "observed_label": "UNKNOWN_EXECUTION_OR_BUDGET",
+          "physical_success": false,
+          "grasp_attempts": 3,
+          "trial_statuses": [
+            "TRACKING_FAILED_LIFT",
+            "LIFT_OR_HOLD_FAILED",
+            "PLAN_REJECTED_PREGRASP"
+          ],
+          "feature": [
+            0.09980994462966919,
+            0.09431058168411255,
+            0.02500462532043457,
+            0.6286954879760742,
+            0.014722388237714767,
+            0.02498987317085266,
+            0.011891225328956288,
+            0.02889768803812047,
+            0.8115792274475098,
+            0.4,
+            1.0,
+            -0.7660417765517561,
+            0.6427907875642194,
+            0.9999999999999999,
+            0.1904797538847404,
+            0.020010126829147337
+          ],
+          "action": [
+            [
+              0.7131438391558544,
+              -0.056138789083054,
+              0.045
+            ],
+            [
+              0.5672283900928466,
+              0.06629984193155694,
+              0.045
+            ]
+          ],
+          "budget_success": 0,
+          "parent_restored": true,
+          "transition_accepted": true,
+          "motion_completed": true,
+          "settled": true,
+          "shift_m": 0.13995186984539032,
+          "rotation_rad": 0.2940107583999634,
+          "peak_contact_n": 6.45377779006958
+        },
+        {
+          "name": "push_2",
+          "env": 4,
+          "state_id": null,
+          "observed_label": null,
+          "physical_success": null,
+          "grasp_attempts": 0,
+          "trial_statuses": [],
+          "feature": [
+            0.09980994462966919,
+            0.09431058168411255,
+            0.02500462532043457,
+            0.6286954879760742,
+            0.014722388237714767,
+            0.02498987317085266,
+            0.011891225328956288,
+            0.02889768803812047,
+            0.8115792274475098,
+            0.4,
+            1.0,
+            0.6427907875642191,
+            0.7660417765517562,
+            1.6653345369377348e-16,
+            0.14990459274497672,
+            0.020010126829147337
+          ],
+          "action": [
+            [
+              0.5708749805475923,
+              -0.05418482868037633,
+              0.045
+            ],
+            [
+              0.6672322717776294,
+              0.060648351859253144,
+              0.045
+            ]
+          ],
+          "budget_success": 0,
+          "parent_restored": true,
+          "transition_accepted": false,
+          "motion_completed": true,
+          "settled": false,
+          "shift_m": 1474.823486328125,
+          "rotation_rad": 2.193610668182373,
+          "peak_contact_n": 5.273564338684082
+        },
+        {
+          "name": "push_3",
+          "env": 5,
+          "state_id": null,
+          "observed_label": null,
+          "physical_success": null,
+          "grasp_attempts": 0,
+          "trial_statuses": [],
+          "feature": [
+            0.09980994462966919,
+            0.09431058168411255,
+            0.02500462532043457,
+            0.6286954879760742,
+            0.014722388237714767,
+            0.02498987317085266,
+            0.011891225328956288,
+            0.02889768803812047,
+            0.8115792274475098,
+            0.4,
+            1.0,
+            -0.6427907875642191,
+            -0.7660417765517562,
+            1.6653345369377348e-16,
+            0.14990459274497672,
+            0.020010126829147337
+          ],
+          "action": [
+            [
+              0.6865159954045561,
+              0.08362960515580586,
+              0.045
+            ],
+            [
+              0.590158704174519,
+              -0.03120357538382361,
+              0.045
+            ]
+          ],
+          "budget_success": 0,
+          "parent_restored": true,
+          "transition_accepted": false,
+          "motion_completed": true,
+          "settled": false,
+          "shift_m": 1329.53662109375,
+          "rotation_rad": 3.113859176635742,
+          "peak_contact_n": 17.1426944732666
+        }
+      ],
+      "shared_direct_proposals": true,
+      "proposed_pushes": 4,
+      "preaction_fexec_max": 0.8115792274475098,
+      "status": "COMPLETE"
+    },
+    {
+      "source_state_id": "gomp_seen_004:search:gomp_seen_004:86119:r0000000_random:env_000000",
+      "lineage": "gomp_seen_004:search:gomp_seen_004:86119:r0000000_random:env_000000",
+      "source_label": "HARD_BOUNDED",
+      "object_id": "gomp_seen_004",
+      "seed": 122010,
+      "branches": [
+        {
+          "name": "graspnet_direct",
+          "env": 0,
+          "state_id": "gomp_seen_004:gomp_seen_004:sim:122010:direct:env_000000",
+          "observed_label": "UNKNOWN_EXECUTION_OR_BUDGET",
+          "physical_success": false,
+          "grasp_attempts": 2,
+          "trial_statuses": [
+            "LIFT_OR_HOLD_FAILED",
+            "RESET_MISMATCH"
+          ],
+          "feature": null,
+          "action": null,
+          "budget_success": null
+        },
+        {
+          "name": "fexec_direct",
+          "env": 1,
+          "state_id": "gomp_seen_004:gomp_seen_004:sim:122010:direct:env_000001",
+          "observed_label": "UNKNOWN_EXECUTION_OR_BUDGET",
+          "physical_success": false,
+          "grasp_attempts": 2,
+          "trial_statuses": [
+            "LIFT_OR_HOLD_FAILED",
+            "RESET_MISMATCH"
+          ],
+          "feature": [
+            0.1513414978981018,
+            0.1807914525270462,
+            0.029429256916046143,
+            0.5910623073577881,
+            0.05303094536066055,
+            0.028291255235671997,
+            0.023566814014597183,
+            0.04808225508181509,
+            0.00012535532005131245,
+            0.2,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "action": null,
+          "budget_success": null
+        },
+        {
+          "name": "push_0",
+          "env": 2,
+          "state_id": null,
+          "observed_label": null,
+          "physical_success": null,
+          "grasp_attempts": 0,
+          "trial_statuses": [],
+          "feature": [
+            0.1513414978981018,
+            0.1807914525270462,
+            0.029429256916046143,
+            0.5910623073577881,
+            0.05303094536066055,
+            0.028291255235671997,
+            0.023566814014597183,
+            0.04808225508181509,
+            0.00012535532005131245,
+            0.2,
+            1.0,
+            -0.589401353533914,
+            0.807840358271602,
+            1.0,
+            0.3214660140103055,
+            0.019129016995429994
+          ],
+          "action": [
+            [
+              0.6946395795472099,
+              -0.08893326997852802,
+              0.04742027223110199
+            ],
+            [
+              0.5051670757743837,
+              0.17075994995170102,
+              0.04742027223110199
+            ]
+          ],
+          "budget_success": 0,
+          "parent_restored": true,
+          "transition_accepted": false,
+          "motion_completed": true,
+          "settled": false,
+          "shift_m": 0.21120412647724152,
+          "rotation_rad": 0.18550533056259155,
+          "peak_contact_n": 7.224987983703613
+        },
+        {
+          "name": "push_1",
+          "env": 3,
+          "state_id": "gomp_seen_004:gomp_seen_004:sim:122010:after_push:env_000003",
+          "observed_label": "UNKNOWN_EXECUTION_OR_BUDGET",
+          "physical_success": false,
+          "grasp_attempts": 1,
+          "trial_statuses": [
+            "NO_BILATERAL_CONTACT"
+          ],
+          "feature": [
+            0.1513414978981018,
+            0.1807914525270462,
+            0.029429256916046143,
+            0.5910623073577881,
+            0.05303094536066055,
+            0.028291255235671997,
+            0.023566814014597183,
+            0.04808225508181509,
+            0.00012535532005131245,
+            0.2,
+            1.0,
+            0.589401353533914,
+            -0.807840358271602,
+            1.0,
+            0.3214660140103055,
+            0.019129016995429994
+          ],
+          "action": [
+            [
+              0.4874850351683663,
+              0.19499516069984912,
+              0.04742027223110199
+            ],
+            [
+              0.6769575389411925,
+              -0.06469805923037991,
+              0.04742027223110199
+            ]
+          ],
+          "budget_success": 0,
+          "parent_restored": true,
+          "transition_accepted": true,
+          "motion_completed": true,
+          "settled": true,
+          "shift_m": 0.2432902753353119,
+          "rotation_rad": 0.017104776576161385,
+          "peak_contact_n": 9.10926628112793
+        },
+        {
+          "name": "push_2",
+          "env": 4,
+          "state_id": "gomp_seen_004:gomp_seen_004:sim:122010:after_push:env_000004",
+          "observed_label": "NO_ELIGIBLE_CANDIDATE",
+          "physical_success": false,
+          "grasp_attempts": 0,
+          "trial_statuses": [],
+          "feature": [
+            0.1513414978981018,
+            0.1807914525270462,
+            0.029429256916046143,
+            0.5910623073577881,
+            0.05303094536066055,
+            0.028291255235671997,
+            0.023566814014597183,
+            0.04808225508181509,
+            0.00012535532005131245,
+            0.2,
+            1.0,
+            -0.8078403582716019,
+            -0.589401353533914,
+            1.6653345369377348e-16,
+            0.20571163527563233,
+            0.019129016995429994
+          ],
+          "action": [
+            [
+              0.6862709933027141,
+              0.12249532379823552,
+              0.04742027223110199
+            ],
+            [
+              0.5200888321610102,
+              0.0012486075291029824,
+              0.04742027223110199
+            ]
+          ],
+          "budget_success": 0,
+          "parent_restored": true,
+          "transition_accepted": true,
+          "motion_completed": true,
+          "settled": true,
+          "shift_m": 0.09062953293323517,
+          "rotation_rad": 1.3771288394927979,
+          "peak_contact_n": 6.260744571685791
+        },
+        {
+          "name": "push_3",
+          "env": 5,
+          "state_id": null,
+          "observed_label": null,
+          "physical_success": null,
+          "grasp_attempts": 0,
+          "trial_statuses": [],
+          "feature": [
+            0.1513414978981018,
+            0.1807914525270462,
+            0.029429256916046143,
+            0.5910623073577881,
+            0.05303094536066055,
+            0.028291255235671997,
+            0.023566814014597183,
+            0.04808225508181509,
+            0.00012535532005131245,
+            0.2,
+            1.0,
+            0.8078403582716019,
+            0.5894013535339139,
+            5.551115123125783e-17,
+            0.20571163527563238,
+            0.019129016995429994
+          ],
+          "action": [
+            [
+              0.4958536214128621,
+              -0.016433433076914417,
+              0.04742027223110199
+            ],
+            [
+              0.6620357825545661,
+              0.10481328319221812,
+              0.04742027223110199
+            ]
+          ],
+          "budget_success": 0,
+          "parent_restored": true,
+          "transition_accepted": false,
+          "motion_completed": true,
+          "settled": false,
+          "shift_m": 0.09219765663146973,
+          "rotation_rad": 1.2555127143859863,
+          "peak_contact_n": 4.498186111450195
+        }
+      ],
+      "shared_direct_proposals": true,
+      "proposed_pushes": 4,
+      "preaction_fexec_max": 0.00012535532005131245,
+      "status": "COMPLETE"
+    },
+    {
+      "source_state_id": "gomp_seen_002:reports:fexec_multiobject_pilot_v7_20261218_163200:73107:r0000006_random:env_000001",
+      "lineage": "gomp_seen_002:reports:fexec_multiobject_pilot_v7_20261218_163200:73107:r0000006_random:env_000001",
+      "source_label": "HARD_BOUNDED",
+      "object_id": "gomp_seen_002",
+      "seed": 123019,
+      "branches": [
+        {
+          "name": "graspnet_direct",
+          "env": 0,
+          "state_id": "gomp_seen_002:gomp_seen_002:sim:123019:direct:env_000000",
+          "observed_label": "HARD_BOUNDED",
+          "physical_success": false,
+          "grasp_attempts": 2,
+          "trial_statuses": [
+            "LIFT_OR_HOLD_FAILED",
+            "LIFT_OR_HOLD_FAILED"
+          ],
+          "feature": null,
+          "action": null,
+          "budget_success": 0
+        },
+        {
+          "name": "fexec_direct",
+          "env": 1,
+          "state_id": "gomp_seen_002:gomp_seen_002:sim:123019:direct:env_000001",
+          "observed_label": "HARD_BOUNDED",
+          "physical_success": false,
+          "grasp_attempts": 2,
+          "trial_statuses": [
+            "LIFT_OR_HOLD_FAILED",
+            "LIFT_OR_HOLD_FAILED"
+          ],
+          "feature": [
+            0.18989109992980957,
+            0.1440821886062622,
+            0.04068350791931152,
+            0.5730301737785339,
+            -0.04054906219244003,
+            0.00399211049079895,
+            0.025946419846251467,
+            0.05008068187122701,
+            0.012464195489883423,
+            0.2,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "action": null,
+          "budget_success": 0
+        },
+        {
+          "name": "push_0",
+          "env": 2,
+          "state_id": "gomp_seen_002:gomp_seen_002:sim:123019:after_push:env_000002",
+          "observed_label": "NO_ELIGIBLE_CANDIDATE",
+          "physical_success": false,
+          "grasp_attempts": 0,
+          "trial_statuses": [],
+          "feature": [
+            0.18989109992980957,
+            0.1440821886062622,
+            0.04068350791931152,
+            0.5730301737785339,
+            -0.04054906219244003,
+            0.00399211049079895,
+            0.025946419846251467,
+            0.05008068187122701,
+            0.012464195489883423,
+            0.2,
+            1.0,
+            0.933779779398907,
+            -0.3578481851088932,
+            1.0000000000000002,
+            0.2764999698641863,
+            0.04100788950920105
+          ],
+          "action": [
+            [
+              0.4299284366557582,
+              0.014291166783474744,
+              0.045
+            ],
+            [
+              0.6881185175193425,
+              -0.08465384561508799,
+              0.045
+            ]
+          ],
+          "budget_success": 0,
+          "parent_restored": true,
+          "transition_accepted": true,
+          "motion_completed": true,
+          "settled": true,
+          "shift_m": 0.20963945984840393,
+          "rotation_rad": 0.8679607510566711,
+          "peak_contact_n": 4.8045654296875
+        },
+        {
+          "name": "push_1",
+          "env": 3,
+          "state_id": "gomp_seen_002:gomp_seen_002:sim:123019:after_push:env_000003",
+          "observed_label": "NO_ELIGIBLE_CANDIDATE",
+          "physical_success": false,
+          "grasp_attempts": 0,
+          "trial_statuses": [],
+          "feature": [
+            0.18989109992980957,
+            0.1440821886062622,
+            0.04068350791931152,
+            0.5730301737785339,
+            -0.04054906219244003,
+            0.00399211049079895,
+            0.025946419846251467,
+            0.05008068187122701,
+            0.012464195489883423,
+            0.2,
+            1.0,
+            -0.933779779398907,
+            0.3578481851088933,
+            1.0000000000000002,
+            0.27649996986418623,
+            0.04100788950920105
+          ],
+          "action": [
+            [
+              0.7161319109013097,
+              -0.09538929116835482,
+              0.045
+            ],
+            [
+              0.45794183003772543,
+              0.00355572123020792,
+              0.045
+            ]
+          ],
+          "budget_success": 0,
+          "parent_restored": true,
+          "transition_accepted": true,
+          "motion_completed": true,
+          "settled": true,
+          "shift_m": 0.22307425737380981,
+          "rotation_rad": 0.4337688982486725,
+          "peak_contact_n": 3.8802051544189453
+        },
+        {
+          "name": "push_2",
+          "env": 4,
+          "state_id": "gomp_seen_002:gomp_seen_002:sim:123019:after_push:env_000004",
+          "observed_label": "NO_ELIGIBLE_CANDIDATE",
+          "physical_success": false,
+          "grasp_attempts": 0,
+          "trial_statuses": [],
+          "feature": [
+            0.18989109992980957,
+            0.1440821886062622,
+            0.04068350791931152,
+            0.5730301737785339,
+            -0.04054906219244003,
+            0.00399211049079895,
+            0.025946419846251467,
+            0.05008068187122701,
+            0.012464195489883423,
+            0.2,
+            1.0,
+            0.3578481851088931,
+            0.933779779398907,
+            1.6653345369377348e-16,
+            0.19206996506472904,
+            0.04100788950920105
+          ],
+          "action": [
+            [
+              0.5332965067957296,
+              -0.14423128368707286,
+              0.045
+            ],
+            [
+              0.6020283952080714,
+              0.03511976592022559,
+              0.045
+            ]
+          ],
+          "budget_success": 0,
+          "parent_restored": true,
+          "transition_accepted": true,
+          "motion_completed": true,
+          "settled": true,
+          "shift_m": 0.13825230300426483,
+          "rotation_rad": 0.45537620782852173,
+          "peak_contact_n": 3.72495174407959
+        },
+        {
+          "name": "push_3",
+          "env": 5,
+          "state_id": "gomp_seen_002:gomp_seen_002:sim:123019:after_push:env_000005",
+          "observed_label": "NO_ELIGIBLE_CANDIDATE",
+          "physical_success": false,
+          "grasp_attempts": 0,
+          "trial_statuses": [],
+          "feature": [
+            0.18989109992980957,
+            0.1440821886062622,
+            0.04068350791931152,
+            0.5730301737785339,
+            -0.04054906219244003,
+            0.00399211049079895,
+            0.025946419846251467,
+            0.05008068187122701,
+            0.012464195489883423,
+            0.2,
+            1.0,
+            -0.3578481851088931,
+            -0.933779779398907,
+            1.6653345369377348e-16,
+            0.19206996506472904,
+            0.04100788950920105
+          ],
+          "action": [
+            [
+              0.6127638407613383,
+              0.06313315930219279,
+              0.045
+            ],
+            [
+              0.5440319523489965,
+              -0.11621789030510565,
+              0.045
+            ]
+          ],
+          "budget_success": 0,
+          "parent_restored": true,
+          "transition_accepted": true,
+          "motion_completed": true,
+          "settled": true,
+          "shift_m": 0.14485959708690643,
+          "rotation_rad": 0.2599952220916748,
+          "peak_contact_n": 10.198634147644043
+        }
+      ],
+      "shared_direct_proposals": true,
+      "proposed_pushes": 4,
+      "preaction_fexec_max": 0.012464195489883423,
+      "status": "COMPLETE"
+    },
+    {
+      "source_state_id": "gomp_seen_005:reports:fexec_multiobject_pilot_v7_20261218_163200:73107:r0000007_random:env_000003",
+      "lineage": "gomp_seen_005:reports:fexec_multiobject_pilot_v7_20261218_163200:73107:r0000007_random:env_000003",
+      "source_label": "NO_ELIGIBLE_CANDIDATE",
+      "object_id": "gomp_seen_005",
+      "seed": 124028,
+      "branches": [
+        {
+          "name": "graspnet_direct",
+          "env": 0,
+          "state_id": "gomp_seen_005:gomp_seen_005:sim:124028:direct:env_000000",
+          "observed_label": "NO_ELIGIBLE_CANDIDATE",
+          "physical_success": false,
+          "grasp_attempts": 0,
+          "trial_statuses": [],
+          "feature": null,
+          "action": null,
+          "budget_success": 0
+        },
+        {
+          "name": "fexec_direct",
+          "env": 1,
+          "state_id": "gomp_seen_005:gomp_seen_005:sim:124028:direct:env_000001",
+          "observed_label": "NO_ELIGIBLE_CANDIDATE",
+          "physical_success": false,
+          "grasp_attempts": 0,
+          "trial_statuses": [],
+          "feature": [
+            0.0846184492111206,
+            0.08491236716508865,
+            0.029547303915023804,
+            0.5765493512153625,
+            -0.029530111700296402,
+            0.003764599561691284,
+            0.021417998473561246,
+            0.02162454587968878,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "action": null,
+          "budget_success": 0
+        },
+        {
+          "name": "push_0",
+          "env": 2,
+          "state_id": "gomp_seen_005:gomp_seen_005:sim:124028:after_push:env_000002",
+          "observed_label": "NO_ELIGIBLE_CANDIDATE",
+          "physical_success": false,
+          "grasp_attempts": 0,
+          "trial_statuses": [],
+          "feature": [
+            0.0846184492111206,
+            0.08491236716508865,
+            0.029547303915023804,
+            0.5765493512153625,
+            -0.029530111700296402,
+            0.003764599561691284,
+            0.021417998473561246,
+            0.02162454587968878,
+            0.0,
+            0.0,
+            1.0,
+            0.8666469157959649,
+            0.49892196117363063,
+            0.9999999999999998,
+            0.18550446007279855,
+            0.041235400438308714
+          ],
+          "action": [
+            [
+              0.4831662133841798,
+              -0.08329006563088892,
+              0.045
+            ],
+            [
+              0.6439330815726664,
+              0.009262183395087192,
+              0.045
+            ]
+          ],
+          "budget_success": 0,
+          "parent_restored": true,
+          "transition_accepted": true,
+          "motion_completed": true,
+          "settled": true,
+          "shift_m": 0.11678562313318253,
+          "rotation_rad": 1.3819102048873901,
+          "peak_contact_n": 2.3976099491119385
+        },
+        {
+          "name": "push_1",
+          "env": 3,
+          "state_id": "gomp_seen_005:gomp_seen_005:sim:124028:after_push:env_000003",
+          "observed_label": "NO_ELIGIBLE_CANDIDATE",
+          "physical_success": false,
+          "grasp_attempts": 0,
+          "trial_statuses": [],
+          "feature": [
+            0.0846184492111206,
+            0.08491236716508865,
+            0.029547303915023804,
+            0.5765493512153625,
+            -0.029530111700296402,
+            0.003764599561691284,
+            0.021417998473561246,
+            0.02162454587968878,
+            0.0,
+            0.0,
+            1.0,
+            -0.8666469157959648,
+            -0.4989219611736308,
+            0.9999999999999999,
+            0.1855044600727985,
+            0.041235400438308714
+          ],
+          "action": [
+            [
+              0.6699324890465453,
+              0.02422984223029611,
+              0.045
+            ],
+            [
+              0.5091656208580588,
+              -0.06832240679568,
+              0.045
+            ]
+          ],
+          "budget_success": 0,
+          "parent_restored": true,
+          "transition_accepted": true,
+          "motion_completed": true,
+          "settled": true,
+          "shift_m": 0.12140162289142609,
+          "rotation_rad": 1.14693284034729,
+          "peak_contact_n": 1.2116793394088745
+        },
+        {
+          "name": "push_2",
+          "env": 4,
+          "state_id": "gomp_seen_005:gomp_seen_005:sim:124028:after_push:env_000004",
+          "observed_label": "NO_ELIGIBLE_CANDIDATE",
+          "physical_success": false,
+          "grasp_attempts": 0,
+          "trial_statuses": [],
+          "feature": [
+            0.0846184492111206,
+            0.08491236716508865,
+            0.029547303915023804,
+            0.5765493512153625,
+            -0.029530111700296402,
+            0.003764599561691284,
+            0.021417998473561246,
+            0.02162454587968878,
+            0.0,
+            0.0,
+            1.0,
+            -0.49892196117363063,
+            0.8666469157959649,
+            0.0,
+            0.18528383016442374,
+            0.041235400438308714
+          ],
+          "action": [
+            [
+              0.6302542665926651,
+              -0.12281764541666647,
+              0.045
+            ],
+            [
+              0.537812094673269,
+              0.037758014542194726,
+              0.045
+            ]
+          ],
+          "budget_success": 0,
+          "parent_restored": true,
+          "transition_accepted": true,
+          "motion_completed": true,
+          "settled": true,
+          "shift_m": 0.11716693639755249,
+          "rotation_rad": 1.2914372682571411,
+          "peak_contact_n": 1.453438639640808
+        },
+        {
+          "name": "push_3",
+          "env": 5,
+          "state_id": "gomp_seen_005:gomp_seen_005:sim:124028:after_push:env_000005",
+          "observed_label": "NO_ELIGIBLE_CANDIDATE",
+          "physical_success": false,
+          "grasp_attempts": 0,
+          "trial_statuses": [],
+          "feature": [
+            0.0846184492111206,
+            0.08491236716508865,
+            0.029547303915023804,
+            0.5765493512153625,
+            -0.029530111700296402,
+            0.003764599561691284,
+            0.021417998473561246,
+            0.02162454587968878,
+            0.0,
+            0.0,
+            1.0,
+            0.49892196117363063,
+            -0.8666469157959649,
+            0.0,
+            0.18528383016442374,
+            0.041235400438308714
+          ],
+          "action": [
+            [
+              0.52284443583806,
+              0.06375742201607366,
+              0.045
+            ],
+            [
+              0.6152866077574561,
+              -0.09681823794278753,
+              0.045
+            ]
+          ],
+          "budget_success": 0,
+          "parent_restored": true,
+          "transition_accepted": true,
+          "motion_completed": true,
+          "settled": true,
+          "shift_m": 0.1327884942293167,
+          "rotation_rad": 0.26483386754989624,
+          "peak_contact_n": 1.76906418800354
+        }
+      ],
+      "shared_direct_proposals": true,
+      "proposed_pushes": 4,
+      "preaction_fexec_max": null,
+      "status": "COMPLETE"
+    }
+  ],
+  "status": "COMPLETE",
+  "note": "One matched-state campaign. Baseline and learned direct branches share proposal geometry. Push branches use measured physics and a fresh proposal pass. Matched resets, not continuous rollouts. Test objects are GOMP seen; no unseen generalization claim.",
+  "action_training": {
+    "examples": 19,
+    "positive": 0,
+    "negative": 19,
+    "successful_pushes": 0,
+    "lineages": 4,
+    "heldout_observed_choice": [],
+    "status": "INSUFFICIENT_ACTION_EVIDENCE"
+  }
+}
