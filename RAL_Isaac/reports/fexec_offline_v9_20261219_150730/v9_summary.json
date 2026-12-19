@@ -1,0 +1,121 @@
+{
+  "protocol": "ral_fexec_offline_v9",
+  "formal_ready": false,
+  "simulation_runs": 0,
+  "coverage": {
+    "gomp_seen_000": {
+      "positive": 0,
+      "negative": 62,
+      "states": 22
+    },
+    "gomp_seen_002": {
+      "positive": 5,
+      "negative": 18,
+      "states": 14
+    },
+    "gomp_seen_004": {
+      "positive": 6,
+      "negative": 32,
+      "states": 19
+    },
+    "gomp_seen_005": {
+      "positive": 3,
+      "negative": 1,
+      "states": 3
+    },
+    "gomp_seen_011": {
+      "positive": 13,
+      "negative": 33,
+      "states": 23
+    },
+    "gomp_seen_012": {
+      "positive": 0,
+      "negative": 56,
+      "states": 15
+    }
+  },
+  "excluded": {
+    "excluded_candidates": 242,
+    "missing_observation_states": 7
+  },
+  "folds": [
+    {
+      "object": "gomp_seen_000",
+      "status": "SKIPPED_SINGLE_CLASS"
+    },
+    {
+      "object": "gomp_seen_002",
+      "status": "COMPLETE",
+      "fexec": {
+        "n": 23,
+        "positive": 5,
+        "negative": 18,
+        "auroc": 0.9888888888888889,
+        "balanced_accuracy": 0.7
+      },
+      "graspnet": {
+        "n": 23,
+        "positive": 5,
+        "negative": 18,
+        "auroc": 1.0
+      }
+    },
+    {
+      "object": "gomp_seen_004",
+      "status": "COMPLETE",
+      "fexec": {
+        "n": 38,
+        "positive": 6,
+        "negative": 32,
+        "auroc": 0.796875,
+        "balanced_accuracy": 0.6041666666666666
+      },
+      "graspnet": {
+        "n": 38,
+        "positive": 6,
+        "negative": 32,
+        "auroc": 0.6354166666666666
+      }
+    },
+    {
+      "object": "gomp_seen_005",
+      "status": "COMPLETE",
+      "fexec": {
+        "n": 4,
+        "positive": 3,
+        "negative": 1,
+        "auroc": 1.0,
+        "balanced_accuracy": 1.0
+      },
+      "graspnet": {
+        "n": 4,
+        "positive": 3,
+        "negative": 1,
+        "auroc": 0.6666666666666666
+      }
+    },
+    {
+      "object": "gomp_seen_011",
+      "status": "COMPLETE",
+      "fexec": {
+        "n": 46,
+        "positive": 13,
+        "negative": 33,
+        "auroc": 0.8391608391608392,
+        "balanced_accuracy": 0.7191142191142191
+      },
+      "graspnet": {
+        "n": 46,
+        "positive": 13,
+        "negative": 33,
+        "auroc": 0.6060606060606061
+      }
+    },
+    {
+      "object": "gomp_seen_012",
+      "status": "SKIPPED_SINGLE_CLASS"
+    }
+  ],
+  "note": "Exploratory leave-one-object-out; seen objects only. No post-action features. Unknowns excluded. Not a calibrated probability or proof of generalization.",
+  "status": "EXPLORATORY_COMPLETE"
+}
