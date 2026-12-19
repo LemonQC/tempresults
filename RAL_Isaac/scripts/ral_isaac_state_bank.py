@@ -814,6 +814,8 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
         config["cartesian_endpoint_servo_steps"]=96
         config["cartesian_contact_sample_stride"]=16
         config["cartesian_object_motion_abort_m"]=.025
+    if getattr(a,"fexec_policy_spec",None) is not None:
+        config["fexec_policy_spec_sha256"]=sha(a.fexec_policy_spec)
     if a.from_positive or a.action_spec:
         config["physical_transition_protocol"]="joint_cartesian_contact_sweep_v1" if a.grasp_controller=="joint" else "cartesian_contact_sweep_v1"
     if a.action_spec:
@@ -1026,7 +1028,7 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
         options.sort(key=lambda b:(-b["approach"][2] if a.candidate_policy=="vertical" else b["score"],b["score"]),reverse=True)
         if audit is not None:audit.update(input_count=len(entry.get("candidates",[])),rejected_first_reason=reject,eligible_before_top_k=len(options),returned_count=min(len(options),a.top_k))
         return options[:a.top_k]
-    def evaluate(folder,valid,kind,parent_ids,seed,settle_report,regression_candidate=None,manual_candidates=None):
+    def evaluate(folder,valid,kind,parent_ids,seed,settle_report,regression_candidate=None,manual_candidates=None,policy_ranker=None,rank_mask=None,attempt_budget=None,shared_direct=False):
         nonlocal object_motion_reference
         folder.mkdir(parents=True,exist_ok=True)
         progress_context["batch"]=folder.name
@@ -1062,8 +1064,36 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
             for candidate in options[i]:
                 if "tcp_local" not in candidate and "tcp" in candidate:
                     candidate["tcp_local"]=(np.asarray(candidate["tcp"],dtype=np.float32)-o[i].cpu().numpy()).tolist()
+        if policy_ranker is not None:
+            from ral_fexec_policy_v12 import load_points,score_grasps
+            from copy import deepcopy
+            valid=valid.clone()
+            shared_ok=False
+            if shared_direct:
+                # Both direct arms execute the same env0 proposal geometry.
+                # The learner uses the identical pre-action observation.
+                shared_ok=bool(valid[0] and valid[1]) and envs[0] in refs and envs[1] in refs
+                shared_ok=shared_ok and pred.get(envs[0],{}).get("status")=="PREDICTED"
+                if shared_ok:
+                    options[1]=deepcopy(options[0])
+                    for g in options[1]:g["tcp"]=(np.asarray(g["tcp_local"])+o[1].cpu().numpy()).tolist()
+                    pred[envs[1]]=dict(pred[envs[0]])
+                else:
+                    valid[1]=False
+                    options[1]=[]
+            for i in range(n):
+                if not bool(valid[i]) or not rank_mask[i] or not options[i]:continue
+                eid=envs[0] if shared_direct and i==1 else envs[i]
+                pc=load_points(folder/"rgbd"/f"env_{eid:06d}_wrist.npz")
+                scores=score_grasps(policy_ranker,pc,options[i])
+                for g,value in zip(options[i],scores):g["fexec_score"]=value
+                options[i].sort(key=lambda g:g["fexec_score"],reverse=True)
+            write(folder/"policy_order.json",dict(shared_direct=shared_direct,shared_proposals=shared_ok,
+                attempt_budget=attempt_budget,rank_mask=rank_mask))
         write(folder/"eligible_candidates.json",dict(options={str(e):v for e,v in zip(envs,options)},top_k=a.top_k,regression_only=regression_candidate is not None,pose_filter_audit=pose_filter_audit))
-        for k in range(max((len(x) for x in options),default=0)):
+        max_attempts=max((len(x) for x in options),default=0)
+        if attempt_budget is not None:max_attempts=min(max_attempts,int(attempt_budget))
+        for k in range(max_attempts):
             want=torch.tensor([bool(valid[i]) and wins[i] is None and k<len(options[i]) for i in range(n)],device=device)
             if not bool(want.any()):break
             progress("candidate_restore",candidate=k+1,max_candidates=a.top_k,worlds=int(want.sum()),positive_so_far=sum(w is not None for w in wins))
@@ -2105,6 +2135,116 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
             reference_positive_count=1,changed_rounds_completed=a.rounds,physical_transition=True)
         write(a.out/"summary.json",report)
         return 0
+    def fexec_policy_study():
+        nonlocal object_motion_reference
+        from ral_fexec_policy_v12 import load_ranker,load_points,score_grasps,actions,features,action_score,budget_outcome
+        spec=read(a.fexec_policy_spec)
+        if (spec.get("protocol")!="ral_fexec_matched_policy_v12" or
+            spec.get("manifest_sha256")!=manifest_hash or spec.get("contract_sha256")!=contract_hash or
+            any(row["object_id"]!=spec["object_id"] or row["source_sha256"]!=spec["asset_sha256"] for row in rows)):
+            raise ValueError("Policy study provenance mismatch")
+        if len(spec["cases"])!=a.rounds or spec["attempt_budget"]!=3 or a.top_k!=10:
+            raise ValueError("Policy study budget mismatch")
+        model_path=Path(spec["ranker_path"])
+        if sha(model_path)!=spec["ranker_sha256"] or spec["ranker_excluded_object"]!=spec["object_id"]:
+            raise ValueError("Held-out ranker provenance mismatch")
+        torch.set_num_threads(2)
+        ranker=load_ranker(model_path)
+        mode=spec["mode"]
+        if mode not in ("collect","test"):raise ValueError("Unknown policy study mode")
+        action_model=None
+        if mode=="test":
+            action_path=Path(spec["action_model_path"])
+            if sha(action_path)!=spec["action_model_sha256"]:raise ValueError("Action model hash mismatch")
+            action_model=read(action_path)
+        episodes=[]
+        def save(status):
+            write(a.out/"policy_episode_summary.json",dict(protocol="ral_fexec_matched_policy_result_v12",
+                formal_ready=False,status=status,mode=mode,object_id=spec["object_id"],attempt_budget=3,
+                ranker_sha256=spec["ranker_sha256"],episodes=episodes,
+                note="Matched reset branches, shared direct proposal list, at most one physical push then fresh proposals; not continuous robot rollouts. Budget outcome is not intrinsic graspability."))
+        for r,rec in enumerate(spec["cases"]):
+            if rec["object_id"]!=spec["object_id"] or rec["asset_sha256"]!=spec["asset_sha256"]:
+                raise ValueError("Source state identity mismatch")
+            if action_model and (rec["state_id"] in action_model["training_state_ids"] or
+                    (rec.get("parent_state_id") or rec["state_id"]) in action_model["training_lineages"]):
+                raise ValueError("Evaluation state overlaps action training lineage")
+            root=a.out/"batches"/f"policy_{r:07d}";root.mkdir(parents=True,exist_ok=True)
+            snap=snapshot()
+            pose=t(rec["pose_local"]).reshape(1,7).expand(n,-1).clone();pose[:,:3]+=o
+            snap["pose"]=pose;snap["joints"]=t(rec["joint_pos"]).reshape(1,-1).expand(n,-1).clone()
+            direct_mask=torch.zeros(n,dtype=torch.bool,device=device);direct_mask[:2]=True
+            parents=[rec["state_id"]]*n
+            seed=a.seed+10007*r
+            valid,dp,dr,settle=restore(snap,direct_mask)
+            direct,_=evaluate(root/"direct",valid,"policy_direct",parents,seed,settle,
+                policy_ranker=ranker,rank_mask=[False,True]+[False]*4,attempt_budget=3,shared_direct=True)
+            by={s["env"]:s for s in direct}
+            ep=dict(source_state_id=rec["state_id"],lineage=rec.get("parent_state_id") or rec["state_id"],
+                source_label=rec["label"],object_id=rec["object_id"],seed=seed,branches=[])
+            order=read(root/"direct"/"policy_order.json")
+            pc=None;gs=[];scores=[]
+            try:
+                pc=load_points(root/"direct"/"rgbd"/f"env_{envs[0]:06d}_wrist.npz")
+                gs=read(root/"direct"/"eligible_candidates.json")["options"][str(envs[0])]
+                if not order["shared_proposals"]:pc=None
+                else:scores=score_grasps(ranker,pc,gs)
+            except (OSError,ValueError,KeyError):pc=None
+            def branch(name,i,st,feat=None,action=None,outcome=None):
+                return dict(name=name,env=envs[i],state_id=st["state_id"] if st else None,
+                    observed_label=st["label"] if st else None,physical_success=st["physical_success"] if st else None,
+                    grasp_attempts=len(st.get("trials",[])) if st else 0,
+                    trial_statuses=[x["status"] for x in st.get("trials",[])] if st else [],
+                    feature=feat,action=action,budget_success=budget_outcome(st) if outcome is None else outcome)
+            direct_feature=features(pc,scores,None) if pc is not None else None
+            ep["shared_direct_proposals"]=order["shared_proposals"]
+            ep["branches"].append(branch("graspnet_direct",0,by.get(envs[0])))
+            ep["branches"].append(branch("fexec_direct",1,by.get(envs[1]),direct_feature))
+            if pc is None:
+                ep["status"]="NO_MATCHED_PREACTION_OBSERVATION";episodes.append(ep);save("RUNNING");continue
+            pool=actions(pc)
+            proposed=[(j,v,features(pc,scores,v)) for j,v in enumerate(pool) if v is not None]
+            ep["proposed_pushes"]=len(proposed)
+            ep["preaction_fexec_max"]=max(scores) if scores else None
+            chosen=[]
+            if mode=="collect":
+                chosen=[(2+j,f"push_{j}",v,f) for j,v,f in proposed]
+            else:
+                # Select solely from pre-action observations, never from measured
+                # direct/push outcomes. The direct arm is reused if selected.
+                choices=[("direct",None,direct_feature)]+[(f"push_{j}",v,f) for j,v,f in proposed]
+                scores_a=[action_score(action_model,f) for _,_,f in choices]
+                best=int(np.argmax(scores_a));name,action,feat=choices[best]
+                ep["learned_decision"]=dict(choice=name,score=scores_a[best],all_scores=scores_a)
+                if proposed:
+                    j,v,f=proposed[int(np.random.default_rng(seed).integers(len(proposed)))]
+                    chosen.append((2,"random_push",v,f))
+                if action is None:
+                    ep["learned_reuses_direct"]=True
+                else:chosen.append((3,"learned_push",action,feat))
+            if chosen:
+                requested=[None]*n
+                commands=np.zeros((n,2,3),dtype=np.float32)
+                for i,name,action,feat in chosen:
+                    requested[i]=rec["state_id"];commands[i]=action
+                object_motion_reference=None
+                folder=root/"push";folder.mkdir(exist_ok=True)
+                ok,shift,rot,settle=perturb(snap,requested,folder,np.random.default_rng(seed),
+                    capture_before=True,fixed_actions=commands)
+                trace=read(folder/"physical_transition_trace.json")
+                after,_=evaluate(root/"after_push",ok,"policy_after_push",parents,seed,settle,
+                    policy_ranker=ranker,rank_mask=[False,False]+[True]*4,attempt_budget=3)
+                after_by={s["env"]:s for s in after}
+                for i,name,action,feat in chosen:
+                    st=after_by.get(envs[i])
+                    outcome=budget_outcome(st) if bool(ok[i]) else 0 if trace["parent_restored"][i] else None
+                    row=branch(name,i,st,feat,action,outcome)
+                    row.update(parent_restored=bool(trace["parent_restored"][i]),transition_accepted=bool(ok[i]),
+                        motion_completed=bool(trace["motion_completed"][i]),settled=bool(trace["settled"][i]),
+                        shift_m=float(shift[i]),rotation_rad=float(rot[i]),peak_contact_n=trace["sampled_target_contact_peak_n"][i])
+                    ep["branches"].append(row)
+            ep["status"]="COMPLETE";episodes.append(ep);save("RUNNING")
+        save("COMPLETE");print("RAL_FEXEC_MATCHED_POLICY_COMPLETE",len(episodes),flush=True);return 0
     online=None;history=[]
     if a.online:
         from types import SimpleNamespace
@@ -2243,6 +2383,7 @@ def collect(a,sim,robot,obj,ctl,step,cameras,contacts,ri,order,o,corners,rows,dt
     try:
         if a.tensor_ycb_test:return tensor_ycb_test()
         if a.foundation_test:return foundation_test()
+        if getattr(a,"fexec_policy_spec",None) is not None:return fexec_policy_study()
         if a.experience_bank is not None:return experience_collect()
         if a.from_positive or a.action_spec:return from_positive_collect()
         if a.seed_first:return seed_first_collect()
